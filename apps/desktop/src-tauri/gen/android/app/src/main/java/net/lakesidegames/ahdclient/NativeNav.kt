@@ -59,6 +59,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
      */
     private const val TURN_BRIDGE =
       "(function(){if(window.__ahdDockBridge)return;window.__ahdDockBridge=1;" +
+        "window.addEventListener('ahd:page-alerts-changed',function(){try{ahdDock.postMessage('page-alerts-changed')}catch(e){}});" +
         "window.addEventListener('ahd:turn-complete',function(){try{ahdDock.postMessage('turn-complete')}catch(e){}});})();"
 
     /** What the WebView is showing. Ask never is: it is a sheet. */
@@ -222,6 +223,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
     val origins = SITE_HOSTS.split('|').map { "https://$it" }.toSet()
     WebViewCompat.addWebMessageListener(webView, "ahdDock", origins) { _, message, _, isMainFrame, _ ->
+      if (isMainFrame && message.data == "page-alerts-changed") {
+        currentKey()?.let { lastFetch.remove(it) }
+        if (fetching != null) refreshAgain = true else requestRefresh(force = false)
+      }
       if (isMainFrame && message.data == "turn-complete") {
         handler.postDelayed({ CompanionSafety.run("dock turn refresh") { requestRefresh(force = true) } }, TURN_SETTLE_MS)
       }

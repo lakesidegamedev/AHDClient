@@ -266,7 +266,7 @@ struct DockView: View {
       ForEach(model.tabs) { tab in
         DockTabButton(tab: tab, selected: model.displayedID == tab.id,
           open: model.expanded && model.displayedID == tab.id,
-          badge: tab.id == "more" ? model.badge : 0,
+          badge: tab.id == "more" ? max(model.badge, tab.badge) : tab.badge,
           reduce: model.reduceMotion, compact: compact, namespace: pill) { model.onTab(tab) }
       }
     }
@@ -341,7 +341,7 @@ struct DockSheetContent: View {
       ForEach(sections) { section in
         if let name = section.title, !name.isEmpty { sectionHeader(name) }
         ForEach(Array(section.links.enumerated()), id: \.element.id) { index, link in
-          DockSheetRow(label: link.label, icon: link.icon, count: 0, external: link.external) { model.openLink(link) }
+          DockSheetRow(label: link.label, icon: link.icon, count: link.badge, external: link.external) { model.openLink(link) }
           if index < section.links.count - 1 { divider }
         }
       }

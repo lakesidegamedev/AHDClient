@@ -21,6 +21,7 @@ struct DockLink: Equatable, Identifiable {
   var icon: DockIcon?
   /// Opens outside the game webview (Safari sheet or the mail app).
   var external = false
+  var badge = 0
 }
 
 struct DockSection: Equatable, Identifiable {
@@ -44,6 +45,7 @@ struct DockTabSpec: Equatable, Identifiable {
   /// The key into `sheets` for a sheet tab.
   var sheet: String?
   var activePrefixes: [String]
+  var badge = 0
 }
 
 struct DockLayout: Equatable {
@@ -62,6 +64,7 @@ private struct WireIcon: Decodable {
 }
 
 private struct WireLink: Decodable {
+  var badge: Int?
   var id: String?
   var label: String?
   var href: String?
@@ -81,6 +84,7 @@ private struct WireSheet: Decodable {
 }
 
 private struct WireTab: Decodable {
+  var badge: Int?
   var id: String?
   var label: String?
   var shortLabel: String?
@@ -97,6 +101,12 @@ private struct WireLayout: Decodable {
 }
 
 enum DockLayoutCodec {
+  private static func baseLabel(_ label: String, badge: Int) -> String {
+    let count = badge > 99 ? "99+" : String(badge)
+    let suffix = " (\(count))"
+    return badge > 0 && label.hasSuffix(suffix) ? String(label.dropLast(suffix.count)) : label
+  }
+
   static let version = 1
   static let maxBytes = 262_144
   static let maxTabs = 6
@@ -152,7 +162,8 @@ enum DockLayoutCodec {
       guard href != nil || sheet != nil else { return nil }
       seen.insert(id)
       let prefixes = (tab.activePrefixes ?? []).prefix(32).compactMap(safePath)
-      return DockTabSpec(id: id, label: label, icon: icon(tab.icon), href: sheet == nil ? href : nil, sheet: sheet, activePrefixes: prefixes)
+      let badge = max(0, tab.badge ?? 0)
+      return DockTabSpec(id: id, label: baseLabel(label, badge: badge), icon: icon(tab.icon), href: sheet == nil ? href : nil, sheet: sheet, activePrefixes: prefixes, badge: badge)
     }
     guard tabs.count >= minTabs else { return nil }
     return DockLayout(tabs: tabs, sheets: sheets)
@@ -171,7 +182,8 @@ enum DockLayoutCodec {
       guard let path = safePath(raw) else { return nil }
       href = path
     }
-    return DockLink(id: cleanID(wire.id) ?? href, label: label, href: href, icon: icon(wire.icon), external: external)
+    let badge = max(0, wire.badge ?? 0)
+    return DockLink(id: cleanID(wire.id) ?? href, label: baseLabel(label, badge: badge), href: href, icon: icon(wire.icon), external: external, badge: badge)
   }
 
   /// Ids are only view keys: any non-empty string up to 64 characters with no

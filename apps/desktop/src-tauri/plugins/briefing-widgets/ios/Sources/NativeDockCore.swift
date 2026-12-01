@@ -24,6 +24,7 @@ struct DockTab: Identifiable, Equatable {
   let symbol: String
   let kind: Kind
   let activePrefixes: [String]
+  var badge = 0
 }
 
 /// The app's own rows and tabs draw 11x11 pixel grids in the game's style,
@@ -107,7 +108,7 @@ enum DockTabs {
     guard let layout else { return fallback }
     return layout.tabs.map { spec in
       let kind: DockTab.Kind = spec.sheet.map { .sheet($0) } ?? .page(spec.href ?? "/")
-      return DockTab(id: spec.id, label: spec.label, icon: spec.icon, symbol: symbol(for: spec), kind: kind, activePrefixes: spec.activePrefixes)
+      return DockTab(id: spec.id, label: spec.label, icon: spec.icon, symbol: symbol(for: spec), kind: kind, activePrefixes: spec.activePrefixes, badge: spec.badge)
     }
   }
 

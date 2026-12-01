@@ -600,7 +600,8 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
       menu.sections.forEachIndexed { sectionIndex, section ->
         if (section.title.isNotEmpty()) entries.add(Entry.Heading("section-$sectionIndex-${section.id}", section.title))
         section.links.forEachIndexed { linkIndex, link ->
-          val badge = if (link.app == AppAction.INBOX && unread > 0) Texts.s(R.string.dock_unread_count, unread) else ""
+          val count = if (link.app == AppAction.INBOX) unread else link.badge
+          val badge = if (count > 0) Texts.s(R.string.dock_unread_count, count) else ""
           val spoken = (if (badge.isNotEmpty()) "${link.label}, $badge" else link.label) + if (link.external) Texts.s(R.string.dock_opens_outside) else ""
           // Keyed by position: ids may repeat across sections.
           entries.add(Entry.Row(RowSpec("link-$sectionIndex-$linkIndex-${link.id}", link.label, badge, spoken, link = link,
@@ -1147,7 +1148,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
 
     fun setBadge(count: Int) {
       badge = count
-      shown.firstOrNull { it.sheet == "more" }?.let { tabs[it.id]?.setBadge(count) }
+      for (tab in shown) tabs[tab.id]?.setBadge(if (tab.sheet == "more") max(count, tab.badge) else tab.badge)
     }
   }
 

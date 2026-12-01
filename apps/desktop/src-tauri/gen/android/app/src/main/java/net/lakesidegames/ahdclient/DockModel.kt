@@ -50,6 +50,7 @@ data class DockLink(
   val app: AppAction? = null,
   /** Opens outside the game WebView (browser or mail app), never inside it. */
   val external: Boolean = false,
+  val badge: Int = 0,
 )
 
 data class DockSection(val id: String, val title: String, val links: List<DockLink>)
@@ -70,6 +71,7 @@ data class DockTab(
   val activePrefixes: List<String> = emptyList(),
   /** The full label, for screen readers and sheet titles. */
   val fullLabel: String = label,
+  val badge: Int = 0,
 )
 
 class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val fromGame: Boolean) {
@@ -183,6 +185,9 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
       return DockModel(tabs, sheets.filterKeys { it in used }, fromGame = true)
     }
 
+    private fun baseLabel(label: String, badge: Int): String =
+      if (badge > 0) label.removeSuffix(" (" + (if (badge > 99) "99+" else badge.toString()) + ")") else label
+
     private fun parseTab(raw: JSONObject?, sheets: Map<String, DockSheet>): DockTab? {
       raw ?: return null
       val id = id(raw.optString("id")) ?: return null
@@ -203,7 +208,8 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
         }
       }
       if (href != null && prefixes.isEmpty()) prefixes.add(href)
-      return DockTab(id, label, icon, href = if (sheet == null) href else null, sheet = sheet, activePrefixes = prefixes, fullLabel = full)
+      val badge = raw.optInt("badge").coerceAtLeast(0)
+      return DockTab(id, baseLabel(label, badge), icon, href = if (sheet == null) href else null, sheet = sheet, activePrefixes = prefixes, fullLabel = baseLabel(full, badge), badge = badge)
     }
 
     private fun parseSheet(raw: JSONObject?): DockSheet? {
@@ -234,7 +240,8 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
       val external = link.optBoolean("external", false)
       // Game pages are paths; an outside address needs the flag and the allow list. Nothing else gets through.
       val href = (if (external) safeExternal(rawHref) else safePath(rawHref)) ?: return null
-      return DockLink(linkId, linkLabel, href, PixelIcon.parse(link.optJSONObject("icon")), external = external)
+      val badge = link.optInt("badge").coerceAtLeast(0)
+      return DockLink(linkId, baseLabel(linkLabel, badge), href, PixelIcon.parse(link.optJSONObject("icon")), external = external, badge = badge)
     }
 
     // ---- the app's own pieces -------------------------------------------------
