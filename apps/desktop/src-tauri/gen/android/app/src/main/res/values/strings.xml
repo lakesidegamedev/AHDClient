@@ -211,4 +211,10 @@
     <string name="update_body">A newer version of the app is ready on the download page. Nothing installs until you choose to.</string>
     <string name="update_download">Open download page</string>
     <string name="update_later">Later</string>
+    <string name="dock_search">Search</string>
+    <string name="dock_search_hint">Search the game</string>
+    <string name="dock_search_loading">Searching…</string>
+    <string name="dock_search_empty">No results</string>
+    <string name="dock_search_error">Search is unavailable. Try again.</string>
+    <string name="dock_search_all">See all results</string>
 </resources>

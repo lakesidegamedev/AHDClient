@@ -417,6 +417,15 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     }
   }
 
+  override fun onSearch() {
+    endPreview()
+    val origin = siteOrigin()
+    DockSearchSheet(activity, origin, ::onOpenPath) { query ->
+      val uri = Uri.parse(origin).buildUpon().path("/search").appendQueryParameter("q", query).build()
+      loadTopLevel(uri.toString())
+    }.show()
+  }
+
   override fun onOpenPath(path: String) {
     endPreview()
     CompanionSafety.run("dock status link") {

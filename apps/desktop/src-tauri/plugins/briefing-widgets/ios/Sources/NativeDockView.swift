@@ -269,6 +269,19 @@ struct DockView: View {
           badge: tab.id == "more" ? max(model.badge, tab.badge) : tab.badge,
           reduce: model.reduceMotion, compact: compact, namespace: pill) { model.onTab(tab) }
       }
+      Button {
+        model.close()
+        model.onSearch()
+      } label: {
+        Image(systemName: "magnifyingglass")
+          .font(.system(size: 19, weight: .semibold))
+          .foregroundColor(DockStyle.text)
+          .frame(width: 44, height: 44)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(DockPressStyle(scale: 0.94))
+      .accessibilityLabel("Search")
+      .accessibilityIdentifier("ahdclient-dock-search")
     }
     .padding(.horizontal, 4)
     .padding(.top, compact ? 0 : 2)

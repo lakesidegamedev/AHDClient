@@ -157,6 +157,7 @@ final class NativeNavController: NSObject {
       self?.perform(.launcher)
     }
 
+    model.onSearch = { [weak self] in self?.openSearch() }
     model.onTab = { [weak self] tab in self?.handle(tab) }
     model.onDragBegan = { [weak self] in
       self?.openHaptic.prepare()
@@ -513,6 +514,24 @@ final class NativeNavController: NSObject {
   private func openGamePath(_ path: String) {
     guard let webView, let safe = BriefingStore.gamePath(path), let url = URL(string: siteOrigin() + safe) else { return }
     webView.load(URLRequest(url: url))
+  }
+
+  private func openSearch() {
+    guard let presenter = topController(), let webView, let origin = URL(string: siteOrigin()) else { return }
+    let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
+    let content = DockSearchView(origin: origin, cookieStore: cookieStore, open: { [weak self] path in
+      self?.openGamePath(path)
+    }, allResults: { [weak webView] term in
+      if let url = DockSearchView.url(origin: origin, path: "search", query: term) {
+        webView?.load(URLRequest(url: url))
+      }
+    })
+    let sheet = UIHostingController(rootView: content)
+    sheet.overrideUserInterfaceStyle = .dark
+    sheet.modalPresentationStyle = .pageSheet
+    sheet.sheetPresentationController?.detents = [.medium(), .large()]
+    sheet.sheetPresentationController?.prefersGrabberVisible = true
+    presenter.present(sheet, animated: true)
   }
 
   func reload() { webView?.reload() }
