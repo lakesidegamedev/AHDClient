@@ -65,6 +65,7 @@ final class DockModel: ObservableObject {
   private(set) var capHeight: CGFloat = 400
 
   var baseHeight: CGFloat = 0 { didSet { updateSlot() } }
+  var onSearch: () -> Void = {}
   var onTab: (DockTab) -> Void = { _ in }
   var onOpenPath: (String) -> Void = { _ in }
   var onOpenExternal: (URL) -> Void = { _ in }

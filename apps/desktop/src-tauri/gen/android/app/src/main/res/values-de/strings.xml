@@ -211,4 +211,10 @@
     <string name="update_body">Eine neuere Version der App liegt auf der Download-Seite bereit. Es wird nichts installiert, bevor du es willst.</string>
     <string name="update_download">Download-Seite öffnen</string>
     <string name="update_later">Später</string>
+    <string name="dock_search">Suche</string>
+    <string name="dock_search_hint">Spiel durchsuchen</string>
+    <string name="dock_search_loading">Suche läuft…</string>
+    <string name="dock_search_empty">Keine Ergebnisse</string>
+    <string name="dock_search_error">Suche nicht verfügbar. Bitte erneut versuchen.</string>
+    <string name="dock_search_all">Alle Ergebnisse anzeigen</string>
 </resources>

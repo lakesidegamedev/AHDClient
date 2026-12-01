@@ -1,0 +1,174 @@
+package net.lakesidegames.ahdclient
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.text.InputFilter
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.webkit.CookieManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
+
+/** Search suggestions live only for this open sheet and its current query. */
+class DockSearchSheet(
+  private val activity: Activity,
+  private val origin: String,
+  private val open: (String) -> Unit,
+  private val allResults: (String) -> Unit,
+) {
+  private val dialog = BottomSheetDialog(activity)
+  private val input = EditText(activity)
+  private val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+  private val main = Handler(Looper.getMainLooper())
+  private val worker = Executors.newSingleThreadExecutor()
+  private var pending: Runnable? = null
+  @Volatile private var generation = 0
+  private val connection = AtomicReference<HttpURLConnection?>()
+  private val cancellations = Executors.newSingleThreadExecutor()
+  private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
+
+  fun show() {
+    val column = LinearLayout(activity).apply {
+      orientation = LinearLayout.VERTICAL
+      setBackgroundColor(Color.rgb(20, 20, 28))
+      setPadding(dp(16), dp(12), dp(16), dp(12))
+    }
+    input.apply {
+      hint = Texts.s(R.string.dock_search_hint)
+      setTextColor(Color.WHITE)
+      setHintTextColor(Color.LTGRAY)
+      filters = arrayOf(InputFilter.LengthFilter(200))
+      setSingleLine(true)
+      imeOptions = EditorInfo.IME_ACTION_SEARCH
+      doAfterTextChanged { queryChanged(it.toString().trim()) }
+      setOnEditorActionListener { _, action, _ ->
+        if (action == EditorInfo.IME_ACTION_SEARCH) { submit(); true } else false
+      }
+    }
+    column.addView(input)
+    column.addView(ScrollView(activity).apply { addView(rows) }, LinearLayout.LayoutParams(-1, dp(232)))
+    dialog.setContentView(column)
+    dialog.behavior.apply { state = BottomSheetBehavior.STATE_EXPANDED; skipCollapsed = true }
+    dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+    dialog.setOnDismissListener {
+      generation++
+      pending?.let(main::removeCallbacks)
+      worker.shutdownNow()
+      cancelRequest()
+      cancellations.shutdown()
+    }
+    dialog.show()
+    input.requestFocus()
+    input.post { (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT) }
+  }
+
+  private fun queryChanged(term: String) {
+    val version = ++generation
+    pending?.let(main::removeCallbacks)
+    cancelRequest()
+    rows.removeAllViews()
+    if (term.length < 2) return
+    val job = Runnable {
+      showStatus(R.string.dock_search_loading)
+      val uri = Uri.parse(origin).buildUpon().path("/api/search/universal").appendQueryParameter("q", term).build()
+      val cookie = CookieManager.getInstance().getCookie(uri.toString())
+      worker.execute {
+        val request = URL(uri.toString()).openConnection() as HttpURLConnection
+        try {
+          connection.set(request)
+          if (version != generation) return@execute
+          request.connectTimeout = 6000
+          request.readTimeout = 6000
+          request.instanceFollowRedirects = false
+          request.useCaches = false
+          request.setRequestProperty("Accept", "application/json")
+          if (!cookie.isNullOrEmpty()) request.setRequestProperty("Cookie", cookie)
+          val items = request.inputStream.bufferedReader().use { JSONObject(it.readText()).getJSONArray("results") }
+          val results = (0 until minOf(items.length(), 12)).mapNotNull { index ->
+            val item = items.optJSONObject(index) ?: return@mapNotNull null
+            val href = DockModel.safePath(item.optString("href")) ?: return@mapNotNull null
+            Triple(item.optString("title"), item.optString("subtitle"), href)
+          }
+          main.post {
+            if (version == generation && dialog.isShowing) {
+              rows.removeAllViews()
+              if (results.isEmpty()) showStatus(R.string.dock_search_empty)
+              for ((title, subtitle, href) in results) {
+                val row = LinearLayout(activity).apply {
+                  orientation = LinearLayout.VERTICAL
+                  gravity = Gravity.CENTER_VERTICAL
+                  minimumHeight = dp(48)
+                  isFocusable = true
+                  setOnClickListener { select(href) }
+                }
+                row.addView(TextView(activity).apply { text = title; textSize = 16f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD) })
+                if (subtitle.isNotBlank()) row.addView(TextView(activity).apply { text = subtitle; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(Color.LTGRAY) })
+                rows.addView(row)
+              }
+              if (results.isNotEmpty()) rows.addView(TextView(activity).apply {
+                text = Texts.s(R.string.dock_search_all)
+                setTextColor(Color.WHITE)
+                minHeight = dp(48)
+                gravity = Gravity.CENTER_VERTICAL
+                isFocusable = true
+                setOnClickListener { submit() }
+              })
+            }
+          }
+        } catch (_: Exception) {
+          main.post { if (version == generation && dialog.isShowing) showStatus(R.string.dock_search_error) }
+        } finally {
+          request.disconnect()
+          connection.compareAndSet(request, null)
+        }
+      }
+    }
+    pending = job
+    main.postDelayed(job, 320)
+  }
+
+  private fun cancelRequest() {
+    connection.getAndSet(null)?.let { request ->
+      cancellations.execute { request.disconnect() }
+    }
+  }
+
+  private fun showStatus(resource: Int) {
+    rows.removeAllViews()
+    rows.addView(TextView(activity).apply {
+      text = Texts.s(resource)
+      setTextColor(Color.LTGRAY)
+      setPadding(0, dp(12), 0, dp(12))
+      accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
+    })
+  }
+
+  private fun submit() {
+    val term = input.text.toString().trim()
+    if (term.length < 2) return
+    dialog.dismiss()
+    allResults(term)
+  }
+
+  private fun select(path: String) {
+    dialog.dismiss()
+    open(path)
+  }
+}

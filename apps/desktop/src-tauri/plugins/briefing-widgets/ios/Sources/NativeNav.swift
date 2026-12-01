@@ -157,6 +157,7 @@ final class NativeNavController: NSObject {
       self?.perform(.launcher)
     }
 
+    model.onSearch = { [weak self] in self?.openSearch() }
     model.onTab = { [weak self] tab in self?.handle(tab) }
     model.onDragBegan = { [weak self] in
       self?.openHaptic.prepare()
@@ -283,7 +284,7 @@ final class NativeNavController: NSObject {
 
   /// The page announces a finished turn with a window event; this passes it
   /// on so the figures refresh at once instead of at the next poll. The
-  /// handler accepts one fixed word, from the game's own pages only.
+  /// handler accepts named events from game pages only.
   private func bridgeTurnComplete(on webView: WKWebView) {
     messages.controller = self
     let controller = webView.configuration.userContentController
@@ -293,6 +294,9 @@ final class NativeNavController: NSObject {
       (function () {
         if (window.__ahdDockTurn) return;
         window.__ahdDockTurn = true;
+        window.addEventListener('ahd:page-alerts-changed', function () {
+          try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage('page-alerts-changed'); } catch (e) {}
+        });
         window.addEventListener('ahd:turn-complete', function () {
           try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage('turn-complete'); } catch (e) {}
         });
@@ -402,6 +406,13 @@ final class NativeNavController: NSObject {
     }
   }
 
+  fileprivate func pageAlertsChanged() {
+    if layoutInFlight != nil { refreshAlertsAfterLayout = true }
+    else { refreshLayout(maxAge: 0) }
+  }
+
+  private var refreshAlertsAfterLayout = false
+
   fileprivate func turnCompleted() {
     guard Date().timeIntervalSince(lastTurnSignal) > 4 else { return }
     lastTurnSignal = Date()
@@ -503,6 +514,24 @@ final class NativeNavController: NSObject {
   private func openGamePath(_ path: String) {
     guard let webView, let safe = BriefingStore.gamePath(path), let url = URL(string: siteOrigin() + safe) else { return }
     webView.load(URLRequest(url: url))
+  }
+
+  private func openSearch() {
+    guard let presenter = topController(), let webView, let origin = URL(string: siteOrigin()) else { return }
+    let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
+    let content = DockSearchView(origin: origin, cookieStore: cookieStore, open: { [weak self] path in
+      self?.openGamePath(path)
+    }, allResults: { [weak webView] term in
+      if let url = DockSearchView.url(origin: origin, path: "search", query: term) {
+        webView?.load(URLRequest(url: url))
+      }
+    })
+    let sheet = UIHostingController(rootView: content)
+    sheet.overrideUserInterfaceStyle = .dark
+    sheet.modalPresentationStyle = .pageSheet
+    sheet.sheetPresentationController?.detents = [.medium(), .large()]
+    sheet.sheetPresentationController?.prefersGrabberVisible = true
+    presenter.present(sheet, animated: true)
   }
 
   func reload() { webView?.reload() }
@@ -795,6 +824,12 @@ final class NativeNavController: NSObject {
     DockLayoutClient.fetch(cookie: cookie, locale: layoutLocale, country: layoutCountry) { [weak self] outcome in
       guard let self else { return }
       self.layoutInFlight = nil
+      defer {
+        if self.refreshAlertsAfterLayout {
+          self.refreshAlertsAfterLayout = false
+          self.refreshLayout(maxAge: 0)
+        }
+      }
       // The session may have changed while the request was out: adopt it.
       guard BriefingStore.sessionFingerprint() == account else {
         self.syncAccount()
@@ -859,7 +894,7 @@ final class NativeNavController: NSObject {
   }
 }
 
-/// Receives the one message the page bridge can send.
+/// Receives main-frame dock events from the launcher and game.
 private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
   static let name = "ahdDock"
   weak var controller: NativeNavController?
@@ -869,6 +904,8 @@ private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
       let url = message.frameInfo.request.url else { return }
     if body == "launcher-moved", url.scheme == "tauri", url.host == "localhost" {
       controller?.launcherMoved()
+    } else if body == "page-alerts-changed", let host = url.host, NativeNavController.gameHosts.contains(host) {
+      controller?.pageAlertsChanged()
     } else if body == "turn-complete", let host = url.host, NativeNavController.gameHosts.contains(host) {
       controller?.turnCompleted()
     }

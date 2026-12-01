@@ -65,6 +65,8 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
     /** A page or app tab was tapped (menu tabs open their sheet here instead). [again] is true when it was already selected. */
     fun onTab(tab: DockTab, again: Boolean)
 
+    fun onSearch()
+
     /** A menu sheet row was tapped: a game page or an app action. */
     fun onOpenLink(link: DockLink)
 
@@ -600,7 +602,8 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
       menu.sections.forEachIndexed { sectionIndex, section ->
         if (section.title.isNotEmpty()) entries.add(Entry.Heading("section-$sectionIndex-${section.id}", section.title))
         section.links.forEachIndexed { linkIndex, link ->
-          val badge = if (link.app == AppAction.INBOX && unread > 0) Texts.s(R.string.dock_unread_count, unread) else ""
+          val count = if (link.app == AppAction.INBOX) unread else link.badge
+          val badge = if (count > 0) Texts.s(R.string.dock_unread_count, count) else ""
           val spoken = (if (badge.isNotEmpty()) "${link.label}, $badge" else link.label) + if (link.external) Texts.s(R.string.dock_opens_outside) else ""
           // Keyed by position: ids may repeat across sections.
           entries.add(Entry.Row(RowSpec("link-$sectionIndex-$linkIndex-${link.id}", link.label, badge, spoken, link = link,
@@ -1083,6 +1086,18 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
         row.addView(view, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         view.setOnClickListener { tapped(tab, view) }
       }
+      val search = android.widget.ImageButton(context).apply {
+        setImageResource(android.R.drawable.ic_menu_search)
+        imageTintList = ColorStateList.valueOf(TEXT)
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = Texts.s(R.string.dock_search)
+        background = ripple()
+        setOnClickListener {
+          closeSheet()
+          listener.onSearch()
+        }
+      }
+      row.addView(search, LinearLayout.LayoutParams(dp(48), dp(TAB_HEIGHT_DP)))
       if (selected !in tabs) selected = null
       if (open !in tabs) open = null
       refreshVisual(animate = false)
@@ -1147,7 +1162,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
 
     fun setBadge(count: Int) {
       badge = count
-      shown.firstOrNull { it.sheet == "more" }?.let { tabs[it.id]?.setBadge(count) }
+      for (tab in shown) tabs[tab.id]?.setBadge(if (tab.sheet == "more") max(count, tab.badge) else tab.badge)
     }
   }
 
