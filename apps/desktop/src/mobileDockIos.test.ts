@@ -49,9 +49,10 @@ describe("iOS dock source contract", () => {
     ).not.toContain("AHDClientNativeStatus");
   });
 
-  it("accepts one fixed word from game pages on the turn-complete bridge", () => {
+  it("accepts turn and page alert events from game pages", () => {
     expect(nav).toContain("window.addEventListener('ahd:turn-complete'");
     expect(nav).toContain('body == "turn-complete", let host = url.host');
+    expect(nav).toContain('body == "page-alerts-changed", let host = url.host');
     expect(nav).toContain("message.frameInfo.isMainFrame");
     expect(nav).toContain("NativeNavController.gameHosts.contains(host)");
   });
@@ -106,7 +107,7 @@ describe("iOS dock source contract", () => {
   });
 
   it("puts the app section first in More and badges the More tab", () => {
-    expect(view).toContain('tab.id == "more" ? model.badge : 0');
+    expect(view).toContain('tab.id == "more" ? max(model.badge, tab.badge) : tab.badge');
     expect(view.indexOf("ForEach(Array(appRows.enumerated())")).toBeLessThan(
       view.indexOf("ForEach(sections)"),
     );
