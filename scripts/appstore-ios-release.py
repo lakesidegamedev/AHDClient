@@ -16,6 +16,8 @@ APP_ID = '6809520914'
 BUNDLE_ID = 'net.lakesidegames.ahdclient'
 VERSION = '2.11.4'
 BUILD_ID = '40f5862d-9b20-4644-8e6b-09c3ee146526'
+APPROVED_VERSION_ID = '400b9cc2-620a-4b0c-865d-58904b97e0bd'
+PUBLISHING_STATES = {'PROCESSING_FOR_APP_STORE', 'PENDING_APPLE_RELEASE', 'READY_FOR_DISTRIBUTION', 'READY_FOR_SALE'}
 
 
 def request(path, method='GET', body=None, **query):
@@ -102,6 +104,29 @@ def prepare_version():
     print('App Store draft', VERSION, version['id'], version['attributes']['appVersionState'])
 
 
+def publish_approved():
+    versions = [version for version in ios_versions() if version['id'] == APPROVED_VERSION_ID]
+    if len(versions) != 1 or versions[0]['attributes']['versionString'] != '2.11.2':
+        raise RuntimeError('The approved iOS 2.11.2 listing was not found')
+    attrs = versions[0]['attributes']
+    state = attrs['appVersionState']
+    if state in PUBLISHING_STATES:
+        print('App Store 2.11.2 already released for distribution:', state)
+        return
+    if state != 'PENDING_DEVELOPER_RELEASE' or attrs['releaseType'] != 'MANUAL':
+        raise RuntimeError(f'iOS 2.11.2 is not approved for manual publication: {state}')
+    build = request('appStoreVersions/' + APPROVED_VERSION_ID + '/build')['data']
+    if (not build or build['attributes']['version'] != '2.11.2'
+            or build['attributes']['processingState'] != 'VALID'):
+        raise RuntimeError('The build attached to the approved version is not the validated 2.11.2 build')
+    release = request('appStoreVersionReleaseRequests', method='POST', body={'data': {
+        'type': 'appStoreVersionReleaseRequests', 'relationships': {
+            'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': APPROVED_VERSION_ID}}}}})['data']
+    print('Apple accepted publication of App Store 2.11.2:', release['id'])
+    state = request('appStoreVersions/' + APPROVED_VERSION_ID)['data']['attributes']['appVersionState']
+    print('App Store 2.11.2 state:', state)
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='ahd-app-store-') as directory:
         key = Path(directory) / 'apple.p8'
@@ -111,7 +136,5 @@ if __name__ == '__main__':
         key.chmod(0o600)
         os.environ['APPLE_API_KEY_PATH'] = str(key)
         validate_app()
-        if os.environ.get('ASC_ACTION') == 'prepare':
-            prepare_version()
-        else:
-            inspect()
+        action = os.environ.get('ASC_ACTION') or 'inspect'
+        {'inspect': inspect, 'prepare': prepare_version, 'publish-2.11.2': publish_approved}[action]()

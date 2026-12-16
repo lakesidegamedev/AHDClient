@@ -7,7 +7,7 @@ on:
         description: AHDClient iOS 2.11.4 App Store operation
         required: false
         type: choice
-        options: [inspect, prepare]
+        options: [inspect, prepare, publish-2.11.2]
         default: inspect
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect or prepare the AHDClient iOS listing
+      - name: Update the AHDClient iOS listing
         env:
           ASC_ACTION: ${{ inputs.action }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
