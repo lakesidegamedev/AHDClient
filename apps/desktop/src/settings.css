@@ -228,23 +228,23 @@ html[data-animations="off"] .client-toolbar-spinner { animation: none; }
 .client-toolbar-count:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .client-settings-mobile .client-settings-dialog {
   border-color: #394753;
-  background: #101720;
-  color: #f5f0e5;
+  background: #10171e;
+  color: #edf2f7;
 }
 .client-settings-mobile .client-settings-dialog > header {
   padding-top: max(18px, env(safe-area-inset-top));
-  background: #14202d;
+  background: #182531;
 }
 .client-settings-mobile .client-settings-dialog h2 {
-  font: 500 34px/1 ui-serif, Georgia, serif;
+  font: 720 30px/1.1 system-ui, sans-serif;
   letter-spacing: -.04em;
 }
 .client-settings-mobile .client-settings-section {
   border-color: #2e3c48;
-  background: #17222d;
+  background: #182531;
 }
 .client-settings-mobile .client-settings-section-heading h3 {
-  color: #efd4aa;
+  color: #c0dcf4;
 }
 .client-settings-mobile .client-settings-row small {
   color: #bcc7cf;
@@ -252,10 +252,10 @@ html[data-animations="off"] .client-toolbar-spinner { animation: none; }
 .client-settings-mobile .client-settings-dialog > footer {
   justify-content: space-between;
   color: #bcc7cf;
-  background: #14202d;
+  background: #182531;
 }
 .client-settings-mobile .client-settings-dialog > footer button {
-  border-color: #efd4aa;
-  background: #efd4aa;
-  color: #20201c;
+  border-color: #c0dcf4;
+  background: #c0dcf4;
+  color: #172936;
 }

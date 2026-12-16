@@ -98,8 +98,7 @@ struct DockView: View {
 
   private var surfaceBackground: some View {
     RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous)
-      .fill(DockStyle.base.opacity(0.80))
-      .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
+      .fill(DockStyle.base)
   }
 
   private func scrim(_ progress: CGFloat) -> some View {

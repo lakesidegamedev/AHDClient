@@ -1250,7 +1250,7 @@ private struct NativeAskLinkView: View {
         .accessibilityHidden(true)
         .padding(.top, 19)
         Text("Ask about the game")
-          .font(.system(.largeTitle, design: .serif))
+          .font(.title.weight(.semibold))
           .accessibilityAddTraits(.isHeader)
         Text("Look up a rule, plan a campaign, or catch up on the latest turn. Sign in to ask about your own game.")
           .font(.body)

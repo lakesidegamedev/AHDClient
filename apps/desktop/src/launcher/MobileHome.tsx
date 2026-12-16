@@ -28,44 +28,41 @@ export function MobileHome({ signedIn, settings, account, briefing, ask, error, 
         {settings}
       </header>
 
-      <section className="mobile-home-hero" aria-labelledby="mobile-home-title">
-        <img className="mobile-home-atlas" src={atlas} width="360" height="360" alt="" />
-        <div className="mobile-home-intro">
-          <p className="mobile-home-kicker">{t("mobileHome.multiplayer")}</p>
+      <div className="mobile-home-content">
+        <section className="mobile-home-intro" aria-labelledby="mobile-home-title">
           <h1 id="mobile-home-title">
             {signedIn ? t("mobileHome.welcomeBack") : t("mobileHome.title")}
           </h1>
           <p>{t(signedIn ? "mobileHome.returningBody" : "mobileHome.description")}</p>
-        </div>
-      </section>
+        </section>
 
-      <div className="mobile-home-content">
         {error && <p className="mobile-home-error" role="alert">{error}</p>}
         {signedIn ? (
-          <>
+          <div className="mobile-home-actions">
             <button type="button" className="mobile-home-primary" onClick={onPlay}>
-              {t("mobileHome.play")} <span aria-hidden="true">→</span>
+              {t("mobileHome.play")}
             </button>
             <div className="mobile-home-account">{account}</div>
-          </>
+          </div>
         ) : (
-          <>
+          <div className="mobile-home-actions">
             <a className="mobile-home-primary" href="https://ahousedividedgame.com/register">
-              {t("launcher.createAccount")} <span aria-hidden="true">→</span>
+              {t("launcher.createAccount")}
             </a>
-            <p className="mobile-home-signin">
-              {t("mobileHome.alreadyPlay")} <a href="https://ahousedividedgame.com/login">{t("mobileHome.signIn")}</a>
-            </p>
-          </>
+            <a className="mobile-home-secondary" href="https://ahousedividedgame.com/login">{t("mobileHome.signIn")}</a>
+          </div>
         )}
 
         <nav className="mobile-home-links" aria-label={t("mobileHome.explore")}>
-          <a className="mobile-home-row" href="https://ahousedividedgame.com/world">
-            <span>
-              <strong>{t("mobileHome.explore")}</strong>
+          <a className="mobile-home-explore" href="https://ahousedividedgame.com/world">
+            <span className="mobile-home-explore-copy">
+              <strong>{t("mobileHome.explore")} <span aria-hidden="true">↗</span></strong>
               <small>{t(signedIn ? "mobileHome.worldBody" : "mobileHome.guestBody")}</small>
             </span>
-            <span aria-hidden="true">↗</span>
+            <img className="mobile-home-atlas" src={atlas} width="164" height="164" alt="" />
+          </a>
+          <a className="mobile-home-row" href="https://wiki.ahousedividedgame.com/">
+            <strong>{t("mobileHome.guide")}</strong><span aria-hidden="true">↗</span>
           </a>
           {onSandbox && <button className="mobile-home-row" type="button" onClick={onSandbox}>
             <strong>{t("launcher.enterSandbox")}</strong><span aria-hidden="true">↗</span>
