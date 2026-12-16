@@ -10,7 +10,7 @@ on:
       runner:
         description: macOS simulator runner
         type: choice
-        options: [macos-latest, macos-15, macos-15-intel, macos-15-intel-harness, macos-26-intel-harness]
+        options: [macos-latest, macos-15, macos-15-intel, macos-15-intel-harness, macos-26-intel-harness, macos-26-intel-menus-harness]
         default: macos-latest
   pull_request:
     paths:
@@ -107,8 +107,27 @@ jobs:
           path: iphone-mobile-design/
           if-no-files-found: error
 
+  design-web-assets:
+    if: github.event_name == 'workflow_dispatch' && endsWith(inputs.runner, '-harness')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:preview --workspace apps/desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-design-frontend
+          path: apps/desktop/dist/
+          if-no-files-found: error
+
   design-harness:
     if: github.event_name == 'workflow_dispatch' && endsWith(inputs.runner, '-harness')
+    needs: design-web-assets
     runs-on: ${{ startsWith(inputs.runner, 'macos-26') && 'macos-26-intel' || 'macos-15-intel' }}
     timeout-minutes: 35
     steps:
@@ -120,12 +139,10 @@ jobs:
           sudo xcode-select -s "$xcode/Contents/Developer"
       - name: Start the iPhone Simulator
         run: bash .github/scripts/ios-mobile-design-screens.sh "" net.lakesidegames.ahdclient.dockharness boot
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build:preview --workspace apps/desktop
+          name: mobile-design-frontend
+          path: apps/desktop/dist/
       - name: Compile the real native dock and Ask around the bundled launcher
         run: |
           src=apps/desktop/src-tauri/plugins/briefing-widgets/ios/Sources
@@ -140,14 +157,16 @@ jobs:
             "$src/FoundationModelBridge.swift" "$src"/NativeAsk*.swift .github/ios-dock-harness/HarnessApp.swift
           codesign --force -s - "$app"
       - name: Capture the iPhone home screen
+        if: "!contains(inputs.runner, '-menus-')"
         run: bash .github/scripts/ios-mobile-design-screens.sh build-harness/DockHarness.app net.lakesidegames.ahdclient.dockharness home
       - uses: actions/upload-artifact@v4
+        if: "!contains(inputs.runner, '-menus-')"
         with:
           name: iphone-mobile-home
           path: iphone-mobile-design/home.png
           if-no-files-found: error
       - name: Capture the iPhone menus
-        run: bash .github/scripts/ios-mobile-design-screens.sh build-harness/DockHarness.app net.lakesidegames.ahdclient.dockharness menus
+        run: bash .github/scripts/ios-mobile-design-screens.sh build-harness/DockHarness.app net.lakesidegames.ahdclient.dockharness "${{ contains(inputs.runner, '-menus-') && 'recapture' || 'menus' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

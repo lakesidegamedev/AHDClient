@@ -35,6 +35,35 @@ capture() {
   xcrun simctl io "$device" screenshot "$out/$name.png"
 }
 
+capture_ready() {
+  local name=$1
+  shift
+  local container marker
+  container=$(xcrun simctl get_app_container "$device" "$bundle" data) || return
+  [ -n "$container" ] || return 1
+  marker="$container/Library/Caches/ahd-design-ready"
+  xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
+  rm -f "$marker"
+  xcrun simctl launch "$device" "$bundle" "$@" || return
+  for _ in {1..45}; do
+    if [ -f "$marker" ]; then
+      sleep 3
+      xcrun simctl io "$device" screenshot "$out/$name.png"
+      return
+    fi
+    sleep 2
+  done
+  printf 'The %s screen did not finish loading.\n' "$name" >&2
+  return 1
+}
+
+if [ "$phase" = recapture ]; then
+  result=0
+  capture_ready briefing -AHDDockPreview briefing || result=1
+  capture_ready ask -AHDDockPreview signedout -AHDAskPreview signedout || result=1
+  exit "$result"
+fi
+
 if [ "$phase" != menus ]; then
   capture home -AHDDockPreview signedout
 fi

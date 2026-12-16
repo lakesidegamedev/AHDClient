@@ -105,7 +105,39 @@ final class HarnessDelegate: UIResponder, UIApplicationDelegate {
     window.makeKeyAndVisible()
     self.window = window
     NativeNavController.shared.attach(web)
-    if frontend != nil { NativeAskController.shared.attach(web) }
+    if frontend != nil {
+      NativeAskController.shared.attach(web)
+      if NativeDockPreview.requestedState() == "briefing" {
+        waitForCapture(web, controller: controller, ask: false)
+      } else if NativeAskPreview.requestedState() != nil {
+        waitForCapture(web, controller: controller, ask: true)
+      }
+    }
     return true
+  }
+
+  @MainActor
+  private func waitForCapture(_ web: WKWebView, controller: UIViewController, ask: Bool, attempt: Int = 0) {
+    guard attempt < 80 else { return }
+    let retry = {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        self.waitForCapture(web, controller: controller, ask: ask, attempt: attempt + 1)
+      }
+    }
+    if ask {
+      if controller.presentedViewController?.viewIfLoaded?.window == nil { retry() }
+      else { Self.markCaptureReady() }
+      return
+    }
+    web.evaluateJavaScript("document.querySelector('.briefing-intro .briefing-open') !== null") { value, _ in
+      if value as? Bool == true { Self.markCaptureReady() }
+      else { retry() }
+    }
+  }
+
+  private static func markCaptureReady() {
+    guard let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try? Data().write(to: directory.appendingPathComponent("ahd-design-ready"), options: .atomic)
   }
 }
