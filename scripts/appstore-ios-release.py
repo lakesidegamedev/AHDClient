@@ -15,6 +15,7 @@ APPLE = runpy.run_path(str(Path(__file__).resolve().parent.parent / 'apps/lakesi
 APP_ID = '6809520914'
 BUNDLE_ID = 'net.lakesidegames.ahdclient'
 VERSION = '2.11.4'
+BUILD_ID = '40f5862d-9b20-4644-8e6b-09c3ee146526'
 
 
 def request(path, method='GET', body=None, **query):
@@ -44,10 +45,13 @@ def validate_app():
         raise RuntimeError('Unexpected App Store app record')
 
 
-def inspect():
-    versions = request('apps/' + APP_ID + '/appStoreVersions', **{
+def ios_versions():
+    return request('apps/' + APP_ID + '/appStoreVersions', **{
         'filter[platform]': 'IOS', 'limit': 20})['data']
-    for version in versions:
+
+
+def inspect():
+    for version in ios_versions():
         attrs = version['attributes']
         print('iOS version', attrs['versionString'], attrs.get('appVersionState'),
               attrs.get('appStoreState'), attrs.get('releaseType'), version['id'])
@@ -63,6 +67,27 @@ def inspect():
               attrs['processingState'], attrs.get('buildAudienceType'), attrs.get('expired'), build['id'])
 
 
+def prepare_version():
+    versions = ios_versions()
+    existing = [version for version in versions if version['attributes']['versionString'] == VERSION]
+    if existing:
+        version = existing[0]
+    else:
+        build = request('builds/' + BUILD_ID, include='app,preReleaseVersion')
+        candidate = build['data']['attributes']
+        included = {item['type']: item for item in build.get('included', [])}
+        train = included['preReleaseVersions']['attributes']
+        if (included['apps']['id'] != APP_ID or train['platform'] != 'IOS' or train['version'] != VERSION
+                or candidate['version'] != VERSION or candidate['processingState'] != 'VALID'
+                or candidate['expired'] or candidate['buildAudienceType'] != 'APP_STORE_ELIGIBLE'):
+            raise RuntimeError('The selected build does not match the validated iOS release')
+        version = request('appStoreVersions', method='POST', body={'data': {
+            'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': VERSION,
+            'releaseType': 'AFTER_APPROVAL'}, 'relationships': {
+                'app': {'data': {'type': 'apps', 'id': APP_ID}}}}})['data']
+    print('App Store draft', VERSION, version['id'], version['attributes']['appVersionState'])
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='ahd-app-store-') as directory:
         key = Path(directory) / 'apple.p8'
@@ -72,4 +97,7 @@ if __name__ == '__main__':
         key.chmod(0o600)
         os.environ['APPLE_API_KEY_PATH'] = str(key)
         validate_app()
-        inspect()
+        if os.environ.get('ASC_ACTION') == 'prepare':
+            prepare_version()
+        else:
+            inspect()
