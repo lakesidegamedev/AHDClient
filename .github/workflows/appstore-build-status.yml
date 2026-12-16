@@ -7,7 +7,7 @@ on:
         description: AHDClient iOS 2.11.4 App Store operation
         required: false
         type: choice
-        options: [inspect, prepare, publish-2.11.2]
+        options: [inspect, prepare, publish-2.11.2, submit-2.11.4]
         default: inspect
 
 permissions:
@@ -29,4 +29,5 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           ASC_PRIVATE_KEY: ${{ secrets.APPLE_API_KEY_CONTENT }}
+          ASC_DEMO_PASSWORD: ${{ secrets.ASC_DEMO_PASSWORD }}
         run: python3 scripts/appstore-ios-release.py
