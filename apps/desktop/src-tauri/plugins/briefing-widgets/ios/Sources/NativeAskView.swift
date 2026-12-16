@@ -1240,30 +1240,31 @@ private struct NativeAskLinkView: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: 18) {
+      VStack(alignment: .leading, spacing: 16) {
         ZStack {
-          Circle().fill(NativeAskTint.color.opacity(0.12)).frame(width: 72, height: 72)
-          Image(systemName: "person.crop.circle.badge.checkmark")
-            .font(.system(size: 32, weight: .medium))
+          RoundedRectangle(cornerRadius: 12).fill(NativeAskTint.color.opacity(0.12)).frame(width: 54, height: 54)
+          Image(systemName: "bubble.left")
+            .font(.system(size: 24, weight: .medium))
             .foregroundColor(NativeAskTint.color)
         }
         .accessibilityHidden(true)
-        .padding(.top, 40)
-        Text("Link your game account")
-          .font(.title2.weight(.bold))
+        .padding(.top, 19)
+        Text("Ask about the game")
+          .font(.system(.largeTitle, design: .serif))
           .accessibilityAddTraits(.isHeader)
-        Text("Ask answers from your own game: your character, party, offices and companies. Link the account you play with to start.")
-          .font(.subheadline)
+        Text("Look up a rule, plan a campaign, or catch up on the latest turn. Sign in to ask about your own game.")
+          .font(.body)
           .foregroundColor(.secondary)
-          .multilineTextAlignment(.center)
           .fixedSize(horizontal: false, vertical: true)
         VStack(spacing: 12) {
-          Button { model.onLinkAccount?() } label: { Text("Link game account").frame(maxWidth: .infinity) }
+          Button { model.onLinkAccount?() } label: { Text("Sign in").frame(maxWidth: .infinity) }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-          Button { model.reconnect() } label: { Text("Try again").frame(maxWidth: .infinity) }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+          if model.notice != nil {
+            Button { model.reconnect() } label: { Text("Try again").frame(maxWidth: .infinity) }
+              .buttonStyle(.bordered)
+              .controlSize(.large)
+          }
           if model.appleAvailable {
             Button("Use private on-device answers") { model.provider = .appleOnDevice }
               .font(.subheadline)
@@ -1271,8 +1272,8 @@ private struct NativeAskLinkView: View {
               .padding(.top, 4)
           }
         }
-        .frame(maxWidth: 340)
-        .padding(.top, 6)
+        .frame(maxWidth: 460)
+        .padding(.top, 8)
         if let notice = model.notice {
           Label(notice, systemImage: model.offline ? "wifi.slash" : "exclamationmark.circle")
             .font(.footnote)

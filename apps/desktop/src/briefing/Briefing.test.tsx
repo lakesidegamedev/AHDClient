@@ -74,6 +74,16 @@ describe("briefing", () => {
     expect(screen.queryByText("Example character")).toBeNull();
   });
 
+  it("takes signed-out phone players back to the welcome screen", async () => {
+    vi.mocked(briefing.read).mockResolvedValueOnce({ ...ready, status: "signed-out", profile: null, election: null });
+    const onGetStarted = vi.fn();
+    render(<Briefing mobile onGetStarted={onGetStarted} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Get started" }));
+    expect(onGetStarted).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open profile" })).toBeNull();
+  });
+
   it("clears the old account even if a new session cannot be fetched", async () => {
     render(<Briefing />);
     await screen.findByText("Example character");

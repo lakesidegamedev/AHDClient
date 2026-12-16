@@ -39,7 +39,7 @@ data class PixelIcon(val rows: List<String>) {
 }
 
 /** Things only the app can do, so only app-built menu rows carry one. */
-enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, UPDATE }
+enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE }
 
 data class DockLink(
   val id: String,
@@ -109,7 +109,7 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
       val links = section.links.filter { it.id != DUPLICATE_INBOX_ID }
       if (links.isEmpty()) null else if (links.size == section.links.size) section else DockSection(section.id, section.title, links)
     }
-    val sections = listOf(appSection(signedIn, update)) + game
+    val sections = listOf(appSection(signedIn, update, fromGame)) + game
     val merged = sheets + ("more" to DockSheet(existing?.title ?: Texts.s(R.string.dock_more), sections))
     return DockModel(tabs, merged, fromGame)
   }
@@ -255,6 +255,7 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
     val ASK_ICON = grid("00000000000", "01111111110", "01000000010", "01001110010", "01000010010", "01000100010", "01000000010", "01000100010", "01111111110", "00011000000", "00100000000")
     val MORE_ICON = grid("00000000000", "01111011110", "01111011110", "01111011110", "01111011110", "00000000000", "01111011110", "01111011110", "01111011110", "01111011110", "00000000000")
     val LAUNCHER_ICON = grid("00000100000", "00001010000", "00010001000", "00100000100", "01111111110", "00100000100", "00100000100", "00100100100", "00100100100", "00111111100", "00000000000")
+    val SETTINGS_ICON = grid("00001110000", "01001010010", "01110001110", "00100000100", "10001010001", "11001010011", "10001010001", "00100000100", "01110001110", "01001010010", "00001110000")
     val CLOCK_ICON = grid("00011111000", "00100000100", "01000000010", "10000100001", "10000100001", "10000111001", "10000000001", "01000000010", "00100000100", "00011111000", "00000000000")
     val FUNDS_ICON = grid("00000000000", "00000000000", "11111111111", "10000000001", "10001110001", "10001010001", "10001110001", "10000000001", "11111111111", "00000000000", "00000000000")
     val ACTIONS_ICON = grid("00000111000", "00001110000", "00011100000", "00111000000", "01111111100", "00000111000", "00001110000", "00011100000", "00111000000", "01110000000", "00000000000")
@@ -263,15 +264,16 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
 
     private fun grid(vararg rows: String) = PixelIcon(rows.toList())
 
-    fun appSection(signedIn: Boolean, update: String? = null): DockSection {
+    fun appSection(signedIn: Boolean, update: String? = null, fromGame: Boolean = false): DockSection {
       val links = ArrayList<DockLink>()
       if (update != null) links.add(DockLink("app-update", Texts.s(R.string.dock_update, update), null, UPDATE_ICON, AppAction.UPDATE))
-      links.add(DockLink("app-briefing", Texts.s(R.string.dock_briefing), null, BRIEFING_ICON, AppAction.BRIEFING))
+      if (fromGame) links.add(DockLink("app-briefing", Texts.s(R.string.dock_briefing), null, BRIEFING_ICON, AppAction.BRIEFING))
       if (signedIn) links.add(DockLink("app-inbox", Texts.s(R.string.dock_inbox), null, INBOX_ICON, AppAction.INBOX))
       if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_alerts), null, ALERTS_ICON, AppAction.ALERTS))
-      links.add(DockLink("app-ask", Texts.s(R.string.dock_ask), null, ASK_ICON, AppAction.ASK))
-      links.add(DockLink("app-launcher", Texts.s(R.string.dock_launcher), null, LAUNCHER_ICON, AppAction.LAUNCHER))
-      return DockSection(APP_SECTION_ID, APP_SECTION_TITLE, links)
+      if (fromGame) links.add(DockLink("app-ask", Texts.s(R.string.dock_ask), null, ASK_ICON, AppAction.ASK))
+      links.add(DockLink("app-settings", Texts.s(R.string.dock_settings), null, SETTINGS_ICON, AppAction.SETTINGS))
+      if (fromGame || signedIn) links.add(DockLink("app-launcher", Texts.s(R.string.dock_launcher), null, LAUNCHER_ICON, AppAction.LAUNCHER))
+      return DockSection(APP_SECTION_ID, if (fromGame) APP_SECTION_TITLE else "", links)
     }
 
     /**

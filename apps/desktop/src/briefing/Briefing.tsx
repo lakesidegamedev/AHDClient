@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "../i18n.js";
 import { briefing, changeDelta, changeValue, freshness, money, nextSection, nextTurn, number, percent, readSection, saveSection, SECTIONS, SECTION_LABELS } from "./briefingApi.js";
 import type { Section, Snapshot } from "./briefingApi.js";
 import "./briefing.css";
@@ -33,9 +34,10 @@ function Sparkline({ values, label }: { values: number[]; label: string }): JSX.
   </svg></figure>;
 }
 
-export function Briefing({ floating = false, mobile = false, onBack }: {
-  floating?: boolean; mobile?: boolean; onBack?: () => void;
+export function Briefing({ floating = false, mobile = false, onBack, onGetStarted }: {
+  floating?: boolean; mobile?: boolean; onBack?: () => void; onGetStarted?: () => void;
 }): JSX.Element {
+  const t = useT();
   const [section, setSection] = useState(readSection);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +107,23 @@ export function Briefing({ floating = false, mobile = false, onBack }: {
   const clock = ready ? nextTurn(snapshot.turn, now) : null;
   const inbox = ready ? snapshot.inbox : null;
 
-  return <main className={`briefing ${floating ? "briefing-floating" : "briefing-page"}`}>
+  if (mobile && onGetStarted && snapshot?.status === "signed-out") {
+    return <main className="briefing briefing-page briefing-mobile">
+      <header className="briefing-header"><h1>Briefing</h1></header>
+      <section className="briefing-card briefing-intro">
+        <h2>{t("briefing.welcomeTitle")}</h2>
+        <p>{t("briefing.welcomeBody")}</p>
+        <button className="briefing-open" onClick={onGetStarted}>{t("launcher.getStarted")}</button>
+      </section>
+      <ul className="briefing-preview-list">
+        <li><strong>{t("briefing.elections")}</strong><span>{t("briefing.electionsBody")}</span></li>
+        <li><strong>{t("briefing.business")}</strong><span>{t("briefing.businessBody")}</span></li>
+        <li><strong>{t("briefing.turns")}</strong><span>{t("briefing.turnsBody")}</span></li>
+      </ul>
+    </main>;
+  }
+
+  return <main className={`briefing ${floating ? "briefing-floating" : "briefing-page"}${mobile ? " briefing-mobile" : ""}`}>
     <header className="briefing-header">
       <div><span className="briefing-eyebrow">A House Divided · Multiplayer</span><h1>Briefing</h1></div>
       {onBack && <button onClick={onBack}>Back</button>}

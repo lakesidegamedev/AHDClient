@@ -202,7 +202,7 @@ object NativeAskController {
   internal fun linkAccount() {
     NativeSafety.run("Ask account link") {
       sheet?.dismiss()
-      mainHandler.post { NativeSafety.run("Ask account link load") { webView?.loadUrl("$NATIVE_GAME_ORIGIN/client/link") } }
+      mainHandler.post { NativeSafety.run("Ask sign-in load") { webView?.loadUrl("$NATIVE_GAME_ORIGIN/login") } }
     }
   }
 

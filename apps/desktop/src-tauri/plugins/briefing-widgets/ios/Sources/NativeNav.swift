@@ -26,7 +26,7 @@ final class NativeNavController: NSObject {
   static let site = "https://ahousedividedgame.com"
   static let sandboxHost = "sandbox.ahousedividedgame.com"
   static let launcher = "tauri://localhost/"
-  static let background = UIColor(red: 0x14 / 255, green: 0x14 / 255, blue: 0x1c / 255, alpha: 1)
+  static let background = UIColor(red: 0x10 / 255, green: 0x17 / 255, blue: 0x20 / 255, alpha: 1)
   static let accent = UIColor(red: 0xdc / 255, green: 0x26 / 255, blue: 0x26 / 255, alpha: 1)
 
   /// The tell the game keys on to hide its own web status footer. Only an app
@@ -459,6 +459,10 @@ final class NativeNavController: NSObject {
     let site = siteOrigin()
     switch app {
     case .game:
+      if BriefingStore.sessionFingerprint() == nil {
+        if let url = URL(string: Self.launcher), webView.url != url { webView.load(URLRequest(url: url)) }
+        break
+      }
       // Back to the page the player was last reading; Game again goes home.
       let target = again ? URL(string: site + "/") : lastGameURL ?? URL(string: site + "/")
       if let target { webView.load(URLRequest(url: target)) }
@@ -474,6 +478,8 @@ final class NativeNavController: NSObject {
       return
     case .launcher:
       if let url = URL(string: Self.launcher) { webView.load(URLRequest(url: url)) }
+    case .settings:
+      if let url = URL(string: Self.launcher + "?screen=settings") { webView.load(URLRequest(url: url)) }
     }
     if let tab { select(tab.id) }
   }
@@ -551,7 +557,7 @@ final class NativeNavController: NSObject {
   }
 
   private func selection(for url: URL?) -> String? {
-    DockTabs.selection(for: url, tabs: model.tabs, usingGameTabs: model.usingGameTabs)
+    DockTabs.selection(for: url, tabs: model.tabs, usingGameTabs: model.usingGameTabs, signedIn: layoutAccount != nil)
   }
 
   private func follow(_ url: URL?) {
@@ -640,6 +646,7 @@ final class NativeNavController: NSObject {
     if let account = layoutAccount { DockLayoutCache.clear(account: account) }
     LastGameStore.clear()
     layoutAccount = nil
+    model.signedIn = false
     layoutFetchedAt.removeAll()
     model.setLayout(nil)
     NativeAlerts.shared.cancelReminder()
@@ -778,6 +785,7 @@ final class NativeNavController: NSObject {
     if let old = layoutAccount { DockLayoutCache.clear(account: old) }
     if next == nil || layoutAccount != nil { LastGameStore.clear() }
     layoutAccount = next
+    model.signedIn = next != nil
     layoutFetchedAt.removeAll()
     if next == nil || localeKnown { reapplyLayout(strict: true) }
     if next != nil { refreshLayout(maxAge: 0) }
@@ -861,12 +869,16 @@ final class NativeNavController: NSObject {
       model.onStripPage = false
       return
     }
-    let signedOut = state == "signedout" || state == "briefing"
+    let signedOut = ["signedout", "briefing", "settings", "guestmore"].contains(state)
     model.setLayout(signedOut ? nil : DockFixture.layout)
+    model.signedIn = !signedOut
     // The strip lives on game pages, so the strip states show a stand-in game
     // page, not the launcher the app opened on.
     if !signedOut, let webView {
       webView.loadHTMLString(NativeDockPreview.standInPage, baseURL: URL(string: Self.site))
+    }
+    if state == "briefing" || state == "settings", let url = URL(string: Self.launcher + "?screen=" + state) {
+      webView?.load(URLRequest(url: url))
     }
     select(state == "briefing" ? "briefing" : signedOut ? "game" : "state")
     model.onStripPage = !signedOut
@@ -882,7 +894,7 @@ final class NativeNavController: NSObject {
         NativeAlerts.shared.present(.on, from: self?.topController(), preview: true)
       }
     }
-    let panel: DockPanel? = state == "expanded" ? .status : state == "sheet" ? .sheet("state") : state == "more" ? .sheet("more") : nil
+    let panel: DockPanel? = state == "expanded" ? .status : state == "sheet" ? .sheet("state") : (state == "more" || state == "guestmore") ? .sheet("more") : nil
     if let panel {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.model.open(panel, animated: false) }
     }

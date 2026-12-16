@@ -97,10 +97,10 @@
     <string name="ask_intro_title">Ask about the game</string>
     <string name="ask_writing_safe_to_close">Writing · safe to close</string>
     <string name="ask_intro_body">Look up a rule, plan your next move, or catch up on the latest turn.</string>
-    <string name="ask_link_title">Link your game account</string>
-    <string name="ask_link_body">Ask answers from your own game: your character, party, offices and companies. Link the account you play with to start.</string>
-    <string name="ask_link_button">Link game account</string>
-    <string name="ask_link_done">I already linked it</string>
+    <string name="ask_link_title">Ask about the game</string>
+    <string name="ask_link_body">Look up a rule, plan a campaign, or catch up on the latest turn. Sign in to ask about your own game.</string>
+    <string name="ask_link_button">Sign in</string>
+    <string name="ask_link_done">Try again</string>
     <string name="ask_connect_failed">Ask could not connect</string>
     <string name="ask_trying_again">Trying again</string>
     <string name="ask_consent_title">Ask uses outside AI services</string>

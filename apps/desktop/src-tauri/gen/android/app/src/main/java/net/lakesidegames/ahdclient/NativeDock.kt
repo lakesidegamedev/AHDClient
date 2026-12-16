@@ -84,14 +84,15 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
   }
 
   companion object {
-    private const val SURFACE = 0xF214141C.toInt()
+    private const val SURFACE = 0xFF14202D.toInt()
     private const val EDGE = 0x24FFFFFF
     private const val RED = 0xFFDC2626.toInt()
-    private const val MUTED = 0xFFA1A1AA.toInt()
-    private const val TEXT = 0xFFF4F4F5.toInt()
+    private const val SELECTED = 0xFFEFD4AA.toInt()
+    private const val MUTED = 0xFFB7C3CA.toInt()
+    private const val TEXT = 0xFFF5F0E5.toInt()
     private const val GAIN = 0xFF66D685.toInt()
     private const val LOSS = 0xFFFA706B.toInt()
-    private const val INDICATOR = 0x33DC2626
+    private const val INDICATOR = 0x24EFD4AA
     private const val MAX_WIDTH_DP = 600
     private const val TAB_HEIGHT_DP = 56
     private const val STRIP_HEIGHT_DP = 48
@@ -1236,7 +1237,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
     fun setChecked(value: Boolean, animate: Boolean) {
       if (checked == value) return
       checked = value
-      val to = if (value) RED else MUTED
+      val to = if (value) SELECTED else MUTED
       tintAnimator?.cancel()
       if (animate) {
         tintAnimator = ValueAnimator.ofObject(ArgbEvaluator(), tint, to).apply {

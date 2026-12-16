@@ -97,10 +97,10 @@
     <string name="ask_intro_title">Fragen zum Spiel</string>
     <string name="ask_writing_safe_to_close">Antwort läuft · Schließen möglich</string>
     <string name="ask_intro_body">Schlag eine Regel nach, plane deinen nächsten Schritt oder sieh dir an, was sich im letzten Zug geändert hat.</string>
-    <string name="ask_link_title">Verknüpfe dein Spielkonto</string>
-    <string name="ask_link_body">Ask antwortet aus deinem eigenen Spiel: deinem Charakter, deiner Partei, deinen Ämtern und Unternehmen. Verknüpfe das Konto, mit dem du spielst, um zu starten.</string>
-    <string name="ask_link_button">Spielkonto verknüpfen</string>
-    <string name="ask_link_done">Ich habe es schon verknüpft</string>
+    <string name="ask_link_title">Fragen zum Spiel</string>
+    <string name="ask_link_body">Schlag eine Regel nach, plane einen Wahlkampf oder sieh dir den letzten Zug an. Melde dich an, um Fragen zu deinem eigenen Spiel zu stellen.</string>
+    <string name="ask_link_button">Anmelden</string>
+    <string name="ask_link_done">Erneut versuchen</string>
     <string name="ask_connect_failed">Ask konnte keine Verbindung herstellen</string>
     <string name="ask_trying_again">Versuche es erneut</string>
     <string name="ask_consent_title">Ask nutzt externe KI-Dienste</string>

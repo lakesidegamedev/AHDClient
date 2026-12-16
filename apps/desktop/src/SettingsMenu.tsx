@@ -70,11 +70,11 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
     setGeneration((n) => n + 1);
   }
   return (
-    <div className="client-settings-backdrop" role="presentation" onMouseDown={onClose}>
+    <div className={mobile ? "client-settings-backdrop client-settings-mobile" : "client-settings-backdrop"} role="presentation" onMouseDown={onClose}>
       <section ref={dialogRef} className="client-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="client-settings-title" onMouseDown={(event) => event.stopPropagation()}>
         <header>
           <div>
-            <span className="client-settings-kicker">AHDClient {desktopPackage.version}</span>
+            {!mobile && <span className="client-settings-kicker">AHDClient {desktopPackage.version}</span>}
             <h2 id="client-settings-title">{t("settings.title")}</h2>
           </div>
           <button className="client-settings-close" type="button" aria-label={t("settings.close")} onClick={onClose}>×</button>
@@ -198,7 +198,7 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
             </div>
           </details>
         </div>
-        <footer>{!mobile && <span>{t("settings.escHint")}</span>}<button type="button" onClick={onClose}>{t("common.done")}</button></footer>
+        <footer><span>{mobile ? `AHDClient ${desktopPackage.version}` : t("settings.escHint")}</span><button type="button" onClick={onClose}>{t("common.done")}</button></footer>
       </section>
     </div>
   );

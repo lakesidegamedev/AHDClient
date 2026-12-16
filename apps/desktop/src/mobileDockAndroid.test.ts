@@ -71,14 +71,14 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(model).toContain('DockTab("app-more", Texts.s(R.string.dock_more)');
     expect(string("dock_game")).toBe("Game");
     expect(string("dock_more")).toBe("More");
-    // The app section comes first in More: Briefing, Inbox, Alerts, Ask, Back to launcher.
+    // The app section comes first when the game supplies the dock.
     const section = model.indexOf("fun appSection");
-    const order = ["dock_briefing", "dock_inbox", "dock_alerts", "dock_ask", "dock_launcher"].map((name) => `R.string.${name}`).map((entry) => model.indexOf(entry, section));
-    expect(["Briefing", "Inbox", "Alerts", "Ask", "Back to launcher"]).toEqual(
-      ["dock_briefing", "dock_inbox", "dock_alerts", "dock_ask", "dock_launcher"].map(string));
+    const keys = ["dock_briefing", "dock_inbox", "dock_alerts", "dock_ask", "dock_settings", "dock_launcher"];
+    const order = keys.map((name) => model.indexOf(`R.string.${name}`, section));
+    expect(keys.map(string)).toEqual(["Briefing", "Inbox", "Alerts", "Ask", "Settings", "Game home"]);
     expect(order.every((index) => index > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(model).toContain("val sections = listOf(appSection(signedIn, update)) + game");
+    expect(model).toContain("val sections = listOf(appSection(signedIn, update, fromGame)) + game");
     expect(nav).toContain("NativeAskController.present()");
     expect(nav).toContain("dock.setInboxBadge(");
     expect(dock).toContain('"99+"');

@@ -111,7 +111,7 @@ describe("iOS dock source contract", () => {
     expect(view.indexOf("ForEach(Array(appRows.enumerated())")).toBeLessThan(
       view.indexOf("ForEach(sections)"),
     );
-    for (const label of ["Briefing", "Inbox", "Ask", "Back to launcher"])
+    for (const label of ["Briefing", "Inbox", "Ask", "Settings", "Game home"])
       expect(view).toContain(`"${label}"`);
   });
 });

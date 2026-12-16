@@ -317,10 +317,15 @@ struct DockSheetContent: View {
     var rows = [AppRow]()
     let hasTab = { (id: String) in model.tabs.contains { $0.id == id } }
     if !hasTab("briefing") { rows.append(AppRow(id: "briefing", icon: DockAppIcons.briefing, label: "Briefing", count: 0, app: .briefing)) }
-    rows.append(AppRow(id: "inbox", icon: DockAppIcons.inbox, label: "Inbox", count: model.badge, app: .inbox))
+    if model.signedIn {
+      rows.append(AppRow(id: "inbox", icon: DockAppIcons.inbox, label: "Inbox", count: model.badge, app: .inbox))
+      rows.append(AppRow(id: "alerts", icon: DockAppIcons.alerts, label: "Alerts", count: 0, app: .alerts))
+    }
     if !hasTab("ask") { rows.append(AppRow(id: "ask", icon: DockAppIcons.ask, label: "Ask", count: 0, app: .ask)) }
-    rows.append(AppRow(id: "alerts", icon: DockAppIcons.alerts, label: "Alerts", count: 0, app: .alerts))
-    rows.append(AppRow(id: "launcher", icon: DockAppIcons.launcher, label: "Back to launcher", count: 0, app: .launcher))
+    rows.append(AppRow(id: "settings", icon: DockAppIcons.settings, label: "Settings", count: 0, app: .settings))
+    if model.signedIn || !hasTab("game") {
+      rows.append(AppRow(id: "launcher", icon: DockAppIcons.launcher, label: "Game home", count: 0, app: .launcher))
+    }
     return rows
   }
 
@@ -345,7 +350,7 @@ struct DockSheetContent: View {
           .accessibilityAddTraits(.isHeader)
       }
       if isMore {
-        sectionHeader("App")
+        if !sections.isEmpty { sectionHeader("App") }
         ForEach(Array(appRows.enumerated()), id: \.element.id) { index, row in
           DockSheetRow(label: row.label, icon: row.icon, count: row.count, external: false) { model.openApp(row.app) }
           if index < appRows.count - 1 { divider }
@@ -493,13 +498,13 @@ struct DockTabButton: View {
         ZStack {
           if selected {
             if reduce {
-              Capsule().fill(DockStyle.accent.opacity(0.18)).transition(.opacity)
+              Capsule().fill(DockStyle.selection.opacity(0.14)).transition(.opacity)
             } else {
-              Capsule().fill(DockStyle.accent.opacity(0.18)).matchedGeometryEffect(id: "dock-pill", in: namespace)
+              Capsule().fill(DockStyle.selection.opacity(0.14)).matchedGeometryEffect(id: "dock-pill", in: namespace)
             }
           }
           icon
-            .foregroundColor(selected ? DockStyle.accent : DockStyle.muted)
+            .foregroundColor(selected ? DockStyle.selection : DockStyle.muted)
         }
         .frame(width: 58, height: 30)
         .overlay(badgeView, alignment: .topTrailing)

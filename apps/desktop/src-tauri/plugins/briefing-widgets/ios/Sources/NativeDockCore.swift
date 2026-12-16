@@ -7,7 +7,7 @@ import Foundation
 
 /// Somewhere the app itself can take the player.
 enum DockApp: String {
-  case game, briefing, inbox, ask, alerts, launcher
+  case game, briefing, inbox, ask, alerts, launcher, settings
 }
 
 struct DockTab: Identifiable, Equatable {
@@ -54,6 +54,10 @@ enum DockAppIcons {
   static let launcher = DockIcon(name: "back", grid: [
     "00000000000", "00000000000", "00001000000", "00011000000", "00111000000", "01111111110",
     "00111000000", "00011000000", "00001000000", "00000000000", "00000000000",
+  ])
+  static let settings = DockIcon(name: "settings", grid: [
+    "00001110000", "01001010010", "01110001110", "00100000100", "10001010001", "11001010011",
+    "10001010001", "00100000100", "01110001110", "01001010010", "00001110000",
   ])
   /// The game's own `apps` icon, so the fallback More looks like the real one.
   static let more = DockIcon(name: "apps", grid: [
