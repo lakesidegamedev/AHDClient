@@ -10,7 +10,7 @@ on:
       runner:
         description: macOS simulator runner
         type: choice
-        options: [macos-latest, macos-15, macos-15-intel, macos-15-intel-harness]
+        options: [macos-latest, macos-15, macos-15-intel, macos-15-intel-harness, macos-26-intel-harness]
         default: macos-latest
   pull_request:
     paths:
@@ -68,7 +68,7 @@ jobs:
           if-no-files-found: ignore
 
   design-preview:
-    if: github.event_name == 'workflow_dispatch' && inputs.runner != 'macos-15-intel-harness'
+    if: github.event_name == 'workflow_dispatch' && !endsWith(inputs.runner, '-harness')
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 45
     env:
@@ -108,8 +108,8 @@ jobs:
           if-no-files-found: error
 
   design-harness:
-    if: github.event_name == 'workflow_dispatch' && inputs.runner == 'macos-15-intel-harness'
-    runs-on: macos-15-intel
+    if: github.event_name == 'workflow_dispatch' && endsWith(inputs.runner, '-harness')
+    runs-on: ${{ startsWith(inputs.runner, 'macos-26') && 'macos-26-intel' || 'macos-15-intel' }}
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
