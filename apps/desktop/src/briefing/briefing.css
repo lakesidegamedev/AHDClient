@@ -99,3 +99,25 @@
   border-color: var(--game-primary-ink);
   color: var(--game-primary-ink);
 }
+.briefing-loading {
+  display: flex;
+  min-height: 135px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--text-soft);
+}
+.briefing-loading svg {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  color: var(--game-primary-ink);
+}
+.briefing-load-orbit {
+  transform-origin: center;
+  animation: briefing-orbit 1.65s linear infinite;
+}
+@keyframes briefing-orbit { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .briefing-load-orbit { animation: none; }
+}

@@ -862,6 +862,11 @@ final class NativeNavController: NSObject {
   }
 
   private func applyPreview(_ state: String) {
+    if state == "loading" {
+      select("game")
+      loadView.showLoadingPreview()
+      return
+    }
     if state == "offline" {
       loadView.showPreview()
       model.setLayout(DockFixture.layout)

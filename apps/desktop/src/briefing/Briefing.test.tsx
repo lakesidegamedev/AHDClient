@@ -95,11 +95,13 @@ describe("briefing", () => {
   it("prevents overlapping refresh requests and does not refresh after unmount", async () => {
     let resolve!: (value: Snapshot) => void;
     vi.mocked(briefing.read).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
-    const view = render(<Briefing />);
+    const view = render(<Briefing mobile />);
+    expect(screen.getByRole("status").textContent).toBe("Loading your briefing…");
     fireEvent(window, new Event("focus"));
     expect(briefing.read).toHaveBeenCalledTimes(1);
     resolve(ready);
     await screen.findByText("Example character");
+    expect(screen.queryByText("Loading your briefing…")).toBeNull();
     view.unmount();
     fireEvent(window, new Event("focus"));
     expect(briefing.read).toHaveBeenCalledTimes(1);

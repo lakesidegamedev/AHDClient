@@ -115,7 +115,7 @@ final class HarnessDelegate: UIResponder, UIApplicationDelegate {
         waitForCapture(web, controller: controller, selector: ".briefing-intro .briefing-open")
       } else if NativeDockPreview.requestedState() == "settings" {
         waitForCapture(web, controller: controller, selector: ".client-settings-mobile .client-settings-dialog")
-      } else if NativeDockPreview.requestedState() == "signedout" {
+      } else if ["signedout", "loading"].contains(NativeDockPreview.requestedState() ?? "") {
         waitForCapture(web, controller: controller, selector: ".mobile-home-stage h1")
       }
     }

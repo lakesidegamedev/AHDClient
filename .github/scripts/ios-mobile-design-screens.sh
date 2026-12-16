@@ -62,6 +62,17 @@ if [ "$phase" = home ]; then
   exit 0
 fi
 
+if [ "$phase" = motion ]; then
+  capture_ready loading -AHDDockPreview loading
+  xcrun simctl io "$device" recordVideo --codec=h264 "$out/loading.mp4" &
+  recorder=$!
+  trap 'kill -INT "$recorder" 2>/dev/null || true' EXIT
+  sleep 6
+  kill -INT "$recorder"
+  wait "$recorder" || test -s "$out/loading.mp4"
+  exit 0
+fi
+
 if [ "$phase" = menus ] || [ "$phase" = recapture ]; then
   result=0
   capture_ready briefing -AHDDockPreview briefing || result=1

@@ -256,6 +256,7 @@ export const EN = {
   "mobileHome.explore": "Explore",
   "briefing.welcomeTitle": "See your latest turn",
   "briefing.welcomeBody": "Sign in to track your character, elections, and companies.",
+  "briefing.loading": "Loading your briefing…",
   "launcher.playMode": "Play mode",
   "launcher.singleplayer": "Singleplayer",
   "launcher.multiplayer": "Multiplayer",

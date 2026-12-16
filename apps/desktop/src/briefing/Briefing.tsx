@@ -106,6 +106,15 @@ export function Briefing({ floating = false, mobile = false, onBack, onGetStarte
   };
   const clock = ready ? nextTurn(snapshot.turn, now) : null;
   const inbox = ready ? snapshot.inbox : null;
+  const pending = mobile && busy ? <div className="briefing-loading" role="status">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <ellipse cx="12" cy="12" rx="4" ry="9" />
+      <path d="M3 12h18" />
+      <circle className="briefing-load-orbit" cx="12" cy="3" r="2" fill="currentColor" stroke="none" />
+    </svg>
+    <span>{t("briefing.loading")}</span>
+  </div> : <p>{busy ? "Loading your briefing…" : "Your briefing is unavailable. Tap Refresh to try again."}</p>;
 
   if (mobile && onGetStarted && snapshot?.status === "signed-out") {
     return <main className="briefing briefing-page briefing-mobile">
@@ -167,7 +176,7 @@ export function Briefing({ floating = false, mobile = false, onBack, onGetStarte
         const dx = point.clientX - start.x, dy = point.clientY - start.y;
         if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) select(nextSection(section, dx < 0 ? 1 : -1));
       }}>
-      {!snapshot ? <p>{busy ? "Loading your briefing…" : "Your briefing is unavailable. Tap Refresh to try again."}</p>
+      {!snapshot ? pending
         : snapshot.status === "signed-out" ? <div><h2>Sign in to see your stats</h2><p>Open your profile and sign in with your game account.</p></div>
           : snapshot.status === "no-character" ? <div><h2>No active character</h2><p>Open your profile to choose or create a character.</p></div>
             : expired ? <p>Your saved briefing has expired. Refresh to see current stats.</p>

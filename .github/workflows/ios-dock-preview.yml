@@ -10,7 +10,7 @@ on:
       runner:
         description: macOS simulator runner
         type: choice
-        options: [macos-latest, macos-15, macos-15-intel, macos-15-intel-harness, macos-26-intel-harness, macos-26-intel-menus-harness]
+        options: [macos-latest, macos-15, macos-15-intel, macos-15-intel-harness, macos-26-intel-harness, macos-26-intel-menus-harness, macos-26-intel-motion-harness]
         default: macos-latest
   pull_request:
     paths:
@@ -157,16 +157,16 @@ jobs:
             "$src/FoundationModelBridge.swift" "$src"/NativeAsk*.swift .github/ios-dock-harness/HarnessApp.swift
           codesign --force -s - "$app"
       - name: Capture the iPhone home screen
-        if: "!contains(inputs.runner, '-menus-')"
+        if: "!contains(inputs.runner, '-menus-') && !contains(inputs.runner, '-motion-')"
         run: bash .github/scripts/ios-mobile-design-screens.sh build-harness/DockHarness.app net.lakesidegames.ahdclient.dockharness home
       - uses: actions/upload-artifact@v4
-        if: "!contains(inputs.runner, '-menus-')"
+        if: "!contains(inputs.runner, '-menus-') && !contains(inputs.runner, '-motion-')"
         with:
           name: iphone-mobile-home
           path: iphone-mobile-design/home.png
           if-no-files-found: error
       - name: Capture the iPhone menus
-        run: bash .github/scripts/ios-mobile-design-screens.sh build-harness/DockHarness.app net.lakesidegames.ahdclient.dockharness "${{ contains(inputs.runner, '-menus-') && 'recapture' || 'menus' }}"
+        run: bash .github/scripts/ios-mobile-design-screens.sh build-harness/DockHarness.app net.lakesidegames.ahdclient.dockharness "${{ contains(inputs.runner, '-motion-') && 'motion' || contains(inputs.runner, '-menus-') && 'recapture' || 'menus' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
