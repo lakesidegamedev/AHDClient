@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import desktopPackage from "../package.json";
 import { SettingsMenu } from "./SettingsMenu.js";
 import { DEFAULT_SETTINGS } from "./settings.js";
 
@@ -68,7 +69,7 @@ describe("SettingsMenu", () => {
     render(
       <SettingsMenu mobile open settings={DEFAULT_SETTINGS} onChange={vi.fn()} onClose={vi.fn()} onReportIssue={vi.fn()} onOpenDiagnostics={vi.fn()} />,
     );
-    expect(document.querySelector(".client-settings-kicker")?.textContent).toMatch(/^AHDClient \d+\.\d+\.\d+$/);
+    expect(screen.getByText(`AHDClient ${desktopPackage.version}`)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Kontrollraum|Einstellungen/);
   });
 

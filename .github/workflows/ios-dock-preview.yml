@@ -10,7 +10,7 @@ on:
       runner:
         description: macOS simulator runner
         type: choice
-        options: [macos-latest, macos-15]
+        options: [macos-latest, macos-15, macos-15-intel]
         default: macos-latest
   pull_request:
     paths:
@@ -86,7 +86,7 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+          targets: ${{ runner.arch == 'X64' && 'x86_64-apple-ios' || 'aarch64-apple-ios,aarch64-apple-ios-sim' }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri -> target
@@ -94,7 +94,7 @@ jobs:
       - run: npm run tauri --workspace apps/desktop -- ios init --ci
       - run: ruby scripts/configure-ios-widgets.rb
       - run: npm run tauri --workspace apps/desktop -- icon src/assets/ahd-logo.png --ios-color '#ffffff'
-      - run: npm run tauri --workspace apps/desktop -- ios build --ci --target aarch64-sim --no-sign
+      - run: npm run tauri --workspace apps/desktop -- ios build --ci --target "${{ runner.arch == 'X64' && 'x86_64-sim' || 'aarch64-sim' }}" --no-sign
       - name: Capture the redesigned client on iPhone
         run: |
           app=$(find apps/desktop/src-tauri/gen/apple/build -maxdepth 3 -name '*.app' -print -quit)

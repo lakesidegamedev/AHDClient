@@ -183,7 +183,7 @@ describe("desktop security configuration", () => {
     expect(mobile).toContain('Some("sandbox") => return Err(');
     expect(mobile).not.toContain("patreon.com");
     const app = read("./App.tsx");
-    expect(app).toContain('sandboxAvailable={platform !== "ios"}');
+    expect(app).toContain('onSandbox={platform === "android" && account?.supporter');
   });
 
   it("lets iOS swipe back and keeps the AHD button off the game's bottom bar", () => {
