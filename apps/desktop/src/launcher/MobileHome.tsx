@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import logo from "../../src-tauri/icons/128x128.png";
+import logo from "../assets/ahd-logo-80.webp";
 import atlas from "../assets/mobile-atlas.svg";
 import { useT } from "../i18n.js";
 import "./mobile-home.css";
@@ -21,7 +21,7 @@ export function MobileHome({ signedIn, onSettings, account, briefing, ask, error
   return (
     <main className="mobile-home">
       <header className="mobile-home-header">
-        <img src={logo} width="42" height="42" alt="" />
+        <img src={logo} width="48" height="48" alt="" />
         <button type="button" className="mobile-home-settings" aria-label={t("settings.title")} onClick={onSettings}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

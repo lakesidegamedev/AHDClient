@@ -57,21 +57,24 @@ capture_ready() {
   return 1
 }
 
-if [ "$phase" = recapture ]; then
+if [ "$phase" = home ]; then
+  capture_ready home -AHDDockPreview signedout
+  exit 0
+fi
+
+if [ "$phase" = menus ] || [ "$phase" = recapture ]; then
   result=0
   capture_ready briefing -AHDDockPreview briefing || result=1
   capture_ready ask -AHDDockPreview signedout -AHDAskPreview signedout || result=1
   capture_ready settings -AHDDockPreview settings || result=1
   capture more -AHDDockPreview more || result=1
+  if [ "$phase" = menus ]; then
+    capture state-menu -AHDDockPreview sheet || result=1
+  fi
   exit "$result"
 fi
 
-if [ "$phase" != menus ]; then
-  capture home -AHDDockPreview signedout
-fi
-if [ "$phase" = home ]; then
-  exit 0
-fi
+capture home -AHDDockPreview signedout
 capture briefing -AHDDockPreview briefing
 capture ask -AHDAskPreview signedout
 capture guest-more -AHDDockPreview guestmore

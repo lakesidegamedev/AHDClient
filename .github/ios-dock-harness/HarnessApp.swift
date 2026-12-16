@@ -109,12 +109,14 @@ final class HarnessDelegate: UIResponder, UIApplicationDelegate {
     NativeNavController.shared.attach(web)
     if frontend != nil {
       NativeAskController.shared.attach(web)
-      if NativeDockPreview.requestedState() == "briefing" {
+      if NativeAskPreview.requestedState() != nil {
+        waitForCapture(web, controller: controller, selector: nil)
+      } else if NativeDockPreview.requestedState() == "briefing" {
         waitForCapture(web, controller: controller, selector: ".briefing-intro .briefing-open")
       } else if NativeDockPreview.requestedState() == "settings" {
         waitForCapture(web, controller: controller, selector: ".client-settings-mobile .client-settings-dialog")
-      } else if NativeAskPreview.requestedState() != nil {
-        waitForCapture(web, controller: controller, selector: nil)
+      } else if NativeDockPreview.requestedState() == "signedout" {
+        waitForCapture(web, controller: controller, selector: ".mobile-home-stage h1")
       }
     }
     return true

@@ -84,15 +84,15 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
   }
 
   companion object {
-    private const val SURFACE = 0xFF14202D.toInt()
+    private const val SURFACE = 0xFF1D1D2A.toInt()
     private const val EDGE = 0x24FFFFFF
     private const val RED = 0xFFDC2626.toInt()
-    private const val SELECTED = 0xFFC0DCF4.toInt()
-    private const val MUTED = 0xFFB7C3CA.toInt()
-    private const val TEXT = 0xFFEDF2F7.toInt()
+    private const val SELECTED = 0xFFA5B4FC.toInt()
+    private const val MUTED = 0xFFB5B5C2.toInt()
+    private const val TEXT = 0xFFE8E8EE.toInt()
     private const val GAIN = 0xFF66D685.toInt()
     private const val LOSS = 0xFFFA706B.toInt()
-    private const val INDICATOR = 0x24C0DCF4
+    private const val INDICATOR = 0x24A5B4FC
     private const val MAX_WIDTH_DP = 600
     private const val TAB_HEIGHT_DP = 56
     private const val STRIP_HEIGHT_DP = 48

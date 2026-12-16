@@ -1,34 +1,41 @@
 .mobile-home {
   min-height: 100vh;
   min-height: 100dvh;
-  background: #10171e;
-  color: #f2ede1;
+  background: var(--bg);
+  color: var(--text);
   font: 16px/1.45 system-ui, sans-serif;
 }
 
 .mobile-home-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  justify-content: space-between;
-  padding: max(8px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
+  padding: max(8px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-left), env(safe-area-inset-right)) 0;
+  border: 0;
 }
 
 .mobile-home-header > img {
+  grid-column: 2;
+  justify-self: center;
   display: block;
   object-fit: contain;
 }
 
 .mobile-home-settings {
+  grid-column: 3;
   display: grid;
   width: 44px;
   height: 44px;
   place-items: center;
-  border: 1px solid #33424e;
+  padding: 0;
+  border: 1px solid var(--border);
   border-radius: 50%;
-  background: #18232d;
-  color: #c5d3dd;
+  background: var(--panel);
+  color: var(--text);
   cursor: pointer;
 }
+
+.mobile-home-settings svg { display: block; }
 
 .mobile-home-content {
   width: min(100%, 520px);
@@ -42,7 +49,7 @@
   display: grid;
   justify-items: center;
   padding: 12px 0 0;
-  background: radial-gradient(ellipse at 50% 35%, #1c3446 0%, #10171e 68%);
+  background: radial-gradient(ellipse at 50% 35%, #252748 0%, var(--bg) 68%);
 }
 
 .mobile-home-atlas {
@@ -56,12 +63,13 @@
 }
 
 .mobile-home-stage h1 {
+  position: relative;
   margin: -35px 0 0;
-  color: #f7f1e4;
+  color: var(--text);
   font: 700 clamp(46px, 13vw, 72px)/.87 ui-serif, Georgia, serif;
   letter-spacing: -.055em;
   text-align: center;
-  text-shadow: 0 2px 6px #10171e;
+  text-shadow: 0 2px 6px var(--bg);
   text-wrap: balance;
 }
 
@@ -92,16 +100,16 @@
 .mobile-home-primary {
   flex: 0 0 100%;
   min-height: 52px;
-  background: #f0d7ab;
-  color: #241e19;
+  background: var(--game-primary);
+  color: #fff;
 }
 
 .mobile-home-secondary {
   flex: 1 1 0;
   min-width: 90px;
-  border-color: #3a4b59;
-  background: #19242e;
-  color: #eff3f7;
+  border-color: var(--border);
+  background: var(--panel);
+  color: var(--text);
 }
 
 .mobile-home-account, .mobile-home-shortcuts {
@@ -120,7 +128,7 @@
 }
 
 .mobile-home :is(a, button):focus-visible {
-  outline: 2px solid #f0d7ab;
+  outline: 2px solid var(--game-primary-ink);
   outline-offset: 3px;
 }
 

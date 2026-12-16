@@ -26,7 +26,7 @@ final class NativeNavController: NSObject {
   static let site = "https://ahousedividedgame.com"
   static let sandboxHost = "sandbox.ahousedividedgame.com"
   static let launcher = "tauri://localhost/"
-  static let background = UIColor(red: 0x10 / 255, green: 0x17 / 255, blue: 0x20 / 255, alpha: 1)
+  static let background = UIColor(red: 0x14 / 255, green: 0x14 / 255, blue: 0x1c / 255, alpha: 1)
   static let accent = UIColor(red: 0xdc / 255, green: 0x26 / 255, blue: 0x26 / 255, alpha: 1)
 
   /// The tell the game keys on to hide its own web status footer. Only an app

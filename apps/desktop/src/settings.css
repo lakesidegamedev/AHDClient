@@ -227,35 +227,36 @@ html[data-animations="off"] .client-toolbar-spinner { animation: none; }
 .client-toolbar-digest ul { margin: 0 0 12px; padding-left: 20px; line-height: 1.5; }
 .client-toolbar-count:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .client-settings-mobile .client-settings-dialog {
-  border-color: #394753;
-  background: #10171e;
-  color: #edf2f7;
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--text);
 }
 .client-settings-mobile .client-settings-dialog > header {
   padding-top: max(18px, env(safe-area-inset-top));
-  background: #182531;
+  background: var(--panel);
 }
 .client-settings-mobile .client-settings-dialog h2 {
   font: 720 30px/1.1 system-ui, sans-serif;
   letter-spacing: -.04em;
 }
 .client-settings-mobile .client-settings-section {
-  border-color: #2e3c48;
-  background: #182531;
+  border-color: var(--border);
+  background: var(--panel);
 }
 .client-settings-mobile .client-settings-section-heading h3 {
-  color: #c0dcf4;
+  color: var(--game-primary-ink);
 }
 .client-settings-mobile .client-settings-row small {
-  color: #bcc7cf;
+  color: var(--text-soft);
 }
 .client-settings-mobile .client-settings-dialog > footer {
   justify-content: space-between;
-  color: #bcc7cf;
-  background: #182531;
+  color: var(--text-soft);
+  background: var(--panel);
 }
-.client-settings-mobile .client-settings-dialog > footer button {
-  border-color: #c0dcf4;
-  background: #c0dcf4;
-  color: #172936;
+.client-settings-mobile .client-settings-dialog > footer button,
+.client-settings-mobile .client-support-control button {
+  border-color: var(--game-primary);
+  background: var(--game-primary);
+  color: #fff;
 }

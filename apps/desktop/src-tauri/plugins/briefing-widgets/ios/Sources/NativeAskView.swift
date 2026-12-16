@@ -3,12 +3,12 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// AHD red. A little lighter in dark mode so white text on it keeps 4.5:1.
+/// The A House Divided website's primary action color for each appearance.
 enum NativeAskTint {
   static let uiColor = UIColor { traits in
     traits.userInterfaceStyle == .dark
-      ? UIColor(red: 217 / 255, green: 54 / 255, blue: 63 / 255, alpha: 1)
-      : UIColor(red: 200 / 255, green: 32 / 255, blue: 47 / 255, alpha: 1)
+      ? UIColor(red: 0x4f / 255, green: 0x46 / 255, blue: 0xe5 / 255, alpha: 1)
+      : UIColor(red: 0x5b / 255, green: 0x4b / 255, blue: 0xdb / 255, alpha: 1)
   }
   static let color = Color(uiColor)
 }

@@ -16,9 +16,9 @@ import UIKit
 // MARK: - Look
 
 enum DockStyle {
-  static let base = Color(red: 0x14 / 255, green: 0x20 / 255, blue: 0x2d / 255)
+  static let base = Color(red: 0x1d / 255, green: 0x1d / 255, blue: 0x2a / 255)
   static let accent = Color(red: 0xdc / 255, green: 0x26 / 255, blue: 0x26 / 255)
-  static let selection = Color(red: 0xc0 / 255, green: 0xdc / 255, blue: 0xf4 / 255)
+  static let selection = Color(red: 0xa5 / 255, green: 0xb4 / 255, blue: 0xfc / 255)
   static let text = Color.white.opacity(0.92)
   static let muted = Color.white.opacity(0.62)
   static let hairline = Color.white.opacity(0.09)
