@@ -21,7 +21,7 @@ if [ "$phase" = boot ]; then
   exit 0
 fi
 
-if [ "$phase" != menus ]; then
+if [ "$phase" != menus ] && [ "$phase" != menus-and-motion ]; then
   xcrun simctl bootstatus "$device" -b
   xcrun simctl install "$device" "$app"
 fi
@@ -62,25 +62,31 @@ if [ "$phase" = home ]; then
   exit 0
 fi
 
-if [ "$phase" = motion ]; then
-  capture_ready loading -AHDDockPreview loading
+capture_motion() {
+  capture_ready loading -AHDDockPreview loading || return
   xcrun simctl io "$device" recordVideo --codec=h264 "$out/loading.mp4" &
-  recorder=$!
-  trap 'kill -INT "$recorder" 2>/dev/null || true' EXIT
+  local recorder=$!
   sleep 6
-  kill -INT "$recorder"
+  kill -INT "$recorder" || return
   wait "$recorder" || test -s "$out/loading.mp4"
+}
+
+if [ "$phase" = motion ]; then
+  capture_motion
   exit 0
 fi
 
-if [ "$phase" = menus ] || [ "$phase" = recapture ]; then
+if [ "$phase" = menus ] || [ "$phase" = recapture ] || [ "$phase" = menus-and-motion ]; then
   result=0
   capture_ready briefing -AHDDockPreview briefing || result=1
   capture_ready ask -AHDDockPreview signedout -AHDAskPreview signedout || result=1
   capture_ready settings -AHDDockPreview settings || result=1
   capture more -AHDDockPreview more || result=1
-  if [ "$phase" = menus ]; then
+  if [ "$phase" != recapture ]; then
     capture state-menu -AHDDockPreview sheet || result=1
+  fi
+  if [ "$phase" = menus-and-motion ]; then
+    capture_motion || result=1
   fi
   exit "$result"
 fi

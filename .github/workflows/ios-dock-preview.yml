@@ -10,7 +10,7 @@ on:
       runner:
         description: macOS simulator runner
         type: choice
-        options: [macos-latest, macos-15, macos-15-intel, macos-15-intel-harness, macos-26-intel-harness, macos-26-intel-menus-harness, macos-26-intel-motion-harness]
+        options: [macos-latest, macos-15, macos-15-intel, macos-15-intel-harness, macos-26-intel-harness, macos-26-intel-menus-harness, macos-26-intel-motion-harness, macos-26-intel-serial-harness]
         default: macos-latest
   pull_request:
     paths:
@@ -138,19 +138,21 @@ jobs:
           test -n "$xcode"
           sudo xcode-select -s "$xcode/Contents/Developer"
       - name: Start the iPhone Simulator
+        if: "!contains(inputs.runner, '-serial-')"
         run: bash .github/scripts/ios-mobile-design-screens.sh "" net.lakesidegames.ahdclient.dockharness boot
       - uses: actions/download-artifact@v4
         with:
           name: mobile-design-frontend
           path: apps/desktop/dist/
       - name: Compile the real native dock and Ask around the bundled launcher
+        timeout-minutes: 8
         run: |
           src=apps/desktop/src-tauri/plugins/briefing-widgets/ios/Sources
           app=build-harness/DockHarness.app
           mkdir -p "$app"
           cp .github/ios-dock-harness/Info.plist "$app/Info.plist"
           cp -R apps/desktop/dist "$app/frontend"
-          xcrun swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-ios15.0-simulator" \
+          xcrun swiftc -j 2 -parse-as-library -swift-version 5 -target "$(uname -m)-apple-ios15.0-simulator" \
             -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -o "$app/DockHarness" \
             "$src/BriefingStore.swift" "$src/NativeNav.swift" "$src/NativeQuickActions.swift" "$src/NativeLinks.swift" \
             "$src/NativeLoad.swift" "$src/NativeAlerts.swift" "$src"/NativeDock*.swift \
@@ -166,7 +168,7 @@ jobs:
           path: iphone-mobile-design/home.png
           if-no-files-found: error
       - name: Capture the iPhone menus
-        run: bash .github/scripts/ios-mobile-design-screens.sh build-harness/DockHarness.app net.lakesidegames.ahdclient.dockharness "${{ contains(inputs.runner, '-motion-') && 'motion' || contains(inputs.runner, '-menus-') && 'recapture' || 'menus' }}"
+        run: bash .github/scripts/ios-mobile-design-screens.sh build-harness/DockHarness.app net.lakesidegames.ahdclient.dockharness "${{ contains(inputs.runner, '-serial-') && 'menus-and-motion' || contains(inputs.runner, '-motion-') && 'motion' || contains(inputs.runner, '-menus-') && 'recapture' || 'menus' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
