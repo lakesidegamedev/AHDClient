@@ -51,7 +51,8 @@ def ios_versions():
 
 
 def inspect():
-    for version in ios_versions():
+    versions = ios_versions()
+    for version in versions:
         attrs = version['attributes']
         print('iOS version', attrs['versionString'], attrs.get('appVersionState'),
               attrs.get('appStoreState'), attrs.get('releaseType'), version['id'])
@@ -65,6 +66,19 @@ def inspect():
         train = trains.get(build['relationships']['preReleaseVersion']['data']['id'], {})
         print('Candidate', train.get('platform'), train.get('version'), attrs['version'],
               attrs['processingState'], attrs.get('buildAudienceType'), attrs.get('expired'), build['id'])
+
+    pending = [version for version in versions
+               if version['attributes']['appVersionState'] == 'PENDING_DEVELOPER_RELEASE']
+    for version in pending:
+        version_path = 'appStoreVersions/' + version['id']
+        locales = request(version_path + '/appStoreVersionLocalizations')['data']
+        review = request(version_path + '/appStoreReviewDetail')['data'] or {}
+        print('Approved version listing locales:', [item['attributes']['locale'] for item in locales])
+        print('Approved version has a review demo sign-in:',
+              bool(review.get('attributes', {}).get('demoAccountName')))
+    reviews = request('apps/' + APP_ID + '/reviewSubmissions', **{'filter[platform]': 'IOS', 'limit': 10})['data']
+    for review in reviews:
+        print('iOS review submission', review['id'], review['attributes']['state'])
 
 
 def prepare_version():
