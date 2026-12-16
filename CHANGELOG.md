@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.11.4] - 2026-12-16
+
+<!-- Coverage: AHDClient 2.11.3 TestFlight through 51bd82cf4fc074919c2b5e36e159448a89b20b99 -->
+
+### Player notes
+
+- The new title screen gives first-time players a clear place to start. Returning players can sign in, and anyone can explore the world as a guest.
+- Briefing, Ask, and app settings have simpler layouts and match the game's colors.
+- An animated globe indicator appears on longer loads and follows the device's motion setting.
+
+### Developer notes
+
+- Mobile Home uses a static vector globe derived from the bundled map and a CSS halo. The existing game routes handle registration, sign-in, and guest play.
+- The iOS and Android navigation overlays delay the orbit indicator so it stays out of the way on fast loads. Briefing shows its own indicator during the first fetch.
+- The desktop build tooling updates Terser to 5.51.4 (#216).
+
 ## [2.11.3] - 2026-12-01
 
 <!-- Coverage: AHDClient 2.11.2 TestFlight through e660dbf6d2d335895283e3f583e4829961746aad -->
