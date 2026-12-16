@@ -115,11 +115,6 @@ export function Briefing({ floating = false, mobile = false, onBack, onGetStarte
         <p>{t("briefing.welcomeBody")}</p>
         <button className="briefing-open" onClick={onGetStarted}>{t("launcher.getStarted")}</button>
       </section>
-      <ul className="briefing-preview-list">
-        <li><strong>{t("briefing.elections")}</strong><span>{t("briefing.electionsBody")}</span></li>
-        <li><strong>{t("briefing.business")}</strong><span>{t("briefing.businessBody")}</span></li>
-        <li><strong>{t("briefing.turns")}</strong><span>{t("briefing.turnsBody")}</span></li>
-      </ul>
     </main>;
   }
 

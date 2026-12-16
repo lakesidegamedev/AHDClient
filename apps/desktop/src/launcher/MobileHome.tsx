@@ -6,7 +6,7 @@ import "./mobile-home.css";
 
 type Props = {
   signedIn: boolean;
-  settings: ReactNode;
+  onSettings: () => void;
   account: ReactNode;
   briefing: ReactNode;
   ask: ReactNode;
@@ -15,59 +15,49 @@ type Props = {
   onSandbox?: (() => void) | undefined;
 };
 
-export function MobileHome({ signedIn, settings, account, briefing, ask, error, onPlay, onSandbox }: Props): JSX.Element {
+export function MobileHome({ signedIn, onSettings, account, briefing, ask, error, onPlay, onSandbox }: Props): JSX.Element {
   const t = useT();
   const nativeTabs = (window as { __ahdclientNativeTabs?: boolean }).__ahdclientNativeTabs;
   return (
     <main className="mobile-home">
       <header className="mobile-home-header">
-        <div className="mobile-home-brand">
-          <img src={logo} width="34" height="34" alt="" />
-          <span>A House Divided</span>
-        </div>
-        {settings}
+        <img src={logo} width="42" height="42" alt="" />
+        <button type="button" className="mobile-home-settings" aria-label={t("settings.title")} onClick={onSettings}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M10 3h4l.6 2.5a7 7 0 0 1 1.6.9l2.5-.7 2 3.5-1.9 1.8v2l1.9 1.8-2 3.5-2.5-.7a7 7 0 0 1-1.6.9L14 21h-4l-.6-2.5a7 7 0 0 1-1.6-.9l-2.5.7-2-3.5 1.9-1.8v-2L3.3 9.2l2-3.5 2.5.7a7 7 0 0 1 1.6-.9z" />
+            <circle cx="12" cy="12" r="2.7" />
+          </svg>
+        </button>
       </header>
 
       <div className="mobile-home-content">
-        <section className="mobile-home-intro" aria-labelledby="mobile-home-title">
-          <h1 id="mobile-home-title">
-            {signedIn ? t("mobileHome.welcomeBack") : t("mobileHome.title")}
-          </h1>
-          <p>{t(signedIn ? "mobileHome.returningBody" : "mobileHome.description")}</p>
-        </section>
+        <div className="mobile-home-stage">
+          <img className="mobile-home-atlas" src={atlas} width="360" height="360" alt="" />
+          <h1>A House <span>Divided</span></h1>
+        </div>
 
         {error && <p className="mobile-home-error" role="alert">{error}</p>}
-        {signedIn ? (
-          <div className="mobile-home-actions">
+        <nav className="mobile-home-actions" aria-label={t("mobileHome.menu")}>
+          {signedIn ? (
             <button type="button" className="mobile-home-primary" onClick={onPlay}>
-              {t("mobileHome.play")}
+              {t("mobileHome.continue")}
             </button>
-            <div className="mobile-home-account">{account}</div>
-          </div>
-        ) : (
-          <div className="mobile-home-actions">
+          ) : (
             <a className="mobile-home-primary" href="https://ahousedividedgame.com/register">
-              {t("launcher.createAccount")}
+              {t("mobileHome.start")}
             </a>
+          )}
+          {!signedIn && (
             <a className="mobile-home-secondary" href="https://ahousedividedgame.com/login">{t("mobileHome.signIn")}</a>
-          </div>
-        )}
-
-        <nav className="mobile-home-links" aria-label={t("mobileHome.explore")}>
-          <a className="mobile-home-explore" href="https://ahousedividedgame.com/world">
-            <span className="mobile-home-explore-copy">
-              <strong>{t("mobileHome.explore")} <span aria-hidden="true">↗</span></strong>
-              <small>{t(signedIn ? "mobileHome.worldBody" : "mobileHome.guestBody")}</small>
-            </span>
-            <img className="mobile-home-atlas" src={atlas} width="164" height="164" alt="" />
-          </a>
-          <a className="mobile-home-row" href="https://wiki.ahousedividedgame.com/">
-            <strong>{t("mobileHome.guide")}</strong><span aria-hidden="true">↗</span>
-          </a>
-          {onSandbox && <button className="mobile-home-row" type="button" onClick={onSandbox}>
-            <strong>{t("launcher.enterSandbox")}</strong><span aria-hidden="true">↗</span>
+          )}
+          <a className="mobile-home-secondary" href="https://ahousedividedgame.com/world">{t("mobileHome.explore")}</a>
+          {onSandbox && <button className="mobile-home-secondary" type="button" onClick={onSandbox}>
+            {t("launcher.enterSandbox")}
           </button>}
         </nav>
+
+        {signedIn && <div className="mobile-home-account">{account}</div>}
         {!nativeTabs && <div className="mobile-home-shortcuts">{briefing}{ask}</div>}
       </div>
     </main>

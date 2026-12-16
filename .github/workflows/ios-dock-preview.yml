@@ -118,6 +118,8 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
           test -n "$xcode"
           sudo xcode-select -s "$xcode/Contents/Developer"
+      - name: Start the iPhone Simulator
+        run: bash .github/scripts/ios-mobile-design-screens.sh "" net.lakesidegames.ahdclient.dockharness boot
       - uses: actions/setup-node@v4
         with:
           node-version: 22

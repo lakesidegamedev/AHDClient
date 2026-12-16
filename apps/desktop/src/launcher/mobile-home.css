@@ -2,194 +2,140 @@
   min-height: 100vh;
   min-height: 100dvh;
   background: #10171e;
-  color: #edf2f7;
-  font: 16px/1.5 system-ui, sans-serif;
+  color: #f2ede1;
+  font: 16px/1.45 system-ui, sans-serif;
 }
 
 .mobile-home-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-height: 60px;
-  padding: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left));
-  border-bottom: 1px solid #293540;
+  padding: max(8px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
 }
 
-.mobile-home-brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 15px;
-  font-weight: 680;
-}
-
-.mobile-home-brand img {
-  flex: 0 0 34px;
+.mobile-home-header > img {
+  display: block;
   object-fit: contain;
 }
 
-.mobile-home .client-settings-trigger {
-  flex-shrink: 0;
-  min-width: 0;
-  min-height: 44px;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: #202b35;
-  color: #d7e3ed;
-  font: 600 13px/1.2 system-ui, sans-serif;
-  backdrop-filter: none;
+.mobile-home-settings {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #33424e;
+  border-radius: 50%;
+  background: #18232d;
+  color: #c5d3dd;
+  cursor: pointer;
 }
 
 .mobile-home-content {
-  width: min(100%, 560px);
+  width: min(100%, 520px);
   margin: 0 auto;
-  padding: 32px 20px 20px;
-  padding: clamp(24px, 5svh, 52px) max(20px, env(safe-area-inset-left), env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom));
+  padding: 8px max(24px, env(safe-area-inset-left), env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom));
 }
 
-.mobile-home-intro h1 {
-  margin: 0;
-  color: #f3f6fa;
-  font: 720 clamp(30px, 8.6vw, 45px)/1.12 system-ui, sans-serif;
-  letter-spacing: -.047em;
+.mobile-home-stage {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 12px 0 0;
+  background: radial-gradient(ellipse at 50% 35%, #1c3446 0%, #10171e 68%);
+}
+
+.mobile-home-atlas {
+  display: block;
+  width: min(62vw, 270px);
+  width: min(62vw, 35svh, 270px);
+  height: auto;
+  opacity: .8;
+  mask-image: linear-gradient(#000 49%, #0009 76%, transparent 98%);
+  -webkit-mask-image: linear-gradient(#000 49%, #0009 76%, transparent 98%);
+}
+
+.mobile-home-stage h1 {
+  margin: -35px 0 0;
+  color: #f7f1e4;
+  font: 700 clamp(46px, 13vw, 72px)/.87 ui-serif, Georgia, serif;
+  letter-spacing: -.055em;
+  text-align: center;
+  text-shadow: 0 2px 6px #10171e;
   text-wrap: balance;
 }
 
-.mobile-home-intro p {
-  max-width: 36ch;
-  margin: 10px 0 0;
-  color: #b7c6d3;
-  font-size: 15px;
-}
+.mobile-home-stage h1 span { display: block; }
 
 .mobile-home-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  align-items: center;
-  margin: 23px 0 28px;
+  width: min(100%, 320px);
+  margin: 26px auto 0;
 }
 
 .mobile-home-primary, .mobile-home-secondary {
   display: flex;
-  min-height: 48px;
+  min-height: 47px;
   align-items: center;
   justify-content: center;
-  padding: 8px 14px;
+  padding: 9px 13px;
   border: 1px solid transparent;
-  border-radius: 10px;
-  font: 670 15px/1.3 system-ui, sans-serif;
+  border-radius: 8px;
+  font: 680 15px/1.25 system-ui, sans-serif;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
 
 .mobile-home-primary {
-  background: #c0dcf4;
-  color: #172936;
+  flex: 0 0 100%;
+  min-height: 52px;
+  background: #f0d7ab;
+  color: #241e19;
 }
 
 .mobile-home-secondary {
-  min-width: 86px;
+  flex: 1 1 0;
+  min-width: 90px;
   border-color: #3a4b59;
-  color: #ecf4fc;
+  background: #19242e;
+  color: #eff3f7;
 }
 
-.mobile-home-account .client-account-control { min-width: 0; }
-
-.mobile-home-explore {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  min-height: 145px;
-  align-content: end;
-  overflow: hidden;
-  padding: 17px;
-  border: 1px solid #33495b;
-  border-radius: 15px;
-  background: #182b3a;
-  color: #eff5fa;
-  text-decoration: none;
-}
-
-.mobile-home-explore::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(90deg, #182b3a 25%, #182b3a55 68%, transparent);
-  content: "";
-}
-
-.mobile-home-explore-copy {
-  max-width: 25ch;
-}
-
-.mobile-home-explore-copy strong,
-.mobile-home-explore-copy small,
-.mobile-home-row strong {
-  display: block;
-}
-
-.mobile-home-explore-copy strong {
-  font-size: 18px;
-  font-weight: 680;
-}
-
-.mobile-home-explore-copy strong span {
-  margin-inline-start: 4px;
-  color: #b8d5ef;
-  font-size: 13px;
-}
-
-.mobile-home-explore-copy small {
-  margin-top: 3px;
-  color: #c0ced9;
-  font-size: 13px;
-}
-
-.mobile-home-atlas {
-  position: absolute;
-  z-index: -2;
-  right: -9px;
-  top: -13px;
-  width: clamp(154px, 44vw, 200px);
-  height: auto;
-  opacity: .8;
-  pointer-events: none;
-}
-
-.mobile-home-row {
+.mobile-home-account, .mobile-home-shortcuts {
   display: flex;
-  width: 100%;
-  min-height: 52px;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 3px;
-  border: 0;
-  border-bottom: 1px solid #293742;
-  background: transparent;
-  color: #e8f0f7;
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
 }
 
-.mobile-home-explore + .mobile-home-row { margin-top: 6px; }
-.mobile-home-row strong { font-size: 14px; font-weight: 600; }
-.mobile-home-row > span { color: #b8d5ef; }
-.mobile-home-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.mobile-home-error { color: #ffb1a6; font-size: 14px; }
+.mobile-home-error {
+  max-width: 320px;
+  margin: 12px auto 0;
+  color: #ffb1a6;
+  font-size: 14px;
+}
 
 .mobile-home :is(a, button):focus-visible {
-  outline: 2px solid #c0dcf4;
+  outline: 2px solid #f0d7ab;
   outline-offset: 3px;
 }
 
-@media (max-width: 360px) {
-  .mobile-home-header, .mobile-home-content { padding-inline: 16px; }
-  .mobile-home-explore-copy { max-width: 19ch; }
+@media (max-height: 460px) and (orientation: landscape) {
+  .mobile-home-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    column-gap: 22px;
+  }
+
+  .mobile-home-stage h1 {
+    font-size: 40px;
+    margin-top: -26px;
+  }
+
+  .mobile-home-actions { margin-top: 0; }
 }

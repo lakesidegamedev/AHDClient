@@ -94,17 +94,3 @@
   flex: 1 0 auto;
   padding-inline: 12px;
 }
-.briefing-preview-list {
-  list-style: none;
-  margin-block: 20px;
-  padding: 0;
-  border-top: 1px solid #293742;
-}
-.briefing-preview-list li {
-  display: grid;
-  gap: 3px;
-  padding: 11px 0 12px;
-  border-bottom: 1px solid #293742;
-}
-.briefing-preview-list strong { font-size: 15px; }
-.briefing-preview-list span { color: #b7c3ca; font-size: 13px; }

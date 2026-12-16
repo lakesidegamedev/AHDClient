@@ -16,8 +16,12 @@ phone = next((d for d in devices if d["name"] in ("iPhone 17", "iPhone 16")), No
 print((phone or devices[0])["udid"])
 ')
 
+if [ "$phase" = boot ]; then
+  nohup xcrun simctl boot "$device" </dev/null >"${RUNNER_TEMP:-/tmp}/ahd-simulator-boot.log" 2>&1 &
+  exit 0
+fi
+
 if [ "$phase" != menus ]; then
-  xcrun simctl boot "$device" || test "$(xcrun simctl getenv "$device" HOME)" != ""
   xcrun simctl bootstatus "$device" -b
   xcrun simctl install "$device" "$app"
 fi

@@ -1330,7 +1330,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
       )}
       {mobile ? <MobileHome
         signedIn={Boolean(account)}
-        settings={settingsControl}
+        onSettings={() => setSettingsOpen(true)}
         account={accountControl}
         ask={askControl}
         briefing={briefingControl}
