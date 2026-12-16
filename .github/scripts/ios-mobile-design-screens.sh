@@ -3,6 +3,7 @@ set -euo pipefail
 
 app=$1
 bundle=${2:-net.lakesidegames.ahdclient}
+phase=${3:-all}
 out=iphone-mobile-design
 mkdir -p "$out"
 device=$(xcrun simctl list devices available --json | python3 -c '
@@ -15,11 +16,11 @@ phone = next((d for d in devices if d["name"] in ("iPhone 17", "iPhone 16")), No
 print((phone or devices[0])["udid"])
 ')
 
-xcrun simctl boot "$device" || test "$(xcrun simctl getenv "$device" HOME)" != ""
-xcrun simctl bootstatus "$device" -b
-xcrun simctl ui "$device" appearance dark
-xcrun simctl status_bar "$device" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
-xcrun simctl install "$device" "$app"
+if [ "$phase" != menus ]; then
+  xcrun simctl boot "$device" || test "$(xcrun simctl getenv "$device" HOME)" != ""
+  xcrun simctl bootstatus "$device" -b
+  xcrun simctl install "$device" "$app"
+fi
 
 capture() {
   local name=$1
@@ -30,7 +31,12 @@ capture() {
   xcrun simctl io "$device" screenshot "$out/$name.png"
 }
 
-capture home -AHDDockPreview signedout
+if [ "$phase" != menus ]; then
+  capture home -AHDDockPreview signedout
+fi
+if [ "$phase" = home ]; then
+  exit 0
+fi
 capture briefing -AHDDockPreview briefing
 capture ask -AHDAskPreview signedout
 capture guest-more -AHDDockPreview guestmore

@@ -110,7 +110,7 @@ jobs:
   design-harness:
     if: github.event_name == 'workflow_dispatch' && endsWith(inputs.runner, '-harness')
     runs-on: ${{ startsWith(inputs.runner, 'macos-26') && 'macos-26-intel' || 'macos-15-intel' }}
-    timeout-minutes: 18
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode 26
@@ -137,7 +137,15 @@ jobs:
             "$src/NativeLoad.swift" "$src/NativeAlerts.swift" "$src"/NativeDock*.swift \
             "$src/FoundationModelBridge.swift" "$src"/NativeAsk*.swift .github/ios-dock-harness/HarnessApp.swift
           codesign --force -s - "$app"
-          bash .github/scripts/ios-mobile-design-screens.sh "$app" net.lakesidegames.ahdclient.dockharness
+      - name: Capture the iPhone home screen
+        run: bash .github/scripts/ios-mobile-design-screens.sh build-harness/DockHarness.app net.lakesidegames.ahdclient.dockharness home
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone-mobile-home
+          path: iphone-mobile-design/home.png
+          if-no-files-found: error
+      - name: Capture the iPhone menus
+        run: bash .github/scripts/ios-mobile-design-screens.sh build-harness/DockHarness.app net.lakesidegames.ahdclient.dockharness menus
       - uses: actions/upload-artifact@v4
         if: always()
         with:
