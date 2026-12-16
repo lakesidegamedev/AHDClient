@@ -321,7 +321,8 @@ struct DockSheetContent: View {
       rows.append(AppRow(id: "alerts", icon: DockAppIcons.alerts, label: "Alerts", count: 0, app: .alerts))
     }
     if !hasTab("ask") { rows.append(AppRow(id: "ask", icon: DockAppIcons.ask, label: "Ask", count: 0, app: .ask)) }
-    rows.append(AppRow(id: "settings", icon: DockAppIcons.settings, label: "Settings", count: 0, app: .settings))
+    rows.append(AppRow(id: "settings", icon: DockAppIcons.settings,
+      label: model.usingGameTabs ? "App settings" : "Settings", count: 0, app: .settings))
     if model.signedIn || !hasTab("game") {
       rows.append(AppRow(id: "launcher", icon: DockAppIcons.launcher, label: "Game home", count: 0, app: .launcher))
     }

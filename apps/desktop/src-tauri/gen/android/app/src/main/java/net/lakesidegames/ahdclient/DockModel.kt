@@ -271,7 +271,8 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
       if (signedIn) links.add(DockLink("app-inbox", Texts.s(R.string.dock_inbox), null, INBOX_ICON, AppAction.INBOX))
       if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_alerts), null, ALERTS_ICON, AppAction.ALERTS))
       if (fromGame) links.add(DockLink("app-ask", Texts.s(R.string.dock_ask), null, ASK_ICON, AppAction.ASK))
-      links.add(DockLink("app-settings", Texts.s(R.string.dock_settings), null, SETTINGS_ICON, AppAction.SETTINGS))
+      val settingsLabel = if (fromGame) R.string.dock_app_settings else R.string.dock_settings
+      links.add(DockLink("app-settings", Texts.s(settingsLabel), null, SETTINGS_ICON, AppAction.SETTINGS))
       if (fromGame || signedIn) links.add(DockLink("app-launcher", Texts.s(R.string.dock_launcher), null, LAUNCHER_ICON, AppAction.LAUNCHER))
       return DockSection(APP_SECTION_ID, if (fromGame) APP_SECTION_TITLE else "", links)
     }

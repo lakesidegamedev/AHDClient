@@ -85,12 +85,12 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
               <span><strong>{t("settings.language")}</strong><small>{t("settings.languageDetail")}</small></span>
               <select aria-label={t("settings.language")} value={settings.language} onChange={(event) => set({ language: event.target.value === "de" ? "de" : "en" })}><option value="en">English</option><option value="de">Deutsch</option></select>
             </label>
-            <Toggle
+            {!mobile && <Toggle
               title={t("settings.animation")}
               detail={t("settings.animationDetail")}
               checked={settings.animations}
               onChange={(animations) => set({ animations })}
-            />
+            />}
             {!mobile && (
               <label className="client-settings-row">
                 <span><strong>{t("settings.scale")}</strong><small>{t("settings.scaleDetail")}</small></span>

@@ -61,6 +61,8 @@ if [ "$phase" = recapture ]; then
   result=0
   capture_ready briefing -AHDDockPreview briefing || result=1
   capture_ready ask -AHDDockPreview signedout -AHDAskPreview signedout || result=1
+  capture_ready settings -AHDDockPreview settings || result=1
+  capture more -AHDDockPreview more || result=1
   exit "$result"
 fi
 

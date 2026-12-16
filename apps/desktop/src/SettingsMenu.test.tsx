@@ -52,7 +52,7 @@ describe("SettingsMenu", () => {
       <SettingsMenu mobile open settings={DEFAULT_SETTINGS} onChange={vi.fn()} onClose={vi.fn()} onReportIssue={vi.fn()} onOpenDiagnostics={vi.fn()} />,
     );
     expect(screen.getByText("Push notifications")).toBeTruthy();
-    expect(screen.getByText("Launcher animation")).toBeTruthy();
+    expect(screen.queryByText("Launcher animation")).toBeNull();
     expect(screen.getByText("Open straight into the game")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Report a problem" })).toBeTruthy();
     expect(screen.getByText("Diagnostics")).toBeTruthy();

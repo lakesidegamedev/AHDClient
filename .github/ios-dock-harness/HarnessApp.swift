@@ -71,7 +71,9 @@ final class HarnessDelegate: UIResponder, UIApplicationDelegate {
             if (command === 'get_briefing') {
               return { status: 'signed-out', updatedAt: Date.now(), profile: null, election: null, corporation: null };
             }
-            if (command === 'get_push_status') return { available: false };
+            if (command === 'get_push_status') {
+              return { enabled: false, available: true, registered: false, permissionGranted: false, message: 'Sign in to get game alerts.' };
+            }
             return null;
           },
         };
@@ -108,28 +110,30 @@ final class HarnessDelegate: UIResponder, UIApplicationDelegate {
     if frontend != nil {
       NativeAskController.shared.attach(web)
       if NativeDockPreview.requestedState() == "briefing" {
-        waitForCapture(web, controller: controller, ask: false)
+        waitForCapture(web, controller: controller, selector: ".briefing-intro .briefing-open")
+      } else if NativeDockPreview.requestedState() == "settings" {
+        waitForCapture(web, controller: controller, selector: ".client-settings-mobile .client-settings-dialog")
       } else if NativeAskPreview.requestedState() != nil {
-        waitForCapture(web, controller: controller, ask: true)
+        waitForCapture(web, controller: controller, selector: nil)
       }
     }
     return true
   }
 
   @MainActor
-  private func waitForCapture(_ web: WKWebView, controller: UIViewController, ask: Bool, attempt: Int = 0) {
+  private func waitForCapture(_ web: WKWebView, controller: UIViewController, selector: String?, attempt: Int = 0) {
     guard attempt < 80 else { return }
     let retry = {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-        self.waitForCapture(web, controller: controller, ask: ask, attempt: attempt + 1)
+        self.waitForCapture(web, controller: controller, selector: selector, attempt: attempt + 1)
       }
     }
-    if ask {
+    guard let selector else {
       if controller.presentedViewController?.viewIfLoaded?.window == nil { retry() }
       else { Self.markCaptureReady() }
       return
     }
-    web.evaluateJavaScript("document.querySelector('.briefing-intro .briefing-open') !== null") { value, _ in
+    web.evaluateJavaScript("document.querySelector('\(selector)') !== null") { value, _ in
       if value as? Bool == true { Self.markCaptureReady() }
       else { retry() }
     }
