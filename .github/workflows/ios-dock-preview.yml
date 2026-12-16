@@ -6,6 +6,12 @@ name: ios dock preview
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS simulator runner
+        type: choice
+        options: [macos-latest, macos-15]
+        default: macos-latest
   pull_request:
     paths:
       - "apps/desktop/src-tauri/plugins/briefing-widgets/ios/**"
@@ -28,7 +34,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-dock-${{ github.ref }}
+  group: ios-dock-${{ github.ref }}-${{ inputs.runner || 'auto' }}
   cancel-in-progress: true
 
 jobs:
@@ -63,7 +69,7 @@ jobs:
 
   design-preview:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 45
     env:
       APPLE_DEVELOPMENT_TEAM: XXXXXXXXXX

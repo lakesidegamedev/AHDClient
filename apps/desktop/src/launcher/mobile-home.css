@@ -1,4 +1,5 @@
 .mobile-home {
+  min-height: 100vh;
   min-height: 100dvh;
   background: #101720;
   color: #f5f0e5;
@@ -44,6 +45,7 @@
   isolation: isolate;
   display: grid;
   align-items: end;
+  min-height: 265px;
   min-height: clamp(245px, 42svh, 380px);
   overflow: hidden;
   border-bottom: 1px solid #344452;

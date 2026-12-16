@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import logo from "../assets/ahd-logo.png";
+import logo from "../../src-tauri/icons/128x128.png";
 import atlas from "../assets/mobile-atlas.svg";
 import { useT } from "../i18n.js";
 import "./mobile-home.css";
