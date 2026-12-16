@@ -33,6 +33,7 @@ concurrency:
 
 jobs:
   dock:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
@@ -59,3 +60,43 @@ jobs:
           name: ios-dock-screens
           path: dock-screens/
           if-no-files-found: ignore
+
+  design-preview:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      APPLE_DEVELOPMENT_TEAM: XXXXXXXXXX
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          test -n "$xcode"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+      - run: npm ci
+      - run: npm run tauri --workspace apps/desktop -- ios init --ci
+      - run: ruby scripts/configure-ios-widgets.rb
+      - run: npm run tauri --workspace apps/desktop -- icon src/assets/ahd-logo.png --ios-color '#ffffff'
+      - run: npm run tauri --workspace apps/desktop -- ios build --ci --target aarch64-sim --no-sign
+      - name: Capture the redesigned client on iPhone
+        run: |
+          app=$(find apps/desktop/src-tauri/gen/apple/build -maxdepth 3 -name '*.app' -print -quit)
+          test -d "$app"
+          bash .github/scripts/ios-mobile-design-screens.sh "$app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-mobile-design
+          path: iphone-mobile-design/
+          if-no-files-found: error
