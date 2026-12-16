@@ -10,7 +10,7 @@ on:
       runner:
         description: macOS simulator runner
         type: choice
-        options: [macos-latest, macos-15, macos-15-intel]
+        options: [macos-latest, macos-15, macos-15-intel, macos-15-intel-harness]
         default: macos-latest
   pull_request:
     paths:
@@ -68,7 +68,7 @@ jobs:
           if-no-files-found: ignore
 
   design-preview:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.runner != 'macos-15-intel-harness'
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 45
     env:
@@ -100,6 +100,44 @@ jobs:
           app=$(find apps/desktop/src-tauri/gen/apple/build -maxdepth 3 -name '*.app' -print -quit)
           test -d "$app"
           bash .github/scripts/ios-mobile-design-screens.sh "$app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-mobile-design
+          path: iphone-mobile-design/
+          if-no-files-found: error
+
+  design-harness:
+    if: github.event_name == 'workflow_dispatch' && inputs.runner == 'macos-15-intel-harness'
+    runs-on: macos-15-intel
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          test -n "$xcode"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:preview --workspace apps/desktop
+      - name: Compile the real native dock and Ask around the bundled launcher
+        run: |
+          src=apps/desktop/src-tauri/plugins/briefing-widgets/ios/Sources
+          app=build-harness/DockHarness.app
+          mkdir -p "$app"
+          cp .github/ios-dock-harness/Info.plist "$app/Info.plist"
+          cp -R apps/desktop/dist "$app/frontend"
+          xcrun swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-ios15.0-simulator" \
+            -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -o "$app/DockHarness" \
+            "$src/BriefingStore.swift" "$src/NativeNav.swift" "$src/NativeQuickActions.swift" "$src/NativeLinks.swift" \
+            "$src/NativeLoad.swift" "$src/NativeAlerts.swift" "$src"/NativeDock*.swift \
+            "$src/FoundationModelBridge.swift" "$src"/NativeAsk*.swift .github/ios-dock-harness/HarnessApp.swift
+          codesign --force -s - "$app"
+          bash .github/scripts/ios-mobile-design-screens.sh "$app" net.lakesidegames.ahdclient.dockharness
       - uses: actions/upload-artifact@v4
         if: always()
         with:

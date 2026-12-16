@@ -2,7 +2,7 @@
 set -euo pipefail
 
 app=$1
-bundle=net.lakesidegames.ahdclient
+bundle=${2:-net.lakesidegames.ahdclient}
 out=iphone-mobile-design
 mkdir -p "$out"
 device=$(xcrun simctl list devices available --json | python3 -c '
@@ -33,6 +33,7 @@ capture() {
 capture home -AHDDockPreview signedout
 capture briefing -AHDDockPreview briefing
 capture ask -AHDAskPreview signedout
+capture guest-more -AHDDockPreview guestmore
 capture more -AHDDockPreview more
 capture settings -AHDDockPreview settings
 capture state-menu -AHDDockPreview sheet
