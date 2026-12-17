@@ -74,10 +74,14 @@ final class NativeLoadDelegate: NSObject, WKNavigationDelegate {
 
 /// The bar and the screen. Lives in the nav host, between the page and the dock.
 final class NativeLoadView: NSObject {
-  private static let primary = UIColor(red: 0x4f / 255, green: 0x46 / 255, blue: 0xe5 / 255, alpha: 1)
-  private static let ink = UIColor(red: 0xa5 / 255, green: 0xb4 / 255, blue: 0xfc / 255, alpha: 1)
+  private let globe = CAShapeLayer()
+  private let label = UILabel()
   private weak var webView: WKWebView?
   private let bar = UIView()
+  private let title = UILabel()
+  private let detail = UILabel()
+  private let retry = UIButton(type: .system)
+  private let back = UIButton(type: .system)
   private let screen = UIView()
   private let indicator = UIView()
   private let orbit = CAShapeLayer()
@@ -95,14 +99,13 @@ final class NativeLoadView: NSObject {
     self.webView = webView
     self.onBack = onBack
 
-    screen.backgroundColor = NativeNavController.background
     screen.translatesAutoresizingMaskIntoConstraints = false
     screen.isHidden = true
     screen.accessibilityViewIsModal = true
     host.insertSubview(screen, aboveSubview: webView)
     buildScreen()
 
-    bar.backgroundColor = Self.primary
+    applyPalette(.standard)
     bar.translatesAutoresizingMaskIntoConstraints = false
     bar.isHidden = true
     bar.isUserInteractionEnabled = false
@@ -142,33 +145,26 @@ final class NativeLoadView: NSObject {
     paths.append(UIBezierPath(ovalIn: CGRect(x: 8, y: 3, width: 8, height: 18)))
     paths.move(to: CGPoint(x: 3, y: 12))
     paths.addLine(to: CGPoint(x: 21, y: 12))
-    let globe = CAShapeLayer()
     globe.frame = frame
     globe.path = paths.cgPath
     globe.lineWidth = 1
-    globe.strokeColor = Self.ink.cgColor
     globe.fillColor = UIColor.clear.cgColor
     glyph.layer.addSublayer(globe)
     orbit.frame = frame
     orbit.path = UIBezierPath(ovalIn: CGRect(x: 10, y: 1, width: 4, height: 4)).cgPath
-    orbit.fillColor = UIColor.white.cgColor
     glyph.layer.addSublayer(orbit)
 
-    let label = UILabel()
     label.text = "Opening game…"
     label.font = UIFont.preferredFont(forTextStyle: .footnote)
     label.adjustsFontForContentSizeCategory = true
-    label.textColor = .white
 
     let stack = UIStackView(arrangedSubviews: [glyph, label])
     stack.alignment = .center
     stack.spacing = 8
     stack.translatesAutoresizingMaskIntoConstraints = false
     indicator.translatesAutoresizingMaskIntoConstraints = false
-    indicator.backgroundColor = UIColor(red: 0x1d / 255, green: 0x1d / 255, blue: 0x2a / 255, alpha: 1)
     indicator.layer.cornerRadius = 19
     indicator.layer.borderWidth = 1
-    indicator.layer.borderColor = Self.ink.withAlphaComponent(0.35).cgColor
     indicator.isUserInteractionEnabled = false
     indicator.isHidden = true
     indicator.addSubview(stack)
@@ -202,39 +198,45 @@ final class NativeLoadView: NSObject {
     orbit.removeAllAnimations()
   }
 
+  func applyPalette(_ colors: DockPalette) {
+    globe.strokeColor = colors.ui(colors.selected).cgColor
+    orbit.fillColor = colors.ui(colors.foreground).cgColor
+    label.textColor = colors.ui(colors.foreground)
+    indicator.backgroundColor = colors.ui(colors.card)
+    indicator.layer.borderColor = colors.ui(colors.border).cgColor
+    screen.backgroundColor = colors.ui(colors.page)
+    bar.backgroundColor = colors.ui(colors.selected)
+    title.textColor = colors.ui(colors.foreground)
+    detail.textColor = colors.ui(colors.secondary)
+    retry.setTitleColor(colors.ui(colors.onPrimary), for: .normal)
+    retry.backgroundColor = colors.ui(colors.primary)
+    back.setTitleColor(colors.ui(colors.selected), for: .normal)
+  }
+
   private func buildScreen() {
-    let title = UILabel()
     title.text = "Cannot reach the game"
     title.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: .systemFont(ofSize: 22, weight: .bold))
     title.adjustsFontForContentSizeCategory = true
-    title.textColor = .white
     title.textAlignment = .center
     title.numberOfLines = 0
 
-    let detail = UILabel()
     detail.text = "Check your connection and try again."
     detail.font = UIFont.preferredFont(forTextStyle: .body)
     detail.adjustsFontForContentSizeCategory = true
-    detail.textColor = UIColor(white: 1, alpha: 0.65)
     detail.textAlignment = .center
     detail.numberOfLines = 0
 
-    let retry = UIButton(type: .system)
     retry.setTitle("Retry", for: .normal)
     retry.titleLabel?.font = UIFont.preferredFont(forTextStyle: .headline)
     retry.titleLabel?.adjustsFontForContentSizeCategory = true
-    retry.setTitleColor(.white, for: .normal)
-    retry.backgroundColor = Self.primary
     retry.layer.cornerRadius = 12
     retry.contentEdgeInsets = UIEdgeInsets(top: 12, left: 28, bottom: 12, right: 28)
     retry.accessibilityIdentifier = "load-retry"
     retry.addTarget(self, action: #selector(retryTapped), for: .touchUpInside)
 
-    let back = UIButton(type: .system)
     back.setTitle("Back to launcher", for: .normal)
     back.titleLabel?.font = UIFont.preferredFont(forTextStyle: .body)
     back.titleLabel?.adjustsFontForContentSizeCategory = true
-    back.setTitleColor(UIColor(white: 1, alpha: 0.8), for: .normal)
     back.accessibilityIdentifier = "load-back"
     back.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
 

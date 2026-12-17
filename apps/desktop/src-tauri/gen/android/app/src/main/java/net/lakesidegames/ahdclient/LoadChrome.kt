@@ -5,7 +5,6 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -42,22 +41,24 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
   /** True while the page being loaded is a game page, the only place the bar belongs. */
   var onGamePage = false
 
-  private val primary = Color.rgb(0x4F, 0x46, 0xE5)
-  private val ink = Color.rgb(0xA5, 0xB4, 0xFC)
+  private val progressPaint = Paint()
   private val bar = object : View(context) {
-    private val paint = Paint().apply { color = primary }
     override fun onDraw(canvas: Canvas) {
-      canvas.drawRect(0f, 0f, LoadRules.barFill(webView.progress, width).toFloat(), height.toFloat(), paint)
+      canvas.drawRect(0f, 0f, LoadRules.barFill(webView.progress, width).toFloat(), height.toFloat(), progressPaint)
     }
   }
   private val screen = LinearLayout(context)
   private val screenTexts = ArrayList<Pair<TextView, Int>>()
   private val indicator = LinearLayout(context)
   private val openingLabel = TextView(context)
+  private val globePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    style = Paint.Style.STROKE
+    strokeWidth = density
+  }
+  private val orbitPaint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val orbit = object : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     override fun onDraw(canvas: Canvas) {
-      canvas.drawCircle(width / 2f, height / 8f, dp(2).toFloat(), paint)
+      canvas.drawCircle(width / 2f, height / 8f, dp(2).toFloat(), orbitPaint)
     }
   }
   private var spin: ObjectAnimator? = null
@@ -77,20 +78,19 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     bar.visibility = GONE
     installIndicator()
     buildScreen(context)
+    applyPalette(DockPalette.DEFAULT)
     addView(screen, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     screen.visibility = GONE
   }
 
   private fun dp(v: Int) = (v * density).toInt()
 
+  private lateinit var globe: View
+
   private fun installIndicator() {
-    val globe = object : View(context) {
-      private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ink
-        style = Paint.Style.STROKE
-        strokeWidth = density
-      }
+    globe = object : View(context) {
       override fun onDraw(canvas: Canvas) {
+        val paint = globePaint
         val size = width.toFloat()
         val center = size / 2f
         val radius = size * 0.375f
@@ -105,7 +105,6 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
       importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
     openingLabel.apply {
-      setTextColor(Color.WHITE)
       textSize = 13f
       setPaddingRelative(dp(8), 0, 0, 0)
     }
@@ -113,11 +112,6 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
       setPadding(dp(12), dp(7), dp(12), dp(7))
-      background = GradientDrawable().apply {
-        setColor(Color.rgb(0x1D, 0x1D, 0x2A))
-        setStroke(dp(1).coerceAtLeast(1), Color.argb(90, 0xA5, 0xB4, 0xFC))
-        cornerRadius = dp(19).toFloat()
-      }
       accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
       addView(glyph, LinearLayout.LayoutParams(dp(24), dp(24)))
       addView(openingLabel)
@@ -149,22 +143,46 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     indicator.visibility = GONE
   }
 
+  fun applyPalette(palette: DockPalette) {
+    globePaint.color = palette.selected
+    orbitPaint.color = palette.text
+    openingLabel.setTextColor(palette.text)
+    indicator.background = GradientDrawable().apply {
+      setColor(palette.card)
+      setStroke(dp(1).coerceAtLeast(1), palette.border)
+      cornerRadius = dp(19).toFloat()
+    }
+    globe.invalidate()
+    orbit.invalidate()
+    progressPaint.color = palette.selected
+    bar.invalidate()
+    screen.setBackgroundColor(palette.page)
+    for ((view, key) in screenTexts) {
+      when (key) {
+        LoadRules.RETRY -> {
+          view.setTextColor(palette.onPrimary)
+          view.background = GradientDrawable().apply { setColor(palette.primary); cornerRadius = dp(10).toFloat() }
+        }
+        LoadRules.DETAIL -> view.setTextColor(palette.muted)
+        LoadRules.BACK -> view.setTextColor(palette.selected)
+        else -> view.setTextColor(palette.text)
+      }
+    }
+  }
+
   private fun buildScreen(context: Context) {
     screen.orientation = LinearLayout.VERTICAL
     screen.gravity = Gravity.CENTER
-    screen.setBackgroundColor(Color.parseColor("#14141C"))
     screen.isClickable = true
     screen.setPadding(dp(32), dp(32), dp(32), dp(32))
     val title = TextView(context).apply {
       text = Texts.s(LoadRules.TITLE)
-      setTextColor(Color.parseColor("#F4F4F5"))
       textSize = 20f
       typeface = Typeface.DEFAULT_BOLD
       gravity = Gravity.CENTER
     }
     val detail = TextView(context).apply {
       text = Texts.s(LoadRules.DETAIL)
-      setTextColor(Color.parseColor("#A1A1AA"))
       textSize = 15f
       gravity = Gravity.CENTER
       setPadding(0, dp(8), 0, dp(24))
@@ -172,8 +190,6 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     val retry = Button(context).apply {
       text = Texts.s(LoadRules.RETRY)
       isAllCaps = false
-      setTextColor(Color.WHITE)
-      background = GradientDrawable().apply { setColor(primary); cornerRadius = dp(10).toFloat() }
       minimumWidth = dp(200)
       minimumHeight = dp(48)
       setOnClickListener { retryNow() }
@@ -181,7 +197,6 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     val back = Button(context).apply {
       text = Texts.s(LoadRules.BACK)
       isAllCaps = false
-      setTextColor(Color.parseColor("#E4E4E7"))
       background = null
       minimumHeight = dp(48)
       setOnClickListener { CompanionSafety.run("offline back to launcher") { hideError(); onBack() } }

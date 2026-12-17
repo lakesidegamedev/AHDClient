@@ -51,6 +51,7 @@ for kind in iPhone iPad; do
   shot "$udid" "$kind-17-turn-reminder-dark" reminder
   shot "$udid" "$kind-9-statesheet-dark" sheet
   shot "$udid" "$kind-10-moresheet-dark" more
+  shot "$udid" "$kind-18-more-light-game-dark-phone" more -AHDLightGame
   shot "$udid" "$kind-14-collapsed-landscape" collapsed -AHDForceLandscape
   shot "$udid" "$kind-15-expanded-landscape" expanded -AHDForceLandscape
   shot "$udid" "$kind-16-moresheet-landscape" more -AHDForceLandscape

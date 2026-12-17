@@ -38,6 +38,25 @@ data class PixelIcon(val rows: List<String>) {
   }
 }
 
+/** Fixed-size opaque game colors. No URLs, commands or player data. */
+data class DockPalette(
+  val light: Boolean, val page: Int, val card: Int, val border: Int, val text: Int,
+  val muted: Int, val primary: Int, val onPrimary: Int, val selected: Int, val gain: Int, val loss: Int,
+) {
+  companion object {
+    val DEFAULT = parse("theme-v1:D14141c1d1d2a2a2a3de8e8ee8f8f9d4f46e5ffffffa5b4fc22c55eef4c4d")!!
+
+    fun parse(value: String?): DockPalette? {
+      if (value == null || value.length != 70 || !value.startsWith("theme-v1:")) return null
+      if (value[9] != 'D' && value[9] != 'L') return null
+      val rgb = value.substring(10)
+      if (rgb.any { it !in "0123456789abcdef" }) return null
+      val c = rgb.chunked(6).map { it.toInt(16) or 0xff000000.toInt() }
+      return DockPalette(value[9] == 'L', c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9])
+    }
+  }
+}
+
 /** Things only the app can do, so only app-built menu rows carry one. */
 enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE }
 
