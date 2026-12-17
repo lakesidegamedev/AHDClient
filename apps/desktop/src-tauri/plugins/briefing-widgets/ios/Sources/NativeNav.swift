@@ -601,6 +601,10 @@ final class NativeNavController: NSObject {
     model.palette = next
     hosting?.overrideUserInterfaceStyle = next.appearance
     host?.overrideUserInterfaceStyle = next.appearance
+    if let webView {
+      webView.overrideUserInterfaceStyle = next.appearance
+      NativeLauncherAppearance.apply(to: webView)
+    }
     host?.backgroundColor = next.ui(next.page)
     webView?.scrollView.backgroundColor = next.ui(next.page)
     refreshControl.tintColor = next.ui(next.selected)
