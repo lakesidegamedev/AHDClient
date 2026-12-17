@@ -14,6 +14,7 @@ object AppLinks {
   val SECTIONS = listOf(
     "elections", "corporation", "corporations", "state", "country", "profile",
     "notifications", "congress", "parties", "stockmarket", "news", "politician", "character",
+    "actions", "portfolio", "wiki", "world",
   )
 
   /** The live game's own hosts. The sandbox keeps its own sign-in and is not claimed. */
@@ -23,12 +24,14 @@ object AppLinks {
    * The path (with query) to load for a link, or null when the app should leave it alone.
    * [path] and [query] are the encoded parts of the address.
    */
-  fun pathFor(scheme: String?, host: String?, path: String?, query: String?): String? {
+  fun pathFor(scheme: String?, host: String?, path: String?, query: String?, fragment: String? = null): String? {
     if (scheme != "https" || host?.lowercase() !in HOSTS) return null
     val clean = path ?: return null
+    if (!clean.startsWith("/") || clean.contains("%2f", true) || clean.contains("%5c", true) ||
+        clean.contains("%2e", true) || clean.split('/').any { it == "." || it == ".." }) return null
     val section = clean.trimStart('/').substringBefore('/')
     if (section !in SECTIONS) return null
-    val full = clean + (query?.let { "?$it" } ?: "")
+    val full = clean + (query?.let { "?$it" } ?: "") + (fragment?.let { "#$it" } ?: "")
     // Same bounds as BriefingWidgets.gamePath, repeated so this stays free of Android classes.
     return full.takeIf { it.length <= 300 && !it.startsWith("//") && it.none { c -> c == '\\' || c.isWhitespace() || c.isISOControl() } }
   }

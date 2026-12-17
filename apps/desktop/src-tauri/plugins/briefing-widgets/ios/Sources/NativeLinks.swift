@@ -10,20 +10,30 @@ import ObjectiveC
 enum NativeLinks {
   /// Hosts the app claims. The sandbox host is not an associated domain.
   static let hosts: Set<String> = ["ahousedividedgame.com", "www.ahousedividedgame.com"]
+  private static let sections: Set<String> = [
+    "elections", "corporation", "corporations", "state", "country", "profile",
+    "notifications", "congress", "parties", "stockmarket", "news", "politician", "character",
+    "actions", "portfolio", "wiki", "world",
+  ]
   /// Never opened from a link: API, sign-in and account routes.
-  private static let blocked = ["/api", "/login", "/auth", "/register", "/logout"]
+  private static let blocked = ["/api", "/login", "/auth", "/register", "/logout", "/reset-password", "/forgot-password", "/confirm-email", "/control", "/settings"]
 
   /// The game path (with query) a link maps to, or nil when the app must not open it.
   static func gamePath(for url: URL) -> String? {
     guard url.scheme == "https", let host = url.host?.lowercased(), hosts.contains(host),
-      url.port == nil || url.port == 443, url.user == nil,
+      url.port == nil || url.port == 443, url.user == nil, url.password == nil,
       let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
     let path = parts.percentEncodedPath.isEmpty ? "/" : parts.percentEncodedPath
+    if (BriefingStore.session() ?? "").isEmpty {
+      guard let section = path.split(separator: "/").first, sections.contains(String(section)) else { return nil }
+    }
     let lowered = path.lowercased()
+    if lowered.contains("%2e") || path.split(separator: "/").contains(".") { return nil }
     for prefix in blocked where lowered == prefix || lowered.hasPrefix(prefix + "/") { return nil }
     if lowered.contains("%2f") || lowered.contains("%5c") || lowered.contains("/../") || lowered.hasSuffix("/..") { return nil }
     let query = parts.percentEncodedQuery.map { "?" + $0 } ?? ""
-    return BriefingStore.gamePath(path + query)
+    let fragment = parts.percentEncodedFragment.map { "#" + $0 } ?? ""
+    return BriefingStore.gamePath(path + query + fragment)
   }
 }
 

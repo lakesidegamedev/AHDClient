@@ -116,12 +116,24 @@ class MainActivity : TauriActivity() {
       return
     }
     if (uri.scheme == "https") {
-      // A shared game link (verified App Link). Signed-out players stay on the launcher;
-      // sign-in is never started from a link.
+      // Keep game links separate from the provider callback and never start OAuth here.
       intent.data = null
-      val linked = AppLinks.pathFor(uri.scheme, uri.host, uri.encodedPath, uri.encodedQuery) ?: return
-      if (BriefingWidgets.identity() == null) return
-      loadWhenReady(BriefingWidgets.ORIGIN + linked)
+      val linked = if (uri.userInfo == null && (uri.port == -1 || uri.port == 443))
+        AppLinks.pathFor(uri.scheme, uri.host, uri.encodedPath, uri.encodedQuery, uri.encodedFragment)
+      else null
+      if (linked == null) {
+        android.widget.Toast.makeText(this, Texts.s(R.string.link_invalid), android.widget.Toast.LENGTH_LONG).show()
+        return
+      }
+      val destination = if (BriefingWidgets.identity() == null)
+        "/login#shared=" + android.net.Uri.encode(linked)
+      else linked
+      val open = { loadWhenReady(BriefingWidgets.ORIGIN + destination) }
+      if (gameView?.url?.let { android.net.Uri.parse(it).host } == "sandbox.ahousedividedgame.com") {
+        android.app.AlertDialog.Builder(this).setTitle(Texts.s(R.string.link_multiplayer))
+          .setPositiveButton(android.R.string.ok) { _, _ -> open() }
+          .setNegativeButton(android.R.string.cancel, null).show()
+      } else open()
       return
     }
     if (uri.scheme != "ahdclient") return
@@ -206,13 +218,18 @@ class MainActivity : TauriActivity() {
     var remaining = 100
     val navigate = object : Runnable {
       override fun run() {
-        CompanionSafety.run("Discord sign-in return") {
+        CompanionSafety.run("verified link navigation") {
           val view = gameView
           if (view != null && !view.url.isNullOrBlank() && view.url != "about:blank") {
             intent.data = null
             view.loadUrl(url)
             widgetNavigation = null
-          } else if (--remaining > 0) widgetHandler.postDelayed(this, 100)
+          } else if (--remaining > 0) {
+            widgetHandler.postDelayed(this, 100)
+          } else {
+            widgetNavigation = null
+            android.widget.Toast.makeText(this@MainActivity, Texts.s(R.string.link_invalid), android.widget.Toast.LENGTH_LONG).show()
+          }
         }
       }
     }

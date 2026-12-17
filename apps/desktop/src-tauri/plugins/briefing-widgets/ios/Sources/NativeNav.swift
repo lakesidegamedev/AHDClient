@@ -496,17 +496,19 @@ final class NativeNavController: NSObject {
     return true
   }
 
-  /// A game link that opened the app. Signed-out players land on the launcher.
-  /// False means the webview is not ready yet.
+  /// Keep the shared destination out of login requests and provider callbacks.
   func openLink(_ path: String) -> Bool {
     guard let webView, let current = webView.url, current.absoluteString != "about:blank" else { return false }
     model.close()
-    guard !(BriefingStore.session() ?? "").isEmpty else {
-      if let url = URL(string: Self.launcher) { webView.load(URLRequest(url: url)) }
-      return true
+    let destination: String
+    if (BriefingStore.session() ?? "").isEmpty {
+      guard let encoded = path.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return false }
+      destination = "/login#shared=" + encoded
+    } else {
+      destination = path
     }
-    // The link names the live site, so it opens there even from the sandbox.
-    if let url = URL(string: Self.site + path) { webView.load(URLRequest(url: url)) }
+    guard let url = URL(string: Self.site + destination) else { return false }
+    webView.load(URLRequest(url: url))
     return true
   }
 
