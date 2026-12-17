@@ -769,9 +769,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val signedIn = identity != null
     dock.setStatus(if (signedIn) statusNow else null)
     dock.setStripAllowed(DockRouting.stripAllowed(page == Page.SITE, signedIn, authPage, sandbox))
-    // The Inbox badge on More: hidden on the Inbox itself and until a snapshot newer than the last visit arrives.
+    // The Inbox badge on More is suppressed on game pages where the top web
+    // bar bell already shows the unread count.
     val unread = inboxNow?.first ?: 0
     val fresh = (inboxNow?.second ?: 0L) > inboxVisitedAt
-    dock.setInboxBadge(if (accountLive() && unread > 0 && fresh && !onInbox) unread else 0)
+    dock.setInboxBadge(if (accountLive() && unread > 0 && fresh && !onInbox && page != Page.SITE) unread else 0)
   }
 }

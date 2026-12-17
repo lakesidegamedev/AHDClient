@@ -307,39 +307,31 @@ struct DockSheetContent: View {
 
   private var title: String { model.title(of: .sheet(key)) }
 
+  private static let topBarLinkIDs: Set<String> = ["notifications", "profile", "portfolio", "wallet", "settings"]
+
   private var sections: [DockSection] {
     guard let sheet else { return [] }
-    return isMore && model.signedIn ? sheet.sections(without: "notifications") : sheet.sections
+    guard isMore && model.signedIn else { return sheet.sections }
+    return sheet.sections.compactMap { section in
+      let links = section.links.filter { !Self.topBarLinkIDs.contains($0.id) }
+      return links.isEmpty ? nil : DockSection(id: section.id, title: section.title, links: links)
+    }
   }
 
   private func appRow(_ app: DockApp, _ icon: DockIcon, _ label: String, count: Int = 0) -> some View {
     DockSheetRow(label: label, icon: icon, count: count, external: false) { model.openApp(app) }
   }
 
-  @ViewBuilder private func shortcuts(_ links: DockMoreLinks) -> some View {
+  @ViewBuilder private var appSection: some View {
     let german = model.menuGerman
     let showBriefing = !model.tabs.contains { $0.id == "briefing" }
-    if links.profile != nil || model.signedIn || showBriefing {
-      sectionHeader(german ? "Spielen" : "Play")
-      if let link = links.profile {
-        DockSheetRow(label: link.label, icon: link.icon, count: link.badge, external: link.external) { model.openLink(link) }
-      }
-      if model.signedIn {
-        appRow(.inbox, DockAppIcons.inbox, german ? "Posteingang" : "Inbox", count: model.badge)
-      }
-      if showBriefing { appRow(.briefing, DockAppIcons.briefing, "Briefing") }
-    }
-    if !model.tabs.contains(where: { $0.id == "ask" }) {
-      sectionHeader(german ? "Hilfe" : "Help")
-      appRow(.ask, DockAppIcons.ask, "Ask")
-    }
-    if model.usingGameTabs { sectionHeader(german ? "Einstellungen" : "Settings") }
-    if let link = links.settings {
-      DockSheetRow(label: german ? "Spieleinstellungen" : "Game settings", icon: link.icon, count: link.badge, external: link.external) { model.openLink(link) }
-    }
+    let showAsk = !model.tabs.contains { $0.id == "ask" }
+    if model.usingGameTabs { sectionHeader("App") }
+    if showBriefing { appRow(.briefing, DockAppIcons.briefing, "Briefing") }
+    if showAsk { appRow(.ask, DockAppIcons.ask, "Ask") }
+    if model.signedIn { appRow(.alerts, DockAppIcons.alerts, german ? "Handy-Benachrichtigungen" : "Phone alerts") }
     let label = model.usingGameTabs ? (german ? "App-Einstellungen" : "App settings") : (german ? "Einstellungen" : "Settings")
     appRow(.settings, DockAppIcons.settings, label)
-    if model.signedIn { appRow(.alerts, DockAppIcons.alerts, german ? "Handy-Benachrichtigungen" : "Phone alerts") }
   }
 
   var body: some View {
@@ -356,9 +348,8 @@ struct DockSheetContent: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .accessibilityAddTraits(.isHeader)
       }
-      let links = DockMoreLinks(isMore ? sections : [])
-      if isMore { shortcuts(links) }
-      ForEach(isMore ? links.remaining : sections) { section in
+      if isMore { appSection }
+      ForEach(sections) { section in
         if let name = section.title, !name.isEmpty { sectionHeader(name) }
         ForEach(Array(section.links.enumerated()), id: \.element.id) { index, link in
           DockSheetRow(label: link.label, icon: link.icon, count: link.badge, external: link.external) { model.openLink(link) }

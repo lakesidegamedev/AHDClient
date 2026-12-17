@@ -119,16 +119,15 @@ describe("iOS dock source contract", () => {
     expect(nav).toContain("DockLayoutCache.load(key: layoutKey())");
   });
 
-  it("keeps site links and badges alongside the More shortcuts", () => {
+  it("keeps site links and badges alongside the More app section", () => {
     expect(view).toContain('tab.id == "more" ? max(model.badge, tab.badge) : tab.badge');
-    expect(view.indexOf("if isMore { shortcuts(links) }")).toBeLessThan(view.indexOf("ForEach(isMore ? links.remaining : sections)"));
-    expect(view.indexOf("ForEach(isMore ? links.remaining : sections)")).toBeLessThan(view.indexOf("appRow(.launcher,"));
-    expect(core).toContain('link.id == "profile" && link.href == "/profile"');
-    expect(core).toContain('link.id == "settings" && link.href == "/settings"');
+    expect(view.indexOf("if isMore { appSection }")).toBeLessThan(view.indexOf("ForEach(sections)"));
+    expect(view.indexOf("ForEach(sections)")).toBeLessThan(view.indexOf("appRow(.launcher,"));
     expect(view).toContain("if model.signedIn { appRow(.alerts");
     expect(nav).toContain('Self.launcher + "?screen=settings"');
-    for (const label of ["Play", "Briefing", "Inbox", "Help", "Ask", "Game settings", "App settings", "Phone alerts", "Game home"])
+    for (const label of ["App", "Briefing", "Ask", "App settings", "Phone alerts", "Game home"])
       expect(view).toContain(`"${label}"`);
+    expect(view).not.toContain("appRow(.inbox");
   });
 });
 
@@ -228,8 +227,8 @@ describe("iOS dock fix round contract", () => {
     );
   });
 
-  it("drops the game's notifications row on More because the app adds an Inbox row", () => {
-    expect(view).toContain('sheet.sections(without: "notifications")');
+  it("drops top-bar account and notification links on More so they do not duplicate the web header", () => {
+    expect(view).toContain('topBarLinkIDs: Set<String> = ["notifications", "profile", "portfolio", "wallet", "settings"]');
   });
 
   it("closes the open sheet only when the page path changes", () => {
@@ -247,8 +246,9 @@ describe("iOS dock fix round contract", () => {
       expect(core).toContain(`static let ${name} = DockIcon(`);
     for (const row of [
       "DockAppIcons.briefing",
-      "DockAppIcons.inbox",
       "DockAppIcons.ask",
+      "DockAppIcons.alerts",
+      "DockAppIcons.settings",
       "DockAppIcons.launcher",
     ])
       expect(view).toContain(row);

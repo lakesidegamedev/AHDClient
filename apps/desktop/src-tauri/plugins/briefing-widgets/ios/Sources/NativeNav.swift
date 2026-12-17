@@ -818,12 +818,13 @@ final class NativeNavController: NSObject {
   }
 
   /// Unread count from the same snapshot the briefing and widgets use, shown
-  /// on More. Hidden on the Inbox itself and until a snapshot newer than the
-  /// visit arrives.
+  /// on More when off game pages. On game pages the top web bar bell already
+  /// displays the unread badge.
   private func refreshBadge(_ snapshot: SavedBriefing? = BriefingStore.read()) {
     let unread = Int(snapshot?.data.inbox?.unread ?? 0)
     let fresh = (snapshot?.updatedAt ?? .distantPast) > inboxVisitedAt
-    let value = unread > 0 && fresh && !onInboxPage ? unread : 0
+    let onGame = Self.isGamePageURL(webView?.url)
+    let value = unread > 0 && fresh && !onInboxPage && !onGame ? unread : 0
     if model.badge != value { model.badge = value }
   }
 
