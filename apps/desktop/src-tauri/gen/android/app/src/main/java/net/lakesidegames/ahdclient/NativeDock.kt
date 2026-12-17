@@ -447,7 +447,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       clipChildren = false
       outlineProvider = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
-          outline.setRoundRect(0, 0, view.width, view.height, dp(22))
+          outline.setRoundRect(0, 0, view.width, view.height, dp(22).toFloat())
         }
       }
       elevation = dp(12).toFloat()
