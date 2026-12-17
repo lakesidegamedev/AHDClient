@@ -106,6 +106,24 @@ def inspect():
         print('iOS version', attrs['versionString'], attrs.get('appVersionState'),
               attrs.get('appStoreState'), attrs.get('releaseType'), version['id'])
 
+    recent = request('builds', **{'filter[app]': APP_ID, 'sort': '-uploadedDate', 'limit': 8,
+                                  'include': 'preReleaseVersion,buildBetaDetail'})
+    recent_trains = {item['id']: item['attributes'] for item in recent.get('included', [])
+                     if item['type'] == 'preReleaseVersions'}
+    beta_details = {item['id']: item['attributes'] for item in recent.get('included', [])
+                    if item['type'] == 'buildBetaDetails'}
+    for build in recent['data']:
+        attrs = build['attributes']
+        rels = build.get('relationships', {})
+        train_id = (rels.get('preReleaseVersion', {}).get('data') or {}).get('id')
+        beta_id = (rels.get('buildBetaDetail', {}).get('data') or {}).get('id')
+        train = recent_trains.get(train_id, {})
+        beta = beta_details.get(beta_id, {})
+        print('Recent build', train.get('platform'), train.get('version'), attrs['version'],
+              attrs['processingState'], 'internal:', beta.get('internalBuildState'),
+              'external:', beta.get('externalBuildState'), 'uploaded:', attrs.get('uploadedDate'),
+              'expired:', attrs.get('expired'), build['id'])
+
     uploads = request('builds', **{'filter[app]': APP_ID, 'filter[version]': f'{BUILD_NUMBER},{VERSION}',
                                    'include': 'preReleaseVersion'})
     trains = {item['id']: item['attributes'] for item in uploads.get('included', [])
