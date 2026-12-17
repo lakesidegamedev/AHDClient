@@ -76,10 +76,10 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(dock).toContain("badge.setTextColor(palette.onPrimary)");
     expect(dock).toContain("if (value) palette.selected else palette.muted");
     expect(dock).toContain("menu.forDisplay()");
-    expect(model).toContain("if (signedIn) links.add(DockLink(\"app-inbox\"");
-    expect(model).toContain("if (fromGame) links.add(DockLink(\"app-ask\"");
-    expect(["dock_play_title", "dock_help_title", "dock_game_settings", "dock_app_settings", "dock_phone_alerts", "dock_launcher"].map(string))
-      .toEqual(["Play", "Help", "Game settings", "App settings", "Phone alerts", "Game home"]);
+    expect(model).not.toContain('links.add(DockLink("app-inbox"');
+    expect(model).toContain('if (fromGame) links.add(DockLink("app-ask"');
+    expect(["dock_app_settings", "dock_phone_alerts", "dock_launcher"].map(string))
+      .toEqual(["App settings", "Phone alerts", "Game home"]);
     expect(nav).toContain('webView.loadUrl("$LAUNCHER?screen=settings")');
     expect(nav).toContain("NativeAskController.present()");
     expect(nav).toContain("dock.setInboxBadge(");

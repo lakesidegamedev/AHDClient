@@ -461,6 +461,10 @@ final class NativeNavController: NSObject {
     let site = siteOrigin()
     switch app {
     case .game:
+      if BriefingStore.sessionFingerprint() == nil {
+        if let url = URL(string: Self.launcher), webView.url != url { webView.load(URLRequest(url: url)) }
+        break
+      }
       // Back to the page the player was last reading; Game again goes home.
       let target = again ? URL(string: site + "/") : lastGameURL ?? URL(string: site + "/")
       if let target { webView.load(URLRequest(url: target)) }
@@ -602,7 +606,7 @@ final class NativeNavController: NSObject {
   }
 
   private func selection(for url: URL?) -> String? {
-    DockTabs.selection(for: url, tabs: model.tabs, usingGameTabs: model.usingGameTabs)
+    DockTabs.selection(for: url, tabs: model.tabs, usingGameTabs: model.usingGameTabs, signedIn: layoutAccount != nil)
   }
 
   fileprivate func receivePalette(_ palette: DockPalette, from host: String) {
@@ -814,12 +818,13 @@ final class NativeNavController: NSObject {
   }
 
   /// Unread count from the same snapshot the briefing and widgets use, shown
-  /// on More. Hidden on the Inbox itself and until a snapshot newer than the
-  /// visit arrives.
+  /// on More when off game pages. On game pages the top web bar bell already
+  /// displays the unread badge.
   private func refreshBadge(_ snapshot: SavedBriefing? = BriefingStore.read()) {
     let unread = Int(snapshot?.data.inbox?.unread ?? 0)
     let fresh = (snapshot?.updatedAt ?? .distantPast) > inboxVisitedAt
-    let value = unread > 0 && fresh && !onInboxPage ? unread : 0
+    let onGame = Self.isGamePageURL(webView?.url)
+    let value = unread > 0 && fresh && !onInboxPage && !onGame ? unread : 0
     if model.badge != value { model.badge = value }
   }
 
@@ -934,6 +939,11 @@ final class NativeNavController: NSObject {
   }
 
   private func applyPreview(_ state: String) {
+    if state == "loading" {
+      select("game")
+      loadView.showLoadingPreview()
+      return
+    }
     if state == "offline" {
       loadView.showPreview()
       model.setLayout(DockFixture.layout)
@@ -941,7 +951,7 @@ final class NativeNavController: NSObject {
       model.onStripPage = false
       return
     }
-    let signedOut = state == "signedout" || state == "briefing"
+    let signedOut = ["signedout", "briefing", "settings", "guestmore"].contains(state)
     model.setLayout(signedOut ? nil : DockFixture.layout)
     model.signedIn = !signedOut
     // The strip lives on game pages, so the strip states show a stand-in game
@@ -954,6 +964,9 @@ final class NativeNavController: NSObject {
         page += "<style>body,h1{background:#f8fafc;color:#0f172a}span{color:#475569}.row{border-color:#e2e8f0}</style>"
       }
       webView.loadHTMLString(page, baseURL: URL(string: Self.site))
+    }
+    if state == "briefing" || state == "settings", let url = URL(string: Self.launcher + "?screen=" + state) {
+      webView?.load(URLRequest(url: url))
     }
     select(state == "briefing" ? "briefing" : signedOut ? "game" : "state")
     model.onStripPage = !signedOut
@@ -969,7 +982,7 @@ final class NativeNavController: NSObject {
         NativeAlerts.shared.present(.on, from: self?.topController(), preview: true)
       }
     }
-    let panel: DockPanel? = state == "expanded" ? .status : state == "sheet" ? .sheet("state") : state == "more" ? .sheet("more") : nil
+    let panel: DockPanel? = state == "expanded" ? .status : state == "sheet" ? .sheet("state") : (state == "more" || state == "guestmore") ? .sheet("more") : nil
     if let panel {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.model.open(panel, animated: false) }
     }

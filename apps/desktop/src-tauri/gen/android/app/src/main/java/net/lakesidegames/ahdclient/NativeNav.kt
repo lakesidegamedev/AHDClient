@@ -400,6 +400,9 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       when {
         tab.app == AppAction.BRIEFING -> if (!again) { webView.loadUrl("$LAUNCHER?screen=briefing") }
         tab.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
+        tab.id == "app-game" && BriefingWidgets.identity() == null -> {
+          if (pageOf(webView.url) != Page.LAUNCHER) webView.loadUrl(LAUNCHER)
+        }
         // Back to the page the player was last reading; tapping Game again goes to the site's home page.
         tab.id == "app-game" -> webView.loadUrl(if (again) "$site/" else lastGameUrl ?: "$site/")
         tab.href != null -> DockModel.safePath(tab.href)?.let { webView.loadUrl(site + it) }
@@ -510,7 +513,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val more = model.tabs.firstOrNull { it.sheet == "more" }?.id
     val briefing = model.tabs.firstOrNull { it.app == AppAction.BRIEFING }?.id
     return when (page) {
-      Page.LAUNCHER -> more
+      Page.LAUNCHER -> if (identity == null) model.tabs.firstOrNull { it.id == "app-game" }?.id ?: more else more
       Page.BRIEFING -> briefing ?: more
       Page.SITE -> {
         val claimed = model.activeTab(path)
@@ -766,9 +769,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val signedIn = identity != null
     dock.setStatus(if (signedIn) statusNow else null)
     dock.setStripAllowed(DockRouting.stripAllowed(page == Page.SITE, signedIn, authPage, sandbox))
-    // The Inbox badge on More: hidden on the Inbox itself and until a snapshot newer than the last visit arrives.
+    // The Inbox badge on More is suppressed on game pages where the top web
+    // bar bell already shows the unread count.
     val unread = inboxNow?.first ?: 0
     val fresh = (inboxNow?.second ?: 0L) > inboxVisitedAt
-    dock.setInboxBadge(if (accountLive() && unread > 0 && fresh && !onInbox) unread else 0)
+    dock.setInboxBadge(if (accountLive() && unread > 0 && fresh && !onInbox && page != Page.SITE) unread else 0)
   }
 }

@@ -1,0 +1,166 @@
+.mobile-home {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+
+.mobile-home-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  padding: max(8px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-left), env(safe-area-inset-right)) 0;
+  border: 0;
+}
+
+.mobile-home-header > img {
+  grid-column: 2;
+  justify-self: center;
+  display: block;
+  object-fit: contain;
+}
+
+.mobile-home-settings {
+  grid-column: 3;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.mobile-home-settings svg { display: block; }
+
+.mobile-home-content {
+  width: min(100%, 520px);
+  margin: 0 auto;
+  padding: 8px max(24px, env(safe-area-inset-left), env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom));
+}
+
+.mobile-home-stage {
+  --atlas-size: min(62vw, 270px);
+  --stage-inset: 12px;
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: var(--stage-inset) 0 0;
+}
+
+@supports (height: 1svh) {
+  .mobile-home-stage { --atlas-size: min(62vw, 35svh, 270px); }
+}
+
+.mobile-home-stage::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--stage-inset) + var(--atlas-size) / 2);
+  left: 50%;
+  width: min(calc(100% + 24px), calc(var(--atlas-size) + 128px));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: radial-gradient(circle closest-side, #252748 42%, #25274880 72%, #25274800);
+}
+
+.mobile-home-atlas {
+  display: block;
+  width: var(--atlas-size);
+  height: auto;
+  opacity: .8;
+  mask-image: linear-gradient(#000 49%, #0009 76%, transparent 98%);
+  -webkit-mask-image: linear-gradient(#000 49%, #0009 76%, transparent 98%);
+}
+
+.mobile-home-stage h1 {
+  position: relative;
+  margin: -35px 0 0;
+  color: var(--text);
+  font: 700 clamp(46px, 13vw, 72px)/.87 ui-serif, Georgia, serif;
+  letter-spacing: -.055em;
+  text-align: center;
+  text-shadow: 0 2px 6px var(--bg);
+  text-wrap: balance;
+}
+
+.mobile-home-stage h1 span { display: block; }
+
+.mobile-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: min(100%, 320px);
+  margin: 26px auto 0;
+}
+
+.mobile-home-primary, .mobile-home-secondary {
+  display: flex;
+  min-height: 47px;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 13px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: 680 15px/1.25 system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mobile-home-primary {
+  flex: 0 0 100%;
+  min-height: 52px;
+  background: var(--game-primary);
+  color: #fff;
+}
+
+.mobile-home-secondary {
+  flex: 1 1 0;
+  min-width: 90px;
+  border-color: var(--border);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.mobile-home-account, .mobile-home-shortcuts {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.mobile-home-error {
+  max-width: 320px;
+  margin: 12px auto 0;
+  color: #ffb1a6;
+  font-size: 14px;
+}
+
+.mobile-home :is(a, button):focus-visible {
+  outline: 2px solid var(--game-primary-ink);
+  outline-offset: 3px;
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .mobile-home-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    column-gap: 22px;
+  }
+
+  .mobile-home-stage h1 {
+    font-size: 40px;
+    margin-top: -26px;
+  }
+
+  .mobile-home-actions { margin-top: 0; }
+}

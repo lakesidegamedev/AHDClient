@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { Launcher } from "./launcher/Launcher.js";
+import { MobileHome } from "./launcher/MobileHome.js";
 import { classicCapabilities, gameRuntime, legacyCapabilities } from "./capabilities.js";
 import { ClassicDownload, formatDownloadSize } from "./ClassicDownload.js";
 import type { Capabilities } from "./capabilities.js";
@@ -1178,7 +1179,16 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
     );
   }
 
-  if (screen === "briefing") return <Briefing mobile={mobile} onBack={() => setScreen("launcher")} />;
+  if (screen === "briefing") {
+    return <Briefing
+      mobile={mobile}
+      onBack={() => setScreen("launcher")}
+      onGetStarted={() => {
+        setAccount(null);
+        setScreen("launcher");
+      }}
+    />;
+  }
 
   if (screen === "newWorld" && pendingEra) {
     const era = eraById(pendingEra);
@@ -1317,9 +1327,17 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
           }}
         />
       )}
-      <Launcher
+      {mobile ? <MobileHome
+        signedIn={Boolean(account)}
+        onSettings={() => setSettingsOpen(true)}
+        account={accountControl}
+        ask={askControl}
+        briefing={briefingControl}
+        error={error}
+        onPlay={() => handlePlayOnline("live")}
+        onSandbox={platform === "android" && account?.supporter ? () => handlePlayOnline("sandbox") : undefined}
+      /> : <Launcher
         language={settings.language}
-        mobile={mobile}
         settingsControl={settingsControl}
         accountControl={accountControl}
         askControl={askControl}
@@ -1349,19 +1367,9 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
         runningSlot={info.running ? info.slot : null}
         continueBusy={busy}
         sandboxGate={sandboxGate}
-        // Supporter perk bought outside the App Store: never on iPhone (3.1.1).
-        // Android ships outside Google Play and keeps it for linked supporters.
-        sandboxAvailable={platform !== "ios"}
         onLinkAccount={linkAccount}
-        // Store builds may not point players at an outside purchase.
-        onUpgradeSupporter={
-          mobile
-            ? undefined
-            : () => {
-                void online.help("help.patreon").catch(fail);
-              }
-        }
-      />
+        onUpgradeSupporter={() => void online.help("help.patreon").catch(fail)}
+      />}
       {settingsMenu}
       {diagnosticPanel}
       {diagnosticPrompt}

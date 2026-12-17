@@ -145,7 +145,7 @@ fi
 preview more
 shot 5-more-sheet
 dump
-for row in Briefing "Inbox, 3 unread" Ask "Game settings" "App settings" "Phone alerts"; do check "More lists '$row'" has "$row"; done
+for row in Briefing Ask "App settings" "Phone alerts"; do check "More lists '$row'" has "$row"; done
 check "More lists the Inbox once (the game's Notifications row is dropped)" absent "Notifications ("
 a shell input keyevent 4
 sleep 2

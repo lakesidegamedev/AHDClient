@@ -1,5 +1,7 @@
 package net.lakesidegames.ahdclient
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -8,9 +10,12 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.LinearInterpolator
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -32,6 +37,7 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
   private val density = context.resources.displayMetrics.density
   private var failedUrl: String? = null
   private var loading = false
+  private var loadingStartedAt = 0L
   /** True while the page being loaded is a game page, the only place the bar belongs. */
   var onGamePage = false
 
@@ -43,6 +49,19 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
   }
   private val screen = LinearLayout(context)
   private val screenTexts = ArrayList<Pair<TextView, Int>>()
+  private val indicator = LinearLayout(context)
+  private val openingLabel = TextView(context)
+  private val globePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    style = Paint.Style.STROKE
+    strokeWidth = density
+  }
+  private val orbitPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val orbit = object : View(context) {
+    override fun onDraw(canvas: Canvas) {
+      canvas.drawCircle(width / 2f, height / 8f, dp(2).toFloat(), orbitPaint)
+    }
+  }
+  private var spin: ObjectAnimator? = null
 
   private val poll = object : Runnable {
     override fun run() {
@@ -57,6 +76,7 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     visibility = GONE
     addView(bar, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (2 * density).toInt().coerceAtLeast(2), Gravity.BOTTOM))
     bar.visibility = GONE
+    installIndicator()
     buildScreen(context)
     applyPalette(DockPalette.DEFAULT)
     addView(screen, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -65,7 +85,75 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
 
   private fun dp(v: Int) = (v * density).toInt()
 
+  private lateinit var globe: View
+
+  private fun installIndicator() {
+    globe = object : View(context) {
+      override fun onDraw(canvas: Canvas) {
+        val paint = globePaint
+        val size = width.toFloat()
+        val center = size / 2f
+        val radius = size * 0.375f
+        canvas.drawCircle(center, center, radius, paint)
+        canvas.drawOval(center - size / 6f, center - radius, center + size / 6f, center + radius, paint)
+        canvas.drawLine(center - radius, center, center + radius, center, paint)
+      }
+    }
+    val glyph = FrameLayout(context).apply {
+      addView(globe, LayoutParams(dp(24), dp(24)))
+      addView(orbit, LayoutParams(dp(24), dp(24)))
+      importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+    openingLabel.apply {
+      textSize = 13f
+      setPaddingRelative(dp(8), 0, 0, 0)
+    }
+    indicator.apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(dp(12), dp(7), dp(12), dp(7))
+      accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+      addView(glyph, LinearLayout.LayoutParams(dp(24), dp(24)))
+      addView(openingLabel)
+      visibility = GONE
+    }
+    addView(indicator, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+      Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(16) })
+  }
+
+  private fun showIndicator() {
+    indicator.visibility = VISIBLE
+    val animate = runCatching {
+      Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }.getOrDefault(true)
+    if (animate) {
+      spin = ObjectAnimator.ofFloat(orbit, View.ROTATION, 0f, 360f).apply {
+        duration = 1650
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = LinearInterpolator()
+        start()
+      }
+    }
+  }
+
+  private fun hideIndicator() {
+    spin?.cancel()
+    spin = null
+    orbit.rotation = 0f
+    indicator.visibility = GONE
+  }
+
   fun applyPalette(palette: DockPalette) {
+    globePaint.color = palette.selected
+    orbitPaint.color = palette.text
+    openingLabel.setTextColor(palette.text)
+    indicator.background = GradientDrawable().apply {
+      setColor(palette.card)
+      setStroke(dp(1).coerceAtLeast(1), palette.border)
+      cornerRadius = dp(19).toFloat()
+    }
+    globe.invalidate()
+    orbit.invalidate()
     progressPaint.color = palette.selected
     bar.invalidate()
     screen.setBackgroundColor(palette.page)
@@ -157,7 +245,9 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
 
   fun startLoading() {
     loading = true
+    loadingStartedAt = SystemClock.uptimeMillis()
     hideError()
+    hideIndicator()
     handler.removeCallbacks(poll)
     handler.post(poll)
   }
@@ -165,6 +255,7 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
   fun stopLoading() {
     loading = false
     handler.removeCallbacks(poll)
+    hideIndicator()
     bar.visibility = GONE
     if (!errorShown()) visibility = GONE
   }
@@ -175,9 +266,19 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
       visibility = VISIBLE
       bar.visibility = VISIBLE
       bar.invalidate()
+      if (indicator.visibility != VISIBLE && SystemClock.uptimeMillis() - loadingStartedAt >= 350) {
+        Texts.syncFromCookie()
+        openingLabel.text = Texts.s(R.string.load_opening)
+        showIndicator()
+      }
     } else if (webView.progress >= 100 || !onGamePage) {
       stopLoading()
     }
+  }
+
+  override fun onDetachedFromWindow() {
+    stopLoading()
+    super.onDetachedFromWindow()
   }
 }
 

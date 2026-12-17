@@ -117,13 +117,14 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
   }
 
   /**
-   * Attach app-only actions to More. The authenticated Inbox replaces the game
-   * notifications row. forDisplay groups the rows without changing the source.
+   * Attach app-only actions to More. Top-bar utilities (Profile, Notifications,
+   * Portfolio, Wallet, Settings) live in the web header, so More keeps only
+   * app-exclusive actions plus the game navigation sections.
    */
   fun withApp(signedIn: Boolean, update: String? = null): DockModel {
     val existing = sheets["more"]
     val game = existing?.sections.orEmpty().mapNotNull { section ->
-      val links = section.links.filter { !signedIn || it.id != DUPLICATE_INBOX_ID }
+      val links = section.links.filter { !signedIn || it.id !in TOP_BAR_LINK_IDS }
       if (links.isEmpty()) null else if (links.size == section.links.size) section else DockSection(section.id, section.title, links)
     }
     val sections = listOf(appSection(signedIn, update, fromGame)) + game
@@ -134,7 +135,7 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
   companion object {
     const val APP_SECTION_ID = "app"
     private const val APP_SECTION_TITLE = "App"
-    private const val DUPLICATE_INBOX_ID = "notifications"
+    private val TOP_BAR_LINK_IDS = setOf("notifications", "profile", "portfolio", "wallet", "settings")
     private const val MAX_TABS = 6
     private const val MAX_SECTIONS = 16
     private const val MAX_SECTIONS_SCANNED = 64
@@ -283,13 +284,12 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
 
     fun appSection(signedIn: Boolean, update: String? = null, fromGame: Boolean = false): DockSection {
       val links = ArrayList<DockLink>()
-      if (update != null) links.add(DockLink("app-update", Texts.s(R.string.dock_update, update), null, UPDATE_ICON, AppAction.UPDATE))
       if (fromGame) links.add(DockLink("app-briefing", Texts.s(R.string.dock_briefing), null, BRIEFING_ICON, AppAction.BRIEFING))
-      if (signedIn) links.add(DockLink("app-inbox", Texts.s(R.string.dock_inbox), null, INBOX_ICON, AppAction.INBOX))
-      if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_phone_alerts), null, ALERTS_ICON, AppAction.ALERTS))
       if (fromGame) links.add(DockLink("app-ask", Texts.s(R.string.dock_ask), null, ASK_ICON, AppAction.ASK))
+      if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_phone_alerts), null, ALERTS_ICON, AppAction.ALERTS))
       val settingsLabel = if (fromGame) R.string.dock_app_settings else R.string.dock_settings
       links.add(DockLink("app-settings", Texts.s(settingsLabel), null, SETTINGS_ICON, AppAction.SETTINGS))
+      if (update != null) links.add(DockLink("app-update", Texts.s(R.string.dock_update, update), null, UPDATE_ICON, AppAction.UPDATE))
       if (fromGame || signedIn) links.add(DockLink("app-launcher", Texts.s(R.string.dock_launcher), null, LAUNCHER_ICON, AppAction.LAUNCHER))
       return DockSection(APP_SECTION_ID, if (fromGame) APP_SECTION_TITLE else "", links)
     }
@@ -376,28 +376,22 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
   }
 }
 
-/** Only More has app actions. Promote known site links without manufacturing routes or losing role-specific rows. */
+/**
+ * Only More has app actions. Keep all app-exclusive controls together in one
+ * App section instead of splitting them across duplicate headings, then show
+ * the game sections, and place Game home at the bottom.
+ */
 fun DockSheet.forDisplay(): List<DockSection> {
   val app = sections.firstOrNull()?.links ?: return sections
   if (app.isEmpty() || app.any { it.app == null }) return sections
   val game = sections.drop(1)
-  val site = game.flatMap { it.links }
-  val profile = site.firstOrNull { it.id == "profile" && it.href == "/profile" }
-  val gameSettings = site.firstOrNull { it.id == "settings" && it.href == "/settings" }
-  val play = listOfNotNull(profile) + app.filter { it.app == AppAction.INBOX } + app.filter { it.app == AppAction.BRIEFING }
-  val help = app.filter { it.app == AppAction.ASK }
-  val settings = listOfNotNull(gameSettings?.copy(label = Texts.s(R.string.dock_game_settings))) +
-    app.filter { it.app == AppAction.SETTINGS } + app.filter { it.app == AppAction.ALERTS } +
-    app.filter { it.app == AppAction.UPDATE }
+  val primaryApp = app.filter { it.app != AppAction.LAUNCHER }
   val home = app.filter { it.app == AppAction.LAUNCHER }
   return buildList {
-    if (play.isNotEmpty()) add(DockSection("app-play", Texts.s(R.string.dock_play_title), play))
-    if (help.isNotEmpty()) add(DockSection("app-help", Texts.s(R.string.dock_help_title), help))
-    if (settings.isNotEmpty()) add(DockSection("app-settings", if (game.isEmpty()) "" else Texts.s(R.string.dock_settings), settings))
-    for (section in game) {
-      val rest = section.links.filterNot { it === profile || it === gameSettings }
-      if (rest.isNotEmpty()) add(section.copy(links = rest))
+    if (primaryApp.isNotEmpty()) {
+      add(DockSection("app-actions", if (game.isEmpty()) "" else "App", primaryApp))
     }
+    addAll(game)
     if (home.isNotEmpty()) add(DockSection("app-home", "", home))
   }
 }

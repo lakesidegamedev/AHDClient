@@ -303,7 +303,7 @@ final class DockContainerView: UIView {
 /// briefing (signed out fallback on the Briefing tab), offline (the
 /// "cannot reach the game" screen).
 enum NativeDockPreview {
-  static let states: Set<String> = ["collapsed", "expanded", "sheet", "more", "signedout", "briefing", "offline", "alerts", "reminder"]
+  static let states: Set<String> = ["collapsed", "expanded", "sheet", "more", "guestmore", "signedout", "briefing", "settings", "offline", "alerts", "reminder", "loading"]
 
   static func requestedState(_ arguments: [String] = ProcessInfo.processInfo.arguments) -> String? {
     guard let index = arguments.firstIndex(of: "-AHDDockPreview") else { return nil }

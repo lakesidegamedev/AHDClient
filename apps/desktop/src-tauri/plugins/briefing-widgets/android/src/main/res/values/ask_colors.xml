@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="ask_accent">#C8202F</color>
+  <color name="ask_accent">#5B4BDB</color>
   <color name="ask_on_accent">#FFFFFF</color>
-  <color name="ask_link">#B3192A</color>
-  <color name="ask_primary">#C8202F</color>
+  <color name="ask_link">#4338CA</color>
+  <color name="ask_primary">#5B4BDB</color>
   <color name="ask_on_primary">#FFFFFF</color>
-  <color name="ask_primary_container">#FFDAD7</color>
-  <color name="ask_on_primary_container">#410005</color>
-  <color name="ask_primary_inverse">#FFB3AF</color>
+  <color name="ask_primary_container">#E0E7FF</color>
+  <color name="ask_on_primary_container">#1E1B4B</color>
+  <color name="ask_primary_inverse">#A5B4FC</color>
   <color name="ask_secondary">#775654</color>
   <color name="ask_on_secondary">#FFFFFF</color>
   <color name="ask_secondary_container">#FFDAD7</color>

@@ -3,92 +3,31 @@ name: App Store Connect Build Status
 on:
   workflow_dispatch:
     inputs:
-      bundle_id:
-        description: App Store bundle identifier
-        required: true
-        default: net.lakesidegames.ahdclient
-        type: string
+      action:
+        description: AHDClient iOS 2.11.5 App Store operation
+        required: false
+        type: choice
+        options: [inspect, submit-2.11.5]
+        default: inspect
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ahdclient-ios-appstore-2-11-5
+  cancel-in-progress: false
 
 jobs:
   status:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Read App Store Connect processing status
+      - uses: actions/checkout@v4
+      - name: Update the AHDClient iOS listing
         env:
-          ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER }}
-          ASC_KEY_ID: ${{ secrets.APPLE_API_KEY }}
+          ASC_ACTION: ${{ inputs.action }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           ASC_PRIVATE_KEY: ${{ secrets.APPLE_API_KEY_CONTENT }}
-          BUNDLE_ID: ${{ inputs.bundle_id }}
-        run: |
-          set -eu
-          test -n "$ASC_ISSUER_ID"
-          test -n "$ASC_KEY_ID"
-          test -n "$ASC_PRIVATE_KEY"
-          test -n "$BUNDLE_ID"
-
-          key_file=$(mktemp)
-          trap 'rm -f "$key_file"' EXIT
-          if printf '%s' "$ASC_PRIVATE_KEY" | grep -q '^-----BEGIN PRIVATE KEY-----'; then
-            printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_file"
-          else
-            printf '%s' "$ASC_PRIVATE_KEY" | tr -d '[:space:]' | base64 --decode > "$key_file"
-          fi
-          chmod 600 "$key_file"
-
-          b64url() { printf '%s' "$1" | openssl base64 -A | tr '+/' '-_' | tr -d '='; }
-          header=$(b64url '{"alg":"ES256","kid":"'"$ASC_KEY_ID"'","typ":"JWT"}')
-          now=$(date +%s)
-          payload=$(b64url '{"iss":"'"$ASC_ISSUER_ID"'","iat":'"$now"',"exp":'"$((now + 900))"',"aud":"appstoreconnect-v1"}')
-          signature=$(python3 - "$key_file" "$header.$payload" <<'PY'
-          import base64
-          import subprocess
-          import sys
-
-          der = subprocess.run(
-              ["openssl", "dgst", "-sha256", "-sign", sys.argv[1]],
-              input=sys.argv[2].encode(),
-              check=True,
-              stdout=subprocess.PIPE,
-          ).stdout
-
-          def read_length(data, offset):
-              first = data[offset]
-              offset += 1
-              if first < 128:
-                  return first, offset
-              count = first & 0x7f
-              return int.from_bytes(data[offset:offset + count], "big"), offset + count
-
-          def read_integer(data, offset):
-              if data[offset] != 0x02:
-                  raise ValueError("invalid ECDSA signature")
-              length, start = read_length(data, offset + 1)
-              return data[start:start + length], start + length
-
-          if der[0] != 0x30:
-              raise ValueError("invalid ECDSA signature sequence")
-          _, offset = read_length(der, 1)
-          r, offset = read_integer(der, offset)
-          s, _ = read_integer(der, offset)
-          raw = r.lstrip(b"\0").rjust(32, b"\0")[-32:] + s.lstrip(b"\0").rjust(32, b"\0")[-32:]
-          print(base64.urlsafe_b64encode(raw).rstrip(b"=").decode(), end="")
-          PY
-          )
-          token="$header.$payload.$signature"
-
-          app=$(curl --fail --silent --show-error --get \
-            -H "Authorization: Bearer $token" \
-            --data-urlencode "filter[bundleId]=$BUNDLE_ID" \
-            --data-urlencode "fields[apps]=name,bundleId" \
-            https://api.appstoreconnect.apple.com/v1/apps)
-          app_id=$(printf '%s\n' "$app" | jq -er '.data[0].id')
-
-          curl --fail --silent --show-error --get \
-            -H "Authorization: Bearer $token" \
-            --data-urlencode "filter[app]=$app_id" \
-            --data-urlencode "sort=-uploadedDate" \
-            --data-urlencode "limit=10" \
-            --data-urlencode "fields[builds]=version,processingState,uploadedDate,expirationDate,buildAudienceType" \
-            https://api.appstoreconnect.apple.com/v1/builds \
-            | jq '{appId: "'"$app_id"'", builds: [.data[] | {id, version: .attributes.version, processingState: .attributes.processingState, uploadedDate: .attributes.uploadedDate, expirationDate: .attributes.expirationDate, buildAudienceType: .attributes.buildAudienceType}]}'
+          ASC_DEMO_PASSWORD: ${{ secrets.ASC_DEMO_PASSWORD }}
+        run: python3 scripts/appstore-ios-release.py

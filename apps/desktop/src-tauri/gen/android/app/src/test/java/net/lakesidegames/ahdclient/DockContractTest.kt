@@ -49,24 +49,27 @@ class DockContractTest {
     assertEquals(13, sections.size)
     assertEquals(listOf("staff:overview", "staff:staff"), sections.map { it.id }.filter { it.startsWith("staff:") })
     assertTrue(links(staff, "more").any { it.id == "menus.staff.adminPanel" && it.href == "/admin" })
-    // With the app section in front nothing is lost and the Inbox is not listed twice.
+    // With the app section in front, top-bar account/inbox links are filtered out so nothing duplicates the web header.
     val withApp = staff.withApp(true).sheets.getValue("more").sections
     assertEquals("app", withApp.first().id)
-    assertEquals(13, withApp.size - 1)
-    assertEquals(1, withApp.flatMap { it.links }.count { it.app == AppAction.INBOX })
+    assertTrue(withApp.flatMap { it.links }.none { it.app == AppAction.INBOX })
     assertTrue(withApp.flatMap { it.links }.none { it.href == "/notifications" })
     assertTrue(withApp.flatMap { it.links }.none { it.id == "notifications" })
+    assertTrue(withApp.flatMap { it.links }.none { it.id == "profile" })
+    assertTrue(withApp.flatMap { it.links }.none { it.id == "settings" })
   }
 
-  @Test fun morePromotesOnlyTheSiteLinksItReceived() {
+  @Test fun moreGroupsAppActionsIntoOneSectionWithoutTopBarDuplicates() {
+    val topBarIds = setOf("notifications", "profile", "portfolio", "wallet", "settings")
     for (source in listOf(player, staff)) {
       val menu = source.withApp(true, "3.0").sheets.getValue("more").forDisplay()
       val rows = menu.flatMap { it.links }
-      assertEquals(listOf("profile", "app-inbox", "app-briefing"), menu.first().links.map { it.id })
-      assertEquals(listOf("Game settings", "App settings", "Phone alerts", "app-update"),
-        menu.first { it.id == "app-settings" }.links.map { if (it.app == AppAction.UPDATE) it.id else it.label })
+      assertEquals("app-actions", menu.first().id)
+      assertEquals("App", menu.first().title)
+      assertEquals(listOf("app-briefing", "app-ask", "app-alerts", "app-settings", "app-update"),
+        menu.first().links.map { it.id })
       assertEquals(AppAction.LAUNCHER, rows.last().app)
-      assertEquals(links(source, "more").filterNot { it.id == "notifications" }.mapNotNull { it.href }.sorted(),
+      assertEquals(links(source, "more").filterNot { it.id in topBarIds }.mapNotNull { it.href }.sorted(),
         rows.mapNotNull { it.href }.sorted())
       assertEquals(source.sheets.getValue("state").sections, source.sheets.getValue("state").forDisplay())
     }
@@ -134,7 +137,7 @@ class DockContractTest {
   @Test fun theAppSectionLeadsMoreAndSitsBesideTheGameRows() {
     val sheet = player.withApp(true).sheets.getValue("more")
     assertEquals("Everything", sheet.title)
-    assertEquals(listOf("Briefing", "Inbox", "Phone alerts", "Ask", "App settings", "Game home"), sheet.sections.first().links.map { it.label })
+    assertEquals(listOf("Briefing", "Ask", "Phone alerts", "App settings", "Game home"), sheet.sections.first().links.map { it.label })
     assertTrue(sheet.sections.first().links.all { it.icon != null && it.icon!!.width == 11 && it.icon!!.height == 11 })
   }
 

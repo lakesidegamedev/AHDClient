@@ -803,7 +803,7 @@ final class NativeAskController: NSObject {
   }
 
   private func linkAccount() {
-    loadInGame(URL(string: "https://ahousedividedgame.com/client/link")!)
+    loadInGame(URL(string: "https://ahousedividedgame.com/login")!)
   }
 
   /// Game pages open in the app's own webview and close the sheet. Anything

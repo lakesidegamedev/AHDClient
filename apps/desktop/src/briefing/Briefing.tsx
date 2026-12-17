@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "../i18n.js";
 import { briefing, changeDelta, changeValue, freshness, money, nextSection, nextTurn, number, percent, readSection, saveSection, SECTIONS, SECTION_LABELS } from "./briefingApi.js";
 import type { Section, Snapshot } from "./briefingApi.js";
 import "./briefing.css";
@@ -33,9 +34,10 @@ function Sparkline({ values, label }: { values: number[]; label: string }): JSX.
   </svg></figure>;
 }
 
-export function Briefing({ floating = false, mobile = false, onBack }: {
-  floating?: boolean; mobile?: boolean; onBack?: () => void;
+export function Briefing({ floating = false, mobile = false, onBack, onGetStarted }: {
+  floating?: boolean; mobile?: boolean; onBack?: () => void; onGetStarted?: () => void;
 }): JSX.Element {
+  const t = useT();
   const [section, setSection] = useState(readSection);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -104,8 +106,28 @@ export function Briefing({ floating = false, mobile = false, onBack }: {
   };
   const clock = ready ? nextTurn(snapshot.turn, now) : null;
   const inbox = ready ? snapshot.inbox : null;
+  const pending = mobile && busy ? <div className="briefing-loading" role="status">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <ellipse cx="12" cy="12" rx="4" ry="9" />
+      <path d="M3 12h18" />
+      <circle className="briefing-load-orbit" cx="12" cy="3" r="2" fill="currentColor" stroke="none" />
+    </svg>
+    <span>{t("briefing.loading")}</span>
+  </div> : <p>{busy ? "Loading your briefing…" : "Your briefing is unavailable. Tap Refresh to try again."}</p>;
 
-  return <main className={`briefing ${floating ? "briefing-floating" : "briefing-page"}`}>
+  if (mobile && onGetStarted && snapshot?.status === "signed-out") {
+    return <main className="briefing briefing-page briefing-mobile">
+      <header className="briefing-header"><h1>Briefing</h1></header>
+      <section className="briefing-card briefing-intro">
+        <h2>{t("briefing.welcomeTitle")}</h2>
+        <p>{t("briefing.welcomeBody")}</p>
+        <button className="briefing-open" onClick={onGetStarted}>{t("launcher.getStarted")}</button>
+      </section>
+    </main>;
+  }
+
+  return <main className={`briefing ${floating ? "briefing-floating" : "briefing-page"}${mobile ? " briefing-mobile" : ""}`}>
     <header className="briefing-header">
       <div><span className="briefing-eyebrow">A House Divided · Multiplayer</span><h1>Briefing</h1></div>
       {onBack && <button onClick={onBack}>Back</button>}
@@ -154,7 +176,7 @@ export function Briefing({ floating = false, mobile = false, onBack }: {
         const dx = point.clientX - start.x, dy = point.clientY - start.y;
         if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) select(nextSection(section, dx < 0 ? 1 : -1));
       }}>
-      {!snapshot ? <p>{busy ? "Loading your briefing…" : "Your briefing is unavailable. Tap Refresh to try again."}</p>
+      {!snapshot ? pending
         : snapshot.status === "signed-out" ? <div><h2>Sign in to see your stats</h2><p>Open your profile and sign in with your game account.</p></div>
           : snapshot.status === "no-character" ? <div><h2>No active character</h2><p>Open your profile to choose or create a character.</p></div>
             : expired ? <p>Your saved briefing has expired. Refresh to see current stats.</p>

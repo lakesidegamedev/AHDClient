@@ -21,14 +21,14 @@ enum DockPanel: Equatable {
 
 extension DockTabs {
   /// The selected tab for a webview address, or nil to leave it alone.
-  static func selection(for url: URL?, tabs: [DockTab], usingGameTabs: Bool) -> String? {
+  static func selection(for url: URL?, tabs: [DockTab], usingGameTabs: Bool, signedIn: Bool) -> String? {
     guard let url, let host = url.host else { return nil }
     if url.scheme == "tauri" && host == "localhost" {
       // The launcher marks its Briefing screen with #briefing (App.tsx).
       let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
       let briefing = url.fragment == "briefing" || query.contains { $0.name == "screen" && $0.value == "briefing" }
       if briefing, tabs.contains(where: { $0.id == "briefing" }) { return "briefing" }
-      return "more"
+      return signedIn ? "more" : "game"
     }
     guard url.scheme == "https", NativeNavController.gameHosts.contains(host) else { return nil }
     return usingGameTabs ? tab(forPath: path(url), in: tabs) : "game"
@@ -38,11 +38,11 @@ extension DockTabs {
 // MARK: - Model
 
 final class DockModel: ObservableObject {
-  @Published var signedIn = false
   @Published var palette = DockPalette.standard
   @Published var menuGerman = false
   @Published private(set) var layout: DockLayout?
   @Published private(set) var tabs: [DockTab] = DockTabs.fallback
+  @Published var signedIn = false
   /// The tab the current page belongs to.
   @Published var selectedID: String?
   /// Unread inbox count; zero hides it. Shown on More.
