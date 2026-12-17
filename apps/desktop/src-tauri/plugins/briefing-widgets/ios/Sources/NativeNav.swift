@@ -27,7 +27,6 @@ final class NativeNavController: NSObject {
   static let sandboxHost = "sandbox.ahousedividedgame.com"
   static let launcher = "tauri://localhost/"
   static let background = UIColor(red: 0x14 / 255, green: 0x14 / 255, blue: 0x1c / 255, alpha: 1)
-  static let accent = UIColor(red: 0xdc / 255, green: 0x26 / 255, blue: 0x26 / 255, alpha: 1)
 
   /// The tell the game keys on to hide its own web status footer. Only an app
   /// that actually attached the dock sends it, so an older app, or a dock that
@@ -122,7 +121,7 @@ final class NativeNavController: NSObject {
     let hosting = UIHostingController(rootView: DockView(model: model))
     hosting.view.backgroundColor = .clear
     hosting.view.translatesAutoresizingMaskIntoConstraints = false
-    hosting.overrideUserInterfaceStyle = .dark
+    hosting.overrideUserInterfaceStyle = model.palette.appearance
     // A hosting controller outside the view controller tree misses safe area
     // and size updates; adopt it into the one that owns the window.
     let owner = Self.owningController(of: host)
@@ -303,7 +302,7 @@ final class NativeNavController: NSObject {
       })();
       """
     controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    webView.evaluateJavaScript(script, completionHandler: nil)
+    webView.evaluateJavaScript(script + "window.dispatchEvent(new Event('ahd:dock-ready'));", completionHandler: nil)
   }
 
   /// Adds the marker to the webview's user agent. It applies from the next
@@ -356,7 +355,7 @@ final class NativeNavController: NSObject {
   /// spinner. The launcher never gets one, and the control is only attached
   /// while a game page is showing.
   private func installPullToRefresh(on webView: WKWebView) {
-    refreshControl.tintColor = .white
+    refreshControl.tintColor = model.palette.ui(model.palette.selected)
     refreshControl.addTarget(self, action: #selector(pulledToRefresh), for: .valueChanged)
     loadingObservation = webView.observe(\.isLoading, options: [.new]) { [weak self] view, _ in
       guard !view.isLoading else { return }
@@ -400,8 +399,8 @@ final class NativeNavController: NSObject {
     DispatchQueue.main.async { [weak self] in
       guard let self, url.scheme == "https", url.user == nil, url.password == nil, url.host != nil else { return }
       let safari = SFSafariViewController(url: url)
-      safari.preferredBarTintColor = Self.background
-      safari.preferredControlTintColor = .white
+      safari.preferredBarTintColor = model.palette.ui(model.palette.card)
+      safari.preferredControlTintColor = model.palette.ui(model.palette.selected)
       self.topController()?.present(safari, animated: true)
     }
   }
@@ -560,8 +559,8 @@ final class NativeNavController: NSObject {
         webView?.load(URLRequest(url: url))
       }
     })
-    let sheet = UIHostingController(rootView: content)
-    sheet.overrideUserInterfaceStyle = .dark
+    let sheet = UIHostingController(rootView: content.environment(\.dockPalette, model.palette))
+    sheet.overrideUserInterfaceStyle = model.palette.appearance
     sheet.modalPresentationStyle = .pageSheet
     sheet.sheetPresentationController?.detents = [.medium(), .large()]
     sheet.sheetPresentationController?.prefersGrabberVisible = true
@@ -588,9 +587,26 @@ final class NativeNavController: NSObject {
     DockTabs.selection(for: url, tabs: model.tabs, usingGameTabs: model.usingGameTabs)
   }
 
+  fileprivate func receivePalette(_ palette: DockPalette, from host: String) {
+    guard let url = webView?.url, url.scheme == "https", url.host == host else { return }
+    applyPalette(palette)
+  }
+
+  private func applyPalette(_ next: DockPalette) {
+    guard next != model.palette else { return }
+    model.palette = next
+    hosting?.overrideUserInterfaceStyle = next.appearance
+    host?.overrideUserInterfaceStyle = next.appearance
+    host?.backgroundColor = next.ui(next.page)
+    webView?.scrollView.backgroundColor = next.ui(next.page)
+    refreshControl.tintColor = next.ui(next.selected)
+    loadView.applyPalette(next)
+  }
+
   private func follow(_ url: URL?) {
     guard Self.isOurPage(url), let url else { return }
     let isGame = url.scheme == "https"
+    if !isGame { applyPalette(.standard) }
     let path = DockTabs.path(url)
     let inbox = isGame && path == "/notifications"
     if isGame && !inbox {
@@ -687,8 +703,8 @@ final class NativeNavController: NSObject {
     guard DockExternal.url(url.absoluteString) != nil else { return }
     if url.scheme == "https" {
       let safari = SFSafariViewController(url: url)
-      safari.preferredBarTintColor = Self.background
-      safari.preferredControlTintColor = .white
+      safari.preferredBarTintColor = model.palette.ui(model.palette.card)
+      safari.preferredControlTintColor = model.palette.ui(model.palette.selected)
       topController()?.present(safari, animated: true)
     } else {
       UIApplication.shared.open(url, options: [:]) { [weak self] opened in
@@ -906,7 +922,13 @@ final class NativeNavController: NSObject {
     // The strip lives on game pages, so the strip states show a stand-in game
     // page, not the launcher the app opened on.
     if !signedOut, let webView {
-      webView.loadHTMLString(NativeDockPreview.standInPage, baseURL: URL(string: Self.site))
+      var page = NativeDockPreview.standInPage
+      if ProcessInfo.processInfo.arguments.contains("-AHDLightGame"),
+         let light = DockPalette("theme-v1:Lf8fafcffffffe2e8f00f172a4755695b4bdbffffff5b4bdb15803db91c1c") {
+        applyPalette(light)
+        page += "<style>body,h1{background:#f8fafc;color:#0f172a}span{color:#475569}.row{border-color:#e2e8f0}</style>"
+      }
+      webView.loadHTMLString(page, baseURL: URL(string: Self.site))
     }
     select(state == "briefing" ? "briefing" : signedOut ? "game" : "state")
     model.onStripPage = !signedOut
@@ -944,6 +966,10 @@ private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
       let url = message.frameInfo.request.url else { return }
     if body == "launcher-moved", url.scheme == "tauri", url.host == "localhost" {
       controller?.launcherMoved()
+    } else if url.scheme == "https", url.port == nil || url.port == 443,
+              let host = url.host, NativeNavController.gameHosts.contains(host),
+              let palette = DockPalette(body) {
+      controller?.receivePalette(palette, from: host)
     } else if body == "page-alerts-changed", let host = url.host, NativeNavController.gameHosts.contains(host) {
       controller?.pageAlertsChanged()
     } else if body == "turn-complete", let host = url.host, NativeNavController.gameHosts.contains(host) {

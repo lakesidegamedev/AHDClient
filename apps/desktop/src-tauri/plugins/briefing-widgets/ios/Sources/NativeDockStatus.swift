@@ -4,6 +4,7 @@ import UIKit
 // MARK: - Strip and rows
 
 struct DockStripContent: View {
+  @Environment(\.dockPalette) private var palette
   let status: DockStatus
   let now: Date
   let progress: CGFloat
@@ -30,7 +31,7 @@ struct DockStripContent: View {
     .overlay(
       Image(systemName: "chevron.up")
         .font(.system(size: 11, weight: .bold))
-        .foregroundColor(DockStyle.muted)
+        .foregroundColor(palette.muted)
         .rotationEffect(.degrees(Double(min(max(progress, 0), 1)) * 180))
         .accessibilityHidden(true),
       alignment: .trailing
@@ -42,7 +43,7 @@ struct DockStripContent: View {
       DockChip(icon: "clock") {
         Text(DockFormat.countdown(to: next, now: now))
           .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
-          .foregroundColor(DockStyle.text)
+          .foregroundColor(palette.text)
       }
     }
     if let funds = status.funds {
@@ -50,11 +51,11 @@ struct DockStripContent: View {
         HStack(spacing: 4) {
           DockRollingText(text: DockFormat.compact(funds), reduce: reduce)
             .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
-            .foregroundColor(DockStyle.text)
+            .foregroundColor(palette.text)
           if let change = DockFormat.change(status.fundsPerTurn) {
             DockRollingText(text: change, reduce: reduce)
               .font(.system(.caption2, design: .rounded).weight(.medium).monospacedDigit())
-              .foregroundColor((status.fundsPerTurn ?? 0) >= 0 ? DockStyle.up : DockStyle.down)
+              .foregroundColor((status.fundsPerTurn ?? 0) >= 0 ? palette.up : palette.down)
           }
         }
       }
@@ -63,13 +64,14 @@ struct DockStripContent: View {
       DockChip(icon: "bolt.fill") {
         DockRollingText(text: String(Int(actions)) + (status.actionCap.map { "/" + String(Int($0)) } ?? ""), reduce: reduce)
           .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
-          .foregroundColor(DockStyle.text)
+          .foregroundColor(palette.text)
       }
     }
   }
 }
 
 struct DockChip<Content: View>: View {
+  @Environment(\.dockPalette) private var palette
   let icon: String
   let content: Content
 
@@ -82,7 +84,7 @@ struct DockChip<Content: View>: View {
     HStack(spacing: 4) {
       Image(systemName: icon)
         .font(.system(size: 11, weight: .semibold))
-        .foregroundColor(DockStyle.muted)
+        .foregroundColor(palette.muted)
         .accessibilityHidden(true)
       content
     }
@@ -127,6 +129,7 @@ struct DockRow: Identifiable {
 }
 
 struct DockRowView: View {
+  @Environment(\.dockPalette) private var palette
   let row: DockRow
   var reduce = false
   let open: (String) -> Void
@@ -155,7 +158,7 @@ struct DockRowView: View {
     HStack(spacing: 12) {
       Image(systemName: row.icon)
         .font(.system(size: 17, weight: .medium))
-        .foregroundColor(DockStyle.muted)
+        .foregroundColor(palette.muted)
         .frame(width: 28)
         .accessibilityHidden(true)
       if sizeCategory.isAccessibilityCategory {
@@ -177,7 +180,7 @@ struct DockRowView: View {
       if showsArrow {
         Image(systemName: "chevron.right")
           .font(.system(size: 11, weight: .bold))
-          .foregroundColor(DockStyle.muted.opacity(0.7))
+          .foregroundColor(palette.muted.opacity(0.7))
           .accessibilityHidden(true)
       }
     }
@@ -188,20 +191,20 @@ struct DockRowView: View {
   }
 
   private var title: some View {
-    Text(row.title).font(.footnote).foregroundColor(DockStyle.muted).fixedSize(horizontal: false, vertical: true)
+    Text(row.title).font(.footnote).foregroundColor(palette.muted).fixedSize(horizontal: false, vertical: true)
   }
 
   private var value: some View {
     DockRollingText(text: row.value, reduce: reduce)
       .font(.system(.body, design: .rounded).weight(.semibold).monospacedDigit())
-      .foregroundColor(DockStyle.text)
+      .foregroundColor(palette.text)
   }
 
   @ViewBuilder private var detail: some View {
     if let text = row.detail {
       Text(text)
         .font(.system(.footnote, design: .rounded).weight(.medium).monospacedDigit())
-        .foregroundColor(row.tone == .up ? DockStyle.up : row.tone == .down ? DockStyle.down : DockStyle.muted)
+        .foregroundColor(row.tone == .up ? palette.up : row.tone == .down ? palette.down : palette.muted)
     }
   }
 }

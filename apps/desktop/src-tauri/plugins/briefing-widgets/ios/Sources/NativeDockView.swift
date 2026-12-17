@@ -19,6 +19,7 @@ private struct DockPanelHeightKey: PreferenceKey {
 }
 
 struct DockView: View {
+  private var palette: DockPalette { model.palette }
   @ObservedObject var model: DockModel
   @State private var dragStart: CGFloat?
   @Namespace private var pill
@@ -55,7 +56,8 @@ struct DockView: View {
       .onChange(of: cap) { model.setCap($0) }
     }
     .ignoresSafeArea()
-    .environment(\.colorScheme, .dark)
+    .environment(\.dockPalette, palette)
+    .environment(\.colorScheme, palette.scheme)
     .onPreferenceChange(DockBaseHeightKey.self) { height in
       DispatchQueue.main.async { model.baseHeight = height }
     }
@@ -92,14 +94,13 @@ struct DockView: View {
     }
     .background(surfaceBackground)
     .clipShape(RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous).stroke(DockStyle.hairline, lineWidth: 1))
+    .overlay(RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous).stroke(palette.hairline, lineWidth: 1))
     .shadow(color: Color.black.opacity(0.35), radius: 16, x: 0, y: 6)
   }
 
   private var surfaceBackground: some View {
     RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous)
-      .fill(DockStyle.base.opacity(0.80))
-      .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
+      .fill(palette.base)
   }
 
   private func scrim(_ progress: CGFloat) -> some View {
@@ -210,7 +211,7 @@ struct DockView: View {
         ForEach(list) { row in
           DockRowView(row: row, reduce: model.reduceMotion) { path in model.openPath(path) }
           if row.id != list.last?.id {
-            Rectangle().fill(DockStyle.hairline).frame(height: 1).padding(.leading, 56)
+            Rectangle().fill(palette.hairline).frame(height: 1).padding(.leading, 56)
           }
         }
       }
@@ -226,7 +227,7 @@ struct DockView: View {
     return VStack(spacing: 0) {
       Button { model.toggleStatus() } label: {
         VStack(spacing: 0) {
-          if !compact { Capsule().fill(Color.white.opacity(0.22)).frame(width: 34, height: 4).padding(.top, 6) }
+          if !compact { Capsule().fill(palette.text.opacity(0.25)).frame(width: 34, height: 4).padding(.top, 6) }
           TimelineView(.periodic(from: Date(), by: 1)) { context in
             DockStripContent(status: model.status ?? DockStatus(), now: context.date,
               progress: model.expanded && model.panel == .status ? progress : 0, reduce: model.reduceMotion)
@@ -243,9 +244,9 @@ struct DockView: View {
       .accessibilityValue(Text(model.expanded && model.panel == .status ? "Expanded" : "Collapsed"))
       .accessibilityHint(Text(model.expanded && model.panel == .status ? "Hides the full status" : "Shows the full status"))
       .accessibilityAddTraits(.updatesFrequently)
-      if !compact { Rectangle().fill(DockStyle.hairline).frame(height: 1) }
+      if !compact { Rectangle().fill(palette.hairline).frame(height: 1) }
     }
-    .overlay(alignment: .trailing) { if compact { Rectangle().fill(DockStyle.hairline).frame(width: 1) } }
+    .overlay(alignment: .trailing) { if compact { Rectangle().fill(palette.hairline).frame(width: 1) } }
   }
 
   private func stripLabel() -> String {
@@ -275,7 +276,7 @@ struct DockView: View {
       } label: {
         Image(systemName: "magnifyingglass")
           .font(.system(size: 19, weight: .semibold))
-          .foregroundColor(DockStyle.text)
+          .foregroundColor(palette.text)
           .frame(width: 44, height: 44)
           .contentShape(Rectangle())
       }
@@ -297,6 +298,7 @@ struct DockView: View {
 
 /// Keep the game's sections and add phone actions only on More.
 struct DockSheetContent: View {
+  @Environment(\.dockPalette) private var palette
   @ObservedObject var model: DockModel
   let key: String
 
@@ -345,7 +347,7 @@ struct DockSheetContent: View {
       if !title.isEmpty {
         Text(title)
           .font(.headline)
-          .foregroundColor(DockStyle.text)
+          .foregroundColor(palette.text)
           .lineLimit(2)
           .truncationMode(.tail)
           .padding(.horizontal, 16)
@@ -372,13 +374,13 @@ struct DockSheetContent: View {
   }
 
   private var divider: some View {
-    Rectangle().fill(DockStyle.hairline).frame(height: 1).padding(.leading, 16)
+    Rectangle().fill(palette.hairline).frame(height: 1).padding(.leading, 16)
   }
 
   private func sectionHeader(_ name: String) -> some View {
     Text(name)
       .font(.footnote.weight(.semibold))
-      .foregroundColor(DockStyle.muted)
+      .foregroundColor(palette.muted)
       .lineLimit(1)
       .truncationMode(.tail)
       .padding(.horizontal, 16)
@@ -390,6 +392,7 @@ struct DockSheetContent: View {
 }
 
 struct DockSheetRow: View {
+  @Environment(\.dockPalette) private var palette
   let label: String
   let icon: DockIcon?
   let count: Int
@@ -404,7 +407,7 @@ struct DockSheetRow: View {
         // not a row has an icon.
         Group {
           if let icon, icon.columns > 0 {
-            DockPixelIcon(icon: icon, base: 20).foregroundColor(DockStyle.muted)
+            DockPixelIcon(icon: icon, base: 20).foregroundColor(palette.muted)
           } else {
             Color.clear
           }
@@ -413,7 +416,7 @@ struct DockSheetRow: View {
         .accessibilityHidden(true)
         Text(label)
           .font(.body)
-          .foregroundColor(DockStyle.text)
+          .foregroundColor(palette.text)
           .lineLimit(sizeCategory.isAccessibilityCategory ? 4 : 2)
           .truncationMode(.tail)
           .fixedSize(horizontal: false, vertical: true)
@@ -421,15 +424,15 @@ struct DockSheetRow: View {
         if count > 0 {
           Text(count > 99 ? "99+" : String(count))
             .font(.system(size: 12, weight: .bold))
-            .foregroundColor(.white)
+            .foregroundColor(palette.badgeText)
             .padding(.horizontal, 6)
             .frame(minWidth: 20, minHeight: 20)
-            .background(Capsule().fill(DockStyle.accent))
+            .background(Capsule().fill(palette.accent))
             .accessibilityHidden(true)
         }
         Image(systemName: external ? "arrow.up.right" : "chevron.right")
           .font(.system(size: 11, weight: .bold))
-          .foregroundColor(DockStyle.muted.opacity(0.7))
+          .foregroundColor(palette.muted.opacity(0.7))
           .accessibilityHidden(true)
       }
       .padding(.horizontal, 16)
@@ -487,6 +490,7 @@ struct DockPixelIcon: View {
 // MARK: - Tab button
 
 struct DockTabButton: View {
+  @Environment(\.dockPalette) private var palette
   let tab: DockTab
   let selected: Bool
   let open: Bool
@@ -502,19 +506,19 @@ struct DockTabButton: View {
         ZStack {
           if selected {
             if reduce {
-              Capsule().fill(DockStyle.accent.opacity(0.18)).transition(.opacity)
+              Capsule().fill(palette.selection.opacity(0.12)).transition(.opacity)
             } else {
-              Capsule().fill(DockStyle.accent.opacity(0.18)).matchedGeometryEffect(id: "dock-pill", in: namespace)
+              Capsule().fill(palette.selection.opacity(0.12)).matchedGeometryEffect(id: "dock-pill", in: namespace)
             }
           }
           icon
-            .foregroundColor(selected ? DockStyle.accent : DockStyle.muted)
+            .foregroundColor(selected ? palette.selection : palette.muted)
         }
         .frame(width: 58, height: 30)
         .overlay(badgeView, alignment: .topTrailing)
         if !compact { Text(tab.label)
           .font(.caption2.weight(.medium))
-          .foregroundColor(selected ? DockStyle.text : DockStyle.muted)
+          .foregroundColor(selected ? palette.text : palette.muted)
           .lineLimit(1)
           .minimumScaleFactor(0.7)
           .truncationMode(.tail)
@@ -554,10 +558,10 @@ struct DockTabButton: View {
     if badge > 0 {
       Text(badge > 99 ? "99+" : String(badge))
         .font(.system(size: 11, weight: .bold))
-        .foregroundColor(.white)
+        .foregroundColor(palette.badgeText)
         .padding(.horizontal, 5)
         .frame(minWidth: 18, minHeight: 18)
-        .background(Capsule().fill(DockStyle.accent))
+        .background(Capsule().fill(palette.accent))
         .offset(x: 2, y: -4)
         .accessibilityHidden(true)
     }

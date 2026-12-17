@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
  * shows and does; the dock only draws, animates and reports taps through
  * [Listener].
  */
-class NativeDock(context: Context, private val listener: Listener) : FrameLayout(context) {
+class NativeDock(context: Context, private val listener: Listener, private val palette: DockPalette = DockPalette.DEFAULT) : FrameLayout(context) {
   interface Listener {
     /** A page or app tab was tapped (menu tabs open their sheet here instead). [again] is true when it was already selected. */
     fun onTab(tab: DockTab, again: Boolean)
@@ -84,14 +84,6 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
   }
 
   companion object {
-    private const val SURFACE = 0xF214141C.toInt()
-    private const val EDGE = 0x24FFFFFF
-    private const val RED = 0xFFDC2626.toInt()
-    private const val MUTED = 0xFFA1A1AA.toInt()
-    private const val TEXT = 0xFFF4F4F5.toInt()
-    private const val GAIN = 0xFF66D685.toInt()
-    private const val LOSS = 0xFFFA706B.toInt()
-    private const val INDICATOR = 0x33DC2626
     private const val MAX_WIDTH_DP = 600
     private const val TAB_HEIGHT_DP = 56
     private const val STRIP_HEIGHT_DP = 48
@@ -407,9 +399,9 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
   // ---- drawing the surface -------------------------------------------------
 
   private inner class Panel(context: Context) : LinearLayout(context) {
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SURFACE }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.card }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = EDGE; style = Paint.Style.STROKE; strokeWidth = dp(1).toFloat()
+      color = palette.border; style = Paint.Style.STROKE; strokeWidth = dp(1).toFloat()
     }
     private val bounds = RectF()
     private val tracker: VelocityTracker = VelocityTracker.obtain()
@@ -550,7 +542,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
       column.orientation = LinearLayout.VERTICAL
       column.setPadding(0, dp(14), 0, dp(4))
       caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-      caption.setTextColor(MUTED)
+      caption.setTextColor(palette.muted)
       caption.setPadding(dp(18), 0, dp(18), dp(6))
       caption.maxLines = 1
       caption.ellipsize = TextUtils.TruncateAt.END
@@ -663,7 +655,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
     private fun heading(text: String) = TextView(context).apply {
       this.text = text.uppercase()
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-      setTextColor(MUTED)
+      setTextColor(palette.muted)
       letterSpacing = 0.08f
       setPadding(dp(18), dp(12), dp(18), dp(2))
       maxLines = 1
@@ -722,19 +714,19 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
     if (metric.change != null) {
       val start = builder.length + 1
       builder.append(' ').append(metric.change)
-      builder.setSpan(ForegroundColorSpan(if (metric.positive) GAIN else LOSS), start, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      builder.setSpan(ForegroundColorSpan(if (metric.positive) palette.gain else palette.loss), start, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
     return builder
   }
 
   private fun ripple(): RippleDrawable =
-    RippleDrawable(ColorStateList.valueOf(0x24FFFFFF), null, ColorDrawable(Color.WHITE))
+    RippleDrawable(ColorStateList.valueOf((palette.text and 0xffffff) or 0x24000000), null, ColorDrawable(Color.WHITE))
 
   /** A label, a value that crossfades when it changes, and a chevron when the row opens a page. */
   private inner class SheetRow(context: Context) : LinearLayout(context) {
     private val icon = PixelIconView(context)
     private val label = TextView(context)
-    private val value = FadeText(context, TEXT, 14f, bold = true)
+    private val value = FadeText(context, palette.text, 14f, bold = true)
     private val chevron = TextView(context)
     private var boundTarget: Any? = null
 
@@ -744,14 +736,14 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
       minimumHeight = dp(48)
       setPadding(dp(18), dp(4), dp(18), dp(4))
       label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-      label.setTextColor(MUTED)
+      label.setTextColor(palette.muted)
       // Long labels (a party, an office) ellipsize instead of pushing the row apart.
       label.maxLines = 2
       label.ellipsize = TextUtils.TruncateAt.END
-      icon.setTint(MUTED)
+      icon.setTint(palette.muted)
       value.gravity = Gravity.END
       chevron.text = "›"
-      chevron.setTextColor(MUTED)
+      chevron.setTextColor(palette.muted)
       chevron.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
       addView(icon, LayoutParams(dp(20), dp(20)).also { it.marginEnd = dp(12) })
       icon.visibility = View.GONE
@@ -780,7 +772,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
       label.text = spec.label
       // Menu rows are plain text on the primary color; status rows keep the muted label beside a bold figure.
       val menuRow = spec.link != null
-      label.setTextColor(if (menuRow) TEXT else MUTED)
+      label.setTextColor(if (menuRow) palette.text else palette.muted)
       value.setText(spec.value, animate)
       // A row with no figure (a menu link) gives its space to the label.
       value.visibility = if (spec.value.isEmpty()) View.GONE else View.VISIBLE
@@ -823,13 +815,13 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
    * figure ellipsizes before anything wraps to a second line.
    */
   private inner class Strip(context: Context) : ViewGroup(context) {
-    private val grabber = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40FFFFFF }
+    private val grabber = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (palette.text and 0xffffff) or 0x40000000 }
     private val turnIcon = glyph(DockModel.CLOCK_ICON)
-    private val turn = FadeText(context, TEXT, 12f, bold = true).also { it.tabularFigures() }
+    private val turn = FadeText(context, palette.text, 12f, bold = true).also { it.tabularFigures() }
     private val fundsIcon = glyph(DockModel.FUNDS_ICON)
-    private val funds = FadeText(context, TEXT, 12f, bold = true).also { it.tabularFigures() }
+    private val funds = FadeText(context, palette.text, 12f, bold = true).also { it.tabularFigures() }
     private val actionsIcon = glyph(DockModel.ACTIONS_ICON)
-    private val actions = FadeText(context, TEXT, 12f, bold = true).also { it.tabularFigures() }
+    private val actions = FadeText(context, palette.text, 12f, bold = true).also { it.tabularFigures() }
     private val chevron = glyph(DockModel.CHEVRON_ICON)
 
     private val glyphSize = dp(16)
@@ -846,7 +838,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
 
     private fun glyph(icon: PixelIcon) = PixelIconView(context).also {
       it.setIcon(icon)
-      it.setTint(MUTED)
+      it.setTint(palette.muted)
     }
 
     init {
@@ -1066,7 +1058,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
 
     init {
       minimumHeight = dp(TAB_HEIGHT_DP)
-      indicator.background = GradientDrawable().apply { setColor(INDICATOR); cornerRadius = dp(16).toFloat() }
+      indicator.background = GradientDrawable().apply { setColor((palette.selected and 0xffffff) or 0x1f000000); cornerRadius = dp(16).toFloat() }
       indicator.alpha = 0f
       indicator.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
       addView(indicator, LayoutParams(dp(64), dp(32)).also { it.topMargin = dp(5) })
@@ -1088,7 +1080,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
       }
       val search = android.widget.ImageButton(context).apply {
         setImageResource(android.R.drawable.ic_menu_search)
-        imageTintList = ColorStateList.valueOf(TEXT)
+        imageTintList = ColorStateList.valueOf(palette.text)
         scaleType = ImageView.ScaleType.CENTER
         contentDescription = Texts.s(R.string.dock_search)
         background = ripple()
@@ -1172,7 +1164,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
     private val badge = TextView(context)
     private var checked = false
     private var count = 0
-    private var tint = MUTED
+    private var tint = palette.muted
     private var tintAnimator: ValueAnimator? = null
     private val springX = SpringAnimation(icon, DynamicAnimation.SCALE_X, 1f).also { it.spring = bounce() }
     private val springY = SpringAnimation(icon, DynamicAnimation.SCALE_Y, 1f).also { it.spring = bounce() }
@@ -1191,14 +1183,14 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
 
       val holder = FrameLayout(context)
       icon.setIcon(tab.icon)
-      icon.setTint(MUTED)
+      icon.setTint(palette.muted)
       holder.addView(icon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
       badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-      badge.setTextColor(Color.WHITE)
+      badge.setTextColor(palette.onPrimary)
       badge.gravity = Gravity.CENTER
       badge.minWidth = dp(16)
       badge.setPadding(dp(4), 0, dp(4), 0)
-      badge.background = GradientDrawable().apply { setColor(RED); cornerRadius = dp(8).toFloat() }
+      badge.background = GradientDrawable().apply { setColor(palette.primary); cornerRadius = dp(8).toFloat() }
       badge.visibility = View.GONE
       badge.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
       holder.addView(badge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, dp(16), Gravity.TOP or Gravity.END))
@@ -1208,7 +1200,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
       // Large text: a long single word ("Company") must still fit its tab, so the label steps down
       // (the scale still applies: 8sp at 1.6x reads about as large as 12.8sp) instead of breaking mid-word.
       label.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (resources.configuration.fontScale > 1.3f) 8f else 11f)
-      label.setTextColor(MUTED)
+      label.setTextColor(palette.muted)
       // Large text: names (a state, a company) wrap to a second line before they are cut.
       label.maxLines = if (resources.configuration.fontScale > 1.3f) 2 else 1
       label.ellipsize = TextUtils.TruncateAt.END
@@ -1236,7 +1228,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
     fun setChecked(value: Boolean, animate: Boolean) {
       if (checked == value) return
       checked = value
-      val to = if (value) RED else MUTED
+      val to = if (value) palette.selected else palette.muted
       tintAnimator?.cancel()
       if (animate) {
         tintAnimator = ValueAnimator.ofObject(ArgbEvaluator(), tint, to).apply {

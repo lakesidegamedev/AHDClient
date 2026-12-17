@@ -19,6 +19,19 @@ class DockContractTest {
 
   private fun links(model: DockModel, sheet: String) = model.sheets.getValue(sheet).sections.flatMap { it.links }
 
+  @Test fun onlyCompleteOpaqueGamePalettesReachTheDock() {
+    val sample = "theme-v1:Lf8fafcffffffe2e8f00f172a4755695b4bdbffffff5b4bdb15803db91c1c"
+    val light = DockPalette.parse(sample)!!
+    assertTrue(light.light)
+    assertEquals(0xfff8fafc.toInt(), light.page)
+    assertEquals(0xff0f172a.toInt(), light.text)
+    assertEquals(0xff5b4bdb.toInt(), light.selected)
+    assertEquals(0xffa5b4fc.toInt(), DockPalette.DEFAULT.selected)
+    for (invalid in listOf(sample.dropLast(1), sample + "0", sample.replace("L", "X"), sample.replace("f", "+"), "turn-complete")) {
+      assertNull(DockPalette.parse(invalid))
+    }
+  }
+
   @Test fun staffPayloadGivesFiveTabsAndEverySheet() {
     assertEquals(listOf("company", "state", "nation", "actions", "more"), staff.tabs.map { it.id })
     for (sheet in listOf("state", "nation", "more")) {

@@ -76,6 +76,10 @@ final class NativeLoadDelegate: NSObject, WKNavigationDelegate {
 final class NativeLoadView: NSObject {
   private weak var webView: WKWebView?
   private let bar = UIView()
+  private let title = UILabel()
+  private let detail = UILabel()
+  private let retry = UIButton(type: .system)
+  private let back = UIButton(type: .system)
   private let screen = UIView()
   private var progressObservation: NSKeyValueObservation?
   private var barWidth: NSLayoutConstraint?
@@ -90,14 +94,13 @@ final class NativeLoadView: NSObject {
     self.webView = webView
     self.onBack = onBack
 
-    screen.backgroundColor = NativeNavController.background
     screen.translatesAutoresizingMaskIntoConstraints = false
     screen.isHidden = true
     screen.accessibilityViewIsModal = true
     host.insertSubview(screen, aboveSubview: webView)
     buildScreen()
 
-    bar.backgroundColor = NativeNavController.accent
+    applyPalette(.standard)
     bar.translatesAutoresizingMaskIntoConstraints = false
     bar.isHidden = true
     bar.isUserInteractionEnabled = false
@@ -129,39 +132,40 @@ final class NativeLoadView: NSObject {
     }
   }
 
+  func applyPalette(_ colors: DockPalette) {
+    screen.backgroundColor = colors.ui(colors.page)
+    bar.backgroundColor = colors.ui(colors.selected)
+    title.textColor = colors.ui(colors.foreground)
+    detail.textColor = colors.ui(colors.secondary)
+    retry.setTitleColor(colors.ui(colors.onPrimary), for: .normal)
+    retry.backgroundColor = colors.ui(colors.primary)
+    back.setTitleColor(colors.ui(colors.selected), for: .normal)
+  }
+
   private func buildScreen() {
-    let title = UILabel()
     title.text = "Cannot reach the game"
     title.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: .systemFont(ofSize: 22, weight: .bold))
     title.adjustsFontForContentSizeCategory = true
-    title.textColor = .white
     title.textAlignment = .center
     title.numberOfLines = 0
 
-    let detail = UILabel()
     detail.text = "Check your connection and try again."
     detail.font = UIFont.preferredFont(forTextStyle: .body)
     detail.adjustsFontForContentSizeCategory = true
-    detail.textColor = UIColor(white: 1, alpha: 0.65)
     detail.textAlignment = .center
     detail.numberOfLines = 0
 
-    let retry = UIButton(type: .system)
     retry.setTitle("Retry", for: .normal)
     retry.titleLabel?.font = UIFont.preferredFont(forTextStyle: .headline)
     retry.titleLabel?.adjustsFontForContentSizeCategory = true
-    retry.setTitleColor(.white, for: .normal)
-    retry.backgroundColor = NativeNavController.accent
     retry.layer.cornerRadius = 12
     retry.contentEdgeInsets = UIEdgeInsets(top: 12, left: 28, bottom: 12, right: 28)
     retry.accessibilityIdentifier = "load-retry"
     retry.addTarget(self, action: #selector(retryTapped), for: .touchUpInside)
 
-    let back = UIButton(type: .system)
     back.setTitle("Back to launcher", for: .normal)
     back.titleLabel?.font = UIFont.preferredFont(forTextStyle: .body)
     back.titleLabel?.adjustsFontForContentSizeCategory = true
-    back.setTitleColor(UIColor(white: 1, alpha: 0.8), for: .normal)
     back.accessibilityIdentifier = "load-back"
     back.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
 

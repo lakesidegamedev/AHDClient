@@ -5,6 +5,29 @@ import Foundation
 // it on a Mac and runs the fixture tests in .github/dock-core-test (no UIKit
 // here, on purpose).
 
+/// The game sends ten opaque sRGB colors with a light/dark flag.
+struct DockPalette: Equatable {
+  static let standard = DockPalette("theme-v1:D14141c1d1d2a2a2a3de8e8ee8f8f9d4f46e5ffffffa5b4fc22c55eef4c4d")!
+  let light: Bool
+  let page, card, border, foreground, secondary, primary, onPrimary, selected, gain, loss: UInt32
+
+  init?(_ message: String) {
+    guard message.utf8.count == 70, message.hasPrefix("theme-v1:") else { return nil }
+    let bytes = Array(message.utf8)
+    guard bytes[9] == 76 || bytes[9] == 68 else { return nil }
+    light = bytes[9] == 76
+    let values = bytes.dropFirst(10)
+    guard values.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+    var colors = [UInt32]()
+    for offset in stride(from: 10, to: 70, by: 6) {
+      guard let rgb = UInt32(String(decoding: bytes[offset..<(offset + 6)], as: UTF8.self), radix: 16) else { return nil }
+      colors.append(rgb)
+    }
+    (page, card, border, foreground, secondary) = (colors[0], colors[1], colors[2], colors[3], colors[4])
+    (primary, onPrimary, selected, gain, loss) = (colors[5], colors[6], colors[7], colors[8], colors[9])
+  }
+}
+
 /// Somewhere the app itself can take the player.
 enum DockApp: String {
   case game, briefing, inbox, ask, alerts, launcher, settings
