@@ -2,6 +2,7 @@
 """Submit the validated AHDClient 2.11.5 build from the signed release run."""
 
 import base64
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ APP_ID = '6809520914'
 BUNDLE_ID = 'net.lakesidegames.ahdclient'
 VERSION = '2.11.5'
 BUILD_NUMBER = "376"
+UPLOAD_STARTED_AT = datetime.fromisoformat("2026-12-17T05:24:48+00:00")
 APPROVED_VERSION_ID = '38105fe1-b040-43fe-9afd-f0bde94f8118'
 PUBLISHING_STATES = {'PROCESSING_FOR_APP_STORE', 'PENDING_APPLE_RELEASE', 'READY_FOR_DISTRIBUTION', 'READY_FOR_SALE'}
 EDITABLE_STATES = {'PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'DEVELOPER_REJECTED', 'METADATA_REJECTED', 'REJECTED'}
@@ -72,24 +74,26 @@ def update(resource, resource_id, attributes):
 
 def validate_build():
     uploads = request('builds', **{
-        'filter[app]': APP_ID, 'filter[version]': BUILD_NUMBER, 'include': 'preReleaseVersion'})
+        'filter[app]': APP_ID, 'filter[version]': f'{BUILD_NUMBER},{VERSION}', 'include': 'preReleaseVersion'})
     trains = {item['id']: item['attributes'] for item in uploads.get('included', [])
               if item['type'] == 'preReleaseVersions'}
     matching = []
     for candidate in uploads['data']:
         train_id = candidate['relationships']['preReleaseVersion']['data']['id']
         train = trains.get(train_id, {})
-        if train.get('platform') == 'IOS' and train.get('version') == VERSION:
+        uploaded_at = datetime.fromisoformat(candidate['attributes']['uploadedDate'])
+        if (train.get('platform') == 'IOS' and train.get('version') == VERSION
+                and uploaded_at >= UPLOAD_STARTED_AT):
             matching.append(candidate)
     if len(matching) != 1:
-        raise RuntimeError(f'Expected one iOS {VERSION} build numbered {BUILD_NUMBER}')
+        raise RuntimeError(f'Expected one iOS {VERSION} build from the signed release run')
     build_id = matching[0]['id']
     build = request('builds/' + build_id, include='app,preReleaseVersion')
     candidate = build['data']['attributes']
     included = {item['type']: item for item in build.get('included', [])}
     train = included['preReleaseVersions']['attributes']
     if (included['apps']['id'] != APP_ID or train['platform'] != 'IOS' or train['version'] != VERSION
-            or candidate['version'] != BUILD_NUMBER or candidate['processingState'] != 'VALID'
+            or candidate['version'] not in {BUILD_NUMBER, VERSION} or candidate['processingState'] != 'VALID'
             or candidate['expired'] or candidate['buildAudienceType'] != 'APP_STORE_ELIGIBLE'):
         raise RuntimeError('The selected build does not match the validated iOS release')
     return build_id
@@ -102,7 +106,7 @@ def inspect():
         print('iOS version', attrs['versionString'], attrs.get('appVersionState'),
               attrs.get('appStoreState'), attrs.get('releaseType'), version['id'])
 
-    uploads = request('builds', **{'filter[app]': APP_ID, 'filter[version]': BUILD_NUMBER,
+    uploads = request('builds', **{'filter[app]': APP_ID, 'filter[version]': f'{BUILD_NUMBER},{VERSION}',
                                    'include': 'preReleaseVersion'})
     trains = {item['id']: item['attributes'] for item in uploads.get('included', [])
               if item['type'] == 'preReleaseVersions'}
