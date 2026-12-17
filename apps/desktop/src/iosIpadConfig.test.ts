@@ -68,11 +68,11 @@ describe("iOS appearance", () => {
     // No app-wide pin: Ask and other native sheets follow light or dark.
     expect(plist).not.toMatch(/<key>UIUserInterfaceStyle<\/key>/);
     expect(script).toContain("props.delete('UIUserInterfaceStyle')");
-    // The game can change its window appearance while Ask follows the device.
+    // The game can change its window appearance and Ask matches the active game theme.
     expect(plugin).toContain("NativeLauncherAppearance.install(on: webview)");
     expect(ask).toContain("webView.overrideUserInterfaceStyle == .light ? .light : .dark");
     expect(ask).toContain("window.overrideUserInterfaceStyle = appearance");
-    expect(ask).toContain("host.applySystemAppearance(from: webView.window?.windowScene)");
+    expect(ask).toContain("host.overrideUserInterfaceStyle = webView.overrideUserInterfaceStyle == .light ? .light : .dark");
   });
 
   it("paints the launch screen the launcher color so light mode never flashes white", () => {
