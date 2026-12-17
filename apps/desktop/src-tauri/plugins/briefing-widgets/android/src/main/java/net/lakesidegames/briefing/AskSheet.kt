@@ -777,13 +777,13 @@ internal class AskSheet(
   }
 
   private fun linkCard() {
-    val column = ui.vertical().apply { gravity = Gravity.CENTER_HORIZONTAL }
-    column.addView(ui.badge(R.drawable.ask_ic_link, 64))
-    column.addView(centered(T.s(R.string.ask_link_title), AskUi.Type.TITLE_LARGE, ui.onSurface), ui.matchWrap(top = 16))
-    column.addView(centered(T.s(R.string.ask_link_body), AskUi.Type.BODY_MEDIUM, ui.onSurfaceVariant), ui.matchWrap(top = 8))
+    val column = ui.vertical()
+    column.addView(ui.badge(R.drawable.ask_ic_link, 54))
+    column.addView(ui.text(T.s(R.string.ask_link_title), AskUi.Type.TITLE_LARGE, ui.onSurface), ui.matchWrap(top = 16))
+    column.addView(ui.text(T.s(R.string.ask_link_body), AskUi.Type.BODY_MEDIUM, ui.onSurfaceVariant), ui.matchWrap(top = 8))
     column.addView(ui.filledButton(T.s(R.string.ask_link_button)) { host.linkAccount() }, ui.matchWrap(top = 24))
-    column.addView(ui.textButton(T.s(R.string.ask_link_done)) { session.connect() }, ui.matchWrap(top = 4))
     if (session.linkError.isNotBlank()) {
+      column.addView(ui.textButton(T.s(R.string.ask_link_done)) { session.connect() }, ui.matchWrap(top = 4))
       column.addView(centered(session.linkError, AskUi.Type.BODY_SMALL, ui.error), ui.matchWrap(top = 8))
     }
     statePane.addView(column, ui.matchWrap(top = 32))

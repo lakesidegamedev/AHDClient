@@ -400,6 +400,9 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       when {
         tab.app == AppAction.BRIEFING -> if (!again) { webView.loadUrl("$LAUNCHER?screen=briefing") }
         tab.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
+        tab.id == "app-game" && BriefingWidgets.identity() == null -> {
+          if (pageOf(webView.url) != Page.LAUNCHER) webView.loadUrl(LAUNCHER)
+        }
         // Back to the page the player was last reading; tapping Game again goes to the site's home page.
         tab.id == "app-game" -> webView.loadUrl(if (again) "$site/" else lastGameUrl ?: "$site/")
         tab.href != null -> DockModel.safePath(tab.href)?.let { webView.loadUrl(site + it) }
@@ -510,7 +513,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val more = model.tabs.firstOrNull { it.sheet == "more" }?.id
     val briefing = model.tabs.firstOrNull { it.app == AppAction.BRIEFING }?.id
     return when (page) {
-      Page.LAUNCHER -> more
+      Page.LAUNCHER -> if (identity == null) model.tabs.firstOrNull { it.id == "app-game" }?.id ?: more else more
       Page.BRIEFING -> briefing ?: more
       Page.SITE -> {
         val claimed = model.activeTab(path)

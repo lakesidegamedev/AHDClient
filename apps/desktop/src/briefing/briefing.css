@@ -55,3 +55,69 @@
 .briefing .briefing-stale, .briefing-error { color: #f3be81; }
 .briefing-error { font-size: 13px; line-height: 1.5; }
 .briefing-widget-help { color: #aaa6b3; font-size: 12px; line-height: 1.6; margin: 20px 0 0; }
+.briefing-mobile {
+  max-width: 100%;
+  padding-inline: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  background: var(--bg);
+  color: var(--text);
+}
+.briefing-mobile > * { max-width: 590px; margin-inline: auto; }
+.briefing-mobile .briefing-header {
+  border-bottom: 1px solid var(--border);
+  padding: 0 0 16px;
+}
+.briefing-mobile h1, .briefing-mobile .briefing-intro h2 {
+  font: 720 34px/1.12 system-ui, sans-serif;
+  letter-spacing: -.032em;
+}
+.briefing-mobile .briefing-intro h2 { font-size: 23px; }
+.briefing-mobile .briefing-card {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+}
+.briefing-mobile .briefing-card p { color: var(--text-soft); }
+.briefing-mobile .briefing-open {
+  background: var(--game-primary);
+  color: #fff;
+  border-color: var(--game-primary);
+  font-weight: 650;
+}
+.briefing-mobile .briefing-intro .briefing-open { width: 100%; }
+.briefing-mobile .briefing-tabs {
+  display: flex;
+  overflow-x: auto;
+  gap: 7px;
+  padding: 3px;
+}
+.briefing-mobile .briefing-tabs button {
+  flex: 1 0 auto;
+  padding-inline: 12px;
+}
+.briefing-mobile .briefing-tabs button[aria-selected="true"] {
+  background: var(--panel-elevated);
+  border-color: var(--game-primary-ink);
+  color: var(--game-primary-ink);
+}
+.briefing-loading {
+  display: flex;
+  min-height: 135px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--text-soft);
+}
+.briefing-loading svg {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  color: var(--game-primary-ink);
+}
+.briefing-load-orbit {
+  transform-origin: center;
+  animation: briefing-orbit 1.65s linear infinite;
+}
+@keyframes briefing-orbit { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .briefing-load-orbit { animation: none; }
+}
