@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.11.7] - 2026-12-17
+
+### Player notes
+
+- Fixed the doubled Liquid Glass layers on the iOS floating dock so it renders as one clean glass surface.
+- Fixed iOS Universal Links (such as `/survey`) dropping on open and falling back to `/profile`.
+- Matched the native Ask Keir sheet theme to the active game appearance instead of clashing with the dock.
+- Fixed mobile Settings layout: removed cramped inner borders, fixed double switch knobs, prevented sections from squeezing vertically, cleared the floating dock at the bottom, and adapted Diagnostics for phones.
+- Major mobile performance pass: split desktop-only screens and map assets out of the mobile startup bundle, isolated iOS dock animation and countdown redraws, stopped redundant cookie-change widget reloads, and reduced background polling.
+
+### Developer notes
+
+- iOS `NativeDockView.swift`, `NativeDockModel.swift`, `NativeDockStatus.swift`, `NativeDock.swift`: single Liquid Glass layer on iOS 26+, isolated `DockMotion` so 60/120Hz spring ticks do not re-render tabs or hidden measuring sheets, scoped 1Hz `TimelineView` to the countdown text only, and cached `DateFormatter`.
+- iOS `NativeAsk.swift` and `BriefingWidgetsPlugin.swift`: align Ask sheet appearance to the active webview theme and skip redundant push/widget refreshes when session cookies have not changed.
+- Frontend `main.tsx`, `App.tsx`, `PushControl.tsx`, `Briefing.tsx`, `DiagnosticPanel.tsx`, `settings.css`, `mobile-home.css`, `briefing.css`: lazy-loaded desktop-only screens, fixed mobile Settings/Diagnostics scrolling and `--native-dock-height` clearance, and reduced idle IPC/timer work.
+
 ## [2.11.6] - 2026-12-17
 
 ### Player notes

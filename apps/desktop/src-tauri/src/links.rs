@@ -27,10 +27,67 @@ pub(crate) fn widget_page(url: &Url) -> Option<String> {
   crate::briefing::game_page_path(&path).map(str::to_string)
 }
 
+/// Safe Universal Link path for `https://ahousedividedgame.com/...` (and `www.`).
+/// Tao delivers iOS Universal Links through `RunEvent::Opened`; handling them
+/// here ensures cold-launch and warm-launch links open the requested page
+/// instead of falling through to auto-open.
+pub(crate) fn universal_game_page(url: &Url) -> Option<String> {
+  if url.scheme() != "https" { return None; }
+  let host = url.host_str()?.to_ascii_lowercase();
+  if host != "ahousedividedgame.com" && host != "www.ahousedividedgame.com" { return None; }
+  if let Some(port) = url.port() {
+    if port != 443 { return None; }
+  }
+  if !url.username().is_empty() || url.password().is_some() { return None; }
+  let raw_path = if url.path().is_empty() { "/" } else { url.path() };
+  let lowered = raw_path.to_ascii_lowercase();
+  if lowered.contains("%2e") || lowered.contains("%2f") || lowered.contains("%5c")
+    || lowered.contains("/../") || lowered.ends_with("/..")
+    || raw_path.split('/').any(|part| part == ".") {
+    return None;
+  }
+  const BLOCKED: &[&str] = &[
+    "/api", "/login", "/auth", "/register", "/logout",
+    "/reset-password", "/forgot-password", "/confirm-email", "/control", "/settings",
+  ];
+  for prefix in BLOCKED {
+    if lowered == *prefix || lowered.starts_with(&format!("{prefix}/")) {
+      return None;
+    }
+  }
+  let mut full = raw_path.to_string();
+  if let Some(query) = url.query() {
+    full.push('?');
+    full.push_str(query);
+  }
+  if let Some(fragment) = url.fragment() {
+    full.push('#');
+    full.push_str(fragment);
+  }
+  crate::briefing::game_page_path(&full).map(str::to_string)
+}
+
 #[cfg(test)]
 mod tests {
-  use super::{launcher_target, widget_page};
+  use super::{launcher_target, universal_game_page, widget_page};
   use tauri::Url;
+
+  #[test]
+  fn universal_links_open_safe_game_pages_including_survey() {
+    let survey: Url = "https://ahousedividedgame.com/survey".parse().unwrap();
+    let corp: Url = "https://www.ahousedividedgame.com/corporation/9?tab=sectors#top".parse().unwrap();
+    assert_eq!(universal_game_page(&survey).as_deref(), Some("/survey"));
+    assert_eq!(universal_game_page(&corp).as_deref(), Some("/corporation/9?tab=sectors#top"));
+    for bad in [
+      "https://ahousedividedgame.com/api/me",
+      "https://ahousedividedgame.com/login",
+      "https://ahousedividedgame.com/settings",
+      "https://example.com/survey",
+      "http://ahousedividedgame.com/survey",
+    ] {
+      assert_eq!(universal_game_page(&bad.parse().unwrap()), None, "{bad}");
+    }
+  }
 
   #[test]
   fn widget_rows_open_only_game_pages() {

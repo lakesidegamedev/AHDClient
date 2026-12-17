@@ -58,7 +58,7 @@
 .briefing-mobile {
   max-width: 100%;
   padding-inline: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
-  padding-bottom: max(104px, calc(env(safe-area-inset-bottom) + 92px));
+  padding-bottom: max(104px, calc(var(--native-dock-height, 92px) + 16px), calc(env(safe-area-inset-bottom) + 92px));
   background: var(--bg);
   color: var(--text);
 }

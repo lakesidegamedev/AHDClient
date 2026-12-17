@@ -40,7 +40,7 @@
 .mobile-home-content {
   width: min(100%, 520px);
   margin: 0 auto;
-  padding: 8px max(24px, env(safe-area-inset-left), env(safe-area-inset-right)) max(104px, calc(env(safe-area-inset-bottom) + 92px));
+  padding: 8px max(24px, env(safe-area-inset-left), env(safe-area-inset-right)) max(104px, calc(var(--native-dock-height, 92px) + 16px), calc(env(safe-area-inset-bottom) + 92px));
 }
 
 .mobile-home-stage {

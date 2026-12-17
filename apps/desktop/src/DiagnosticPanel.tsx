@@ -11,6 +11,7 @@ import {
 } from "./diagnostics.js";
 
 interface Props {
+  mobile?: boolean;
   open: boolean;
   screen: string;
   game: string;
@@ -21,7 +22,7 @@ export function DiagnosticPanel(props: Props): JSX.Element | null {
   return props.open ? <DiagnosticDialog {...props} /> : null;
 }
 
-function DiagnosticDialog({ screen, game, onClose }: Props): JSX.Element {
+function DiagnosticDialog({ mobile = false, screen, game, onClose }: Props): JSX.Element {
   const dialogRef = useRef<HTMLElement>(null);
   useDialog(dialogRef, onClose);
   const [revision, setRevision] = useState(0);
@@ -54,10 +55,10 @@ function DiagnosticDialog({ screen, game, onClose }: Props): JSX.Element {
   };
 
   return (
-    <div className="client-settings-backdrop" role="presentation" onMouseDown={onClose}>
+    <div className={mobile ? "client-settings-backdrop client-settings-mobile" : "client-settings-backdrop"} role="presentation" onMouseDown={onClose}>
       <section ref={dialogRef} className="client-settings-dialog client-diagnostics-panel" role="dialog" aria-modal="true" aria-labelledby="developer-diagnostics-title" onMouseDown={(event) => event.stopPropagation()}>
         <header>
-          <div><span className="client-settings-kicker">AHDClient</span><h2 id="developer-diagnostics-title">Diagnostics</h2></div>
+          <div>{!mobile && <span className="client-settings-kicker">AHDClient</span>}<h2 id="developer-diagnostics-title">Diagnostics</h2></div>
           <button className="client-settings-close" type="button" aria-label="Close diagnostics" onClick={onClose}>×</button>
         </header>
         <p className="client-diagnostics-privacy">Crash, setup and update failures send a small redacted report automatically. Manual logs are sent only when you tap Send. User paths, world names, email addresses, credentials, and tokens are redacted.</p>

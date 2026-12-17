@@ -3,11 +3,36 @@ import UIKit
 
 // MARK: - Strip and rows
 
+private struct DockCountdownText: View {
+  let target: Date
+
+  var body: some View {
+    TimelineView(.periodic(from: Date(), by: 1)) { context in
+      Text(DockFormat.countdown(to: target, now: context.date))
+    }
+  }
+}
+
+private struct DockStripChevron: View {
+  @Environment(\.dockPalette) private var palette
+  @ObservedObject var motion: DockMotion
+  let active: Bool
+
+  var body: some View {
+    let progress = active ? min(max(motion.progress, 0), 1) : 0
+    Image(systemName: "chevron.up")
+      .font(.system(size: 11, weight: .bold))
+      .foregroundColor(palette.muted)
+      .rotationEffect(.degrees(Double(progress) * 180))
+      .accessibilityHidden(true)
+  }
+}
+
 struct DockStripContent: View {
   @Environment(\.dockPalette) private var palette
   let status: DockStatus
-  let now: Date
-  let progress: CGFloat
+  let motion: DockMotion
+  let active: Bool
   let reduce: Bool
   @Environment(\.sizeCategory) var sizeCategory
 
@@ -29,11 +54,7 @@ struct DockStripContent: View {
     }
     .padding(.trailing, 20)
     .overlay(
-      Image(systemName: "chevron.up")
-        .font(.system(size: 11, weight: .bold))
-        .foregroundColor(palette.muted)
-        .rotationEffect(.degrees(Double(min(max(progress, 0), 1)) * 180))
-        .accessibilityHidden(true),
+      DockStripChevron(motion: motion, active: active),
       alignment: .trailing
     )
   }
@@ -41,7 +62,7 @@ struct DockStripContent: View {
   @ViewBuilder private var chips: some View {
     if let next = status.nextTurn {
       DockChip(icon: "clock") {
-        Text(DockFormat.countdown(to: next, now: now))
+        DockCountdownText(target: next)
           .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
           .foregroundColor(palette.text)
       }

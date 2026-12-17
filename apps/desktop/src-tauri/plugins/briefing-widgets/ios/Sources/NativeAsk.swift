@@ -768,14 +768,16 @@ final class NativeAskController: NSObject {
     host.onClosed = { [weak model] in model?.sheetClosed() }
     host.view.backgroundColor = .systemBackground
     host.view.tintColor = NativeAskTint.uiColor
-    // Ask follows the device appearance even though the launcher window is
-    // pinned dark. Screenshot mode can force either for review.
+    // Follow the active game appearance so Ask matches the dock instead of
+    // clashing when the phone and game themes differ. Screenshot mode can still
+    // force either appearance for review.
     NativeLauncherAppearance.apply(to: webView)
     if preview != nil, let style = NativeAskPreview.requestedAppearance() {
       host.followsSystemAppearance = false
       host.overrideUserInterfaceStyle = style == "light" ? .light : .dark
     } else {
-      host.applySystemAppearance(from: webView.window?.windowScene)
+      host.followsSystemAppearance = false
+      host.overrideUserInterfaceStyle = webView.overrideUserInterfaceStyle == .light ? .light : .dark
     }
     if UIDevice.current.userInterfaceIdiom == .pad {
       host.modalPresentationStyle = .formSheet

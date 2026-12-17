@@ -250,8 +250,8 @@ describe("App singleplayer integration", () => {
   it("sends setup options and opens mandatory character creation in the default same window", async () => {
     prepare();
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(mocks.game.setup).toHaveBeenCalledWith(
         "1953-default",
@@ -274,8 +274,8 @@ describe("App singleplayer integration", () => {
   it("keeps worldsim in the launcher until the player requests the game viewport", async () => {
     prepare({ ...normalStatus, mode: "worldsim", hasCharacter: false });
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create" }));
     await waitFor(() => expect(screen.getByText("Worldsim")).toBeTruthy());
     expect(mocks.game.openWindow).not.toHaveBeenCalled();
     await userEvent.click(
@@ -293,8 +293,8 @@ describe("App singleplayer integration", () => {
     prepare();
     mocks.game.setup.mockRejectedValue(new Error("setup failed"));
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create" }));
     expect((await screen.findByRole("alert")).textContent).toContain(
       "setup failed",
     );
@@ -313,8 +313,8 @@ describe("App singleplayer integration", () => {
       stalled: true,
     });
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create" }));
 
     expect((await screen.findByRole("alert", {}, { timeout: 3_000 })).textContent)
       .toContain("stopped making progress");
@@ -325,8 +325,8 @@ describe("App singleplayer integration", () => {
     prepare();
     mocks.game.start.mockReturnValue(new Promise(() => {}));
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create" }));
     await userEvent.click(await screen.findByRole("button", { name: "Cancel loading" }));
     expect(await screen.findByRole("dialog", { name: "Report this problem?" })).toBeTruthy();
     expect(mocks.game.stop).toHaveBeenCalled();
@@ -341,7 +341,7 @@ describe("App singleplayer integration", () => {
       singleplayer: { entitled: false, expiresAt: null },
     });
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
     // The refusal lands on the launcher: setup never opens, so there is no
     // entered configuration to discard.
     expect((await screen.findByRole("alert")).textContent).toContain(
@@ -355,8 +355,8 @@ describe("App singleplayer integration", () => {
   /** Boot a world with a character so the embedded playing toolbar mounts. */
   async function bootToEmbeddedPlaying() {
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create" }));
     await screen.findByRole("button", { name: "End turn" });
   }
 
@@ -460,7 +460,7 @@ describe("App singleplayer integration", () => {
         singleplayer: { entitled: false, expiresAt: null },
       });
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
     // Entry gate passed while entitled: the setup form opens.
     await userEvent.click(await screen.findByRole("button", { name: "Create" }));
     // Access revoked before creation: the form stays mounted with a link CTA.
@@ -475,8 +475,8 @@ describe("App singleplayer integration", () => {
     prepare();
     mocks.game.setup.mockRejectedValueOnce(new Error("setup failed")).mockResolvedValue({ ok: true });
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create" }));
     expect((await screen.findByRole("alert")).textContent).toContain("setup failed");
     expect(screen.getByText("Booting")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Not now" }));
@@ -489,7 +489,7 @@ describe("App singleplayer integration", () => {
   it("quick start creates a world with the game defaults and skips setup", async () => {
     prepare();
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "Quick start" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Quick start" }));
     await waitFor(() =>
       expect(mocks.worlds.create).toHaveBeenCalledWith(
         "test-world",
@@ -515,7 +515,7 @@ describe("App singleplayer integration", () => {
     );
     mocks.game.closeEmbedded.mockResolvedValue(undefined);
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "Quick start" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Quick start" }));
     expect(mocks.online.link).toHaveBeenCalled();
     await waitFor(() => expect(mocks.worlds.create).toHaveBeenCalled());
     expect(mocks.worlds.create.mock.calls[0]?.[2]).toBe("1953-default");
@@ -530,8 +530,8 @@ describe("App singleplayer integration", () => {
       return vi.fn();
     });
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create" }));
     await waitFor(() => expect(mocks.game.openWindow).toHaveBeenCalledWith("/profile", false));
     await waitFor(() => expect(mocks.game.status).toHaveBeenCalled());
     act(() => handlers["game:exited"]?.({ payload: { line: "game exited with code Some(137)" } }));
@@ -550,8 +550,8 @@ describe("App singleplayer integration", () => {
       return vi.fn();
     });
     render(<App />);
-    await userEvent.click(screen.getByRole("button", { name: "New world" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await userEvent.click(await screen.findByRole("button", { name: "New world" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Create" }));
     await waitFor(() => expect(mocks.game.openWindow).toHaveBeenCalledWith("/profile", false));
     await waitFor(() => expect(handlers["app:close-requested"]).toBeTruthy());
     return handlers;
@@ -562,7 +562,7 @@ describe("App singleplayer integration", () => {
     mocks.game.stop.mockClear();
     await act(async () => handlers["app:close-requested"]?.());
     await waitFor(() => expect(mocks.game.stop).toHaveBeenCalledWith(true));
-    expect(screen.getByText("Saving and closing")).toBeTruthy();
+    expect(await screen.findByText("Saving and closing")).toBeTruthy();
   });
 
   it("asks first when a run of turns is still playing, and keeps playing on cancel", async () => {

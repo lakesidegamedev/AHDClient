@@ -20,14 +20,17 @@ final class BriefingWidgetsPlugin: Plugin, WKHTTPCookieStoreObserver {
     NativeLinkHandler.shared.install()
     webview.configuration.websiteDataStore.httpCookieStore.add(self)
     for name in [UIApplication.didBecomeActiveNotification, UIApplication.willResignActiveNotification] {
-      observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.sync(); NativePush.shared.refreshPermission() })
+      observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+        self?.sync(force: true)
+        NativePush.shared.refreshPermission()
+      })
     }
-    sync()
+    sync(force: true)
   }
 
-  func cookiesDidChange(in cookieStore: WKHTTPCookieStore) { sync() }
+  func cookiesDidChange(in cookieStore: WKHTTPCookieStore) { sync(force: false) }
 
-  private func sync() {
+  private func sync(force: Bool) {
     guard let store = gameView?.configuration.websiteDataStore.httpCookieStore else { return }
     syncGeneration += 1
     let generation = syncGeneration
@@ -44,9 +47,9 @@ final class BriefingWidgetsPlugin: Plugin, WKHTTPCookieStoreObserver {
       }.sorted { $0.name < $1.name }
       let header = selected.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
       let changed = BriefingStore.session() != header
+      guard changed || force else { return }
       BriefingStore.setSession(header)
       NativePush.shared.sync()
-      if changed { WidgetCenter.shared.reloadAllTimelines() }
       BriefingStore.refresh { _ in WidgetCenter.shared.reloadAllTimelines() }
     }
   }
