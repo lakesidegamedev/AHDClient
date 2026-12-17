@@ -145,11 +145,11 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(activity).toContain("fun onDockExpanded(expanded: Boolean)");
   });
 
-  it("keeps dock tabs top level: history clears once the awaited page shows, and predictive back is on", () => {
-    expect(nav).toContain("loadTopLevel(");
-    expect(nav).toContain("clearHistoryWhenReached(url)");
-    expect(nav).toContain("webView.clearHistory()");
-    expect(nav).toContain("DockRouting.reachedTopLevel(target, url)");
+  it("preserves game history across dock taps and clears it when the session changes", () => {
+    expect(nav).not.toContain("pendingTopLevel");
+    expect(nav).toContain("if (accountChanged) {\n      forgetSearch()");
+    expect(nav).toContain("lastGameUrl = null\n        webView.clearHistory()");
+    expect(nav).toContain("searchReturn.take(SystemClock.elapsedRealtime())");
     expect(read("../src-tauri/gen/android/app/src/main/AndroidManifest.xml")).toContain(
       'android:enableOnBackInvokedCallback="true"',
     );
@@ -251,7 +251,7 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(nav).toContain("Intent.ACTION_SENDTO");
     expect(nav).toContain("Intent.ACTION_VIEW");
     // The WebView loads game paths only.
-    expect(nav).toContain("else -> DockModel.safePath(link.href)?.let { loadTopLevel(site + it) }");
+    expect(nav).toContain("else -> DockModel.safePath(link.href)?.let { webView.loadUrl(site + it) }");
     for (const host of ["wiki.ahousedividedgame.com", "discord.gg", "www.patreon.com", "lakesidegames.net", "docs.lakesidegames.net"]) {
       expect(model).toContain(`"${host}"`);
     }
@@ -290,7 +290,7 @@ describe("Android loading bar and cannot-reach screen", () => {
   });
 
   it("keeps the dock's page tracking and Back history rules intact", () => {
-    expect(nav).toContain("private fun loadTopLevel(url: String)");
+    expect(nav).not.toContain("loadTopLevel(");
     expect(nav).toContain("webView.clearHistory()");
     expect(nav).toContain("fun rebuildDock()");
     // The screen is a native view, never a page in the WebView, so it adds no history entry and no game URL.

@@ -30,6 +30,9 @@ class DockSearchSheet(
   private val activity: Activity,
   private val origin: String,
   private val palette: DockPalette,
+  private val initialQuery: String,
+  private val remember: (String) -> Unit,
+  private val onClose: () -> Unit,
   private val open: (String) -> Unit,
   private val allResults: (String) -> Unit,
 ) {
@@ -44,6 +47,9 @@ class DockSearchSheet(
   private val cancellations = Executors.newSingleThreadExecutor()
   private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
 
+  private data class Result(val group: String, val title: String, val subtitle: String, val href: String)
+  fun dismiss() = dialog.dismiss()
+
   fun show() {
     val column = LinearLayout(activity).apply {
       orientation = LinearLayout.VERTICAL
@@ -51,12 +57,13 @@ class DockSearchSheet(
       setPadding(dp(16), dp(12), dp(16), dp(12))
     }
     input.apply {
+      isSaveEnabled = false
+      imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
       hint = Texts.s(R.string.dock_search_hint)
       setTextColor(palette.text)
       setHintTextColor(palette.muted)
       filters = arrayOf(InputFilter.LengthFilter(200))
       setSingleLine(true)
-      imeOptions = EditorInfo.IME_ACTION_SEARCH
       doAfterTextChanged { queryChanged(it.toString().trim()) }
       setOnEditorActionListener { _, action, _ ->
         if (action == EditorInfo.IME_ACTION_SEARCH) { submit(); true } else false
@@ -73,8 +80,13 @@ class DockSearchSheet(
       worker.shutdownNow()
       cancelRequest()
       cancellations.shutdown()
+      onClose()
     }
     dialog.show()
+    if (initialQuery.isNotEmpty()) {
+      input.setText(initialQuery)
+      input.selectAll()
+    }
     input.requestFocus()
     input.post { (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT) }
   }
@@ -87,7 +99,7 @@ class DockSearchSheet(
     if (term.length < 2) return
     val job = Runnable {
       showStatus(R.string.dock_search_loading)
-      val uri = Uri.parse(origin).buildUpon().path("/api/search/universal").appendQueryParameter("q", term).build()
+      val uri = Uri.parse(origin).buildUpon().path("/api/search/universal").appendQueryParameter("view", "dock").appendQueryParameter("q", term).build()
       val cookie = CookieManager.getInstance().getCookie(uri.toString())
       worker.execute {
         val request = URL(uri.toString()).openConnection() as HttpURLConnection
@@ -104,13 +116,24 @@ class DockSearchSheet(
           val results = (0 until minOf(items.length(), 12)).mapNotNull { index ->
             val item = items.optJSONObject(index) ?: return@mapNotNull null
             val href = DockModel.safePath(item.optString("href")) ?: return@mapNotNull null
-            Triple(item.optString("title"), item.optString("subtitle"), href)
+            Result(item.optString("groupTitle"), item.optString("title"), item.optString("subtitle"), href)
           }
           main.post {
             if (version == generation && dialog.isShowing) {
               rows.removeAllViews()
               if (results.isEmpty()) showStatus(R.string.dock_search_empty)
-              for ((title, subtitle, href) in results) {
+              var previousGroup = ""
+              for ((group, title, subtitle, href) in results) {
+                if (group.isNotBlank() && previousGroup != group) {
+                  previousGroup = group
+                  rows.addView(TextView(activity).apply {
+                    text = group
+                    textSize = 14f
+                    setTextColor(palette.muted)
+                    setPadding(0, dp(12), 0, dp(4))
+                    androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+                  })
+                }
                 val row = LinearLayout(activity).apply {
                   orientation = LinearLayout.VERTICAL
                   gravity = Gravity.CENTER_VERTICAL
@@ -119,7 +142,7 @@ class DockSearchSheet(
                   setOnClickListener { select(href) }
                 }
                 row.addView(TextView(activity).apply { text = title; textSize = 16f; setTextColor(palette.text); setTypeface(typeface, Typeface.BOLD) })
-                if (subtitle.isNotBlank()) row.addView(TextView(activity).apply { text = subtitle; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(palette.muted) })
+                if (subtitle.isNotBlank()) row.addView(TextView(activity).apply { text = subtitle; setTextColor(palette.muted) })
                 rows.addView(row)
               }
               if (results.isNotEmpty()) rows.addView(TextView(activity).apply {
@@ -163,11 +186,13 @@ class DockSearchSheet(
   private fun submit() {
     val term = input.text.toString().trim()
     if (term.length < 2) return
+    remember(term)
     dialog.dismiss()
     allResults(term)
   }
 
   private fun select(path: String) {
+    remember(input.text.toString().trim())
     dialog.dismiss()
     open(path)
   }
