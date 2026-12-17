@@ -109,12 +109,12 @@ class DockSafetyTest {
     assertFalse(links[1].external)
   }
 
-  @Test fun theGamesNotificationsRowGoesWhenTheAppAddsItsInbox() {
+  @Test fun topBarAccountRowsGoFromMoreWhileOtherGameRowsStay() {
     val withMore = DockModel.parse(
       JSONObject("""{"version":1,"tabs":[${tab("a", ""","href":"/a"""")},${tab("m", ""","sheet":"more"""")}],
-        "sheets":{"more":{"title":"More","sections":[${section("a", link("notifications", "/notifications"), link("portfolio", "/portfolio"))},${section("only", link("notifications", "/notifications"))}]}}}"""),
+        "sheets":{"more":{"title":"More","sections":[${section("a", link("notifications", "/notifications"), link("contests", "/contests"))},${section("only", link("notifications", "/notifications"), link("portfolio", "/portfolio"))}]}}}"""),
     )!!.withApp(true).sheets.getValue("more").sections
     assertEquals(listOf("app", "a"), withMore.map { it.id })
-    assertEquals(listOf("portfolio"), withMore[1].links.map { it.id })
+    assertEquals(listOf("contests"), withMore[1].links.map { it.id })
   }
 }
