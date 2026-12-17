@@ -111,8 +111,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
   const t = useT();
   const tRef = useRef(t);
   tRef.current = t;
-  // The in-game menu's Briefing item returns to the launcher with
-  // ?screen=briefing (mobile.rs). Consumed once so a reload lands home.
+  // Consume the requested phone screen once so a reload lands home.
   const [screen, setScreen] = useState<Screen>(() =>
     mobile && new URLSearchParams(location.search).get("screen") === "briefing" ? "briefing" : "launcher",
   );

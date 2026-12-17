@@ -43,6 +43,16 @@ guard let staff = DockLayoutCodec.decode(staffBytes) else { print("FAIL: staff f
 guard let player = DockLayoutCodec.decode(playerBytes) else { print("FAIL: player fixture does not decode"); exit(1) }
 
 for (name, layout) in [("staff", staff), ("player", player)] {
+  if let more = layout.sheets["more"] {
+    let game = more.sections(without: "notifications")
+    let menu = DockMoreLinks(game)
+    check(menu.profile?.label == "Pat Doe", "\(name) keeps the site profile name")
+    check(menu.settings?.href == "/settings", "\(name) keeps the site settings route")
+    let promoted = [menu.profile, menu.settings].compactMap { $0 }
+    let displayed = promoted + menu.remaining.flatMap { $0.links }
+    check(displayed.map { $0.href }.sorted() == game.flatMap { $0.links }.map { $0.href }.sorted(),
+      "\(name) retains all other destinations exactly once per occurrence")
+  }
   check(layout.tabs.count == 5, "\(name): 5 tabs")
   for key in ["state", "nation", "more"] {
     check(!(layout.sheets[key]?.sections.isEmpty ?? true), "\(name): \(key) sheet has sections")
@@ -116,7 +126,7 @@ check(["/login", "/register", "/logout"].allSatisfy { DockTabs.signedOutPaths.co
 // The fallback.
 check(DockTabs.fallback.map { $0.id } == ["game", "briefing", "ask", "more"], "fallback tabs")
 check(DockTabs.fallback.allSatisfy { $0.icon != nil }, "fallback tabs draw pixel icons")
-for icon in [DockAppIcons.game, DockAppIcons.briefing, DockAppIcons.inbox, DockAppIcons.ask, DockAppIcons.launcher, DockAppIcons.more] {
+for icon in [DockAppIcons.game, DockAppIcons.briefing, DockAppIcons.inbox, DockAppIcons.ask, DockAppIcons.launcher, DockAppIcons.settings, DockAppIcons.more] {
   check(icon.rows == 11 && icon.grid.allSatisfy { $0.count == 11 && $0.allSatisfy { $0 == "0" || $0 == "1" } }, "app icon \(icon.name) is an 11x11 grid")
 }
 

@@ -180,6 +180,29 @@ extension DockSheet {
   }
 }
 
+/// Move only the first matching site row. IDs can repeat in other sections.
+struct DockMoreLinks {
+  private(set) var profile: DockLink?
+  private(set) var settings: DockLink?
+  private(set) var remaining: [DockSection] = []
+
+  init(_ sections: [DockSection]) {
+    for section in sections {
+      var rest = [DockLink]()
+      for link in section.links {
+        if profile == nil && link.id == "profile" && link.href == "/profile" {
+          profile = link
+        } else if settings == nil && link.id == "settings" && link.href == "/settings" {
+          settings = link
+        } else {
+          rest.append(link)
+        }
+      }
+      if !rest.isEmpty { remaining.append(DockSection(id: section.id, title: section.title, links: rest)) }
+    }
+  }
+}
+
 // MARK: - Window geometry and device truth
 
 /// Whether the soft keyboard sits over the bottom of the app's own window. The

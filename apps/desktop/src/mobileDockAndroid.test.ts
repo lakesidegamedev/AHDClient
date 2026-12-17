@@ -71,14 +71,12 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(model).toContain('DockTab("app-more", Texts.s(R.string.dock_more)');
     expect(string("dock_game")).toBe("Game");
     expect(string("dock_more")).toBe("More");
-    // The app section comes first when the game supplies the dock.
-    const section = model.indexOf("fun appSection");
-    const keys = ["dock_briefing", "dock_inbox", "dock_alerts", "dock_ask", "dock_settings", "dock_launcher"];
-    const order = keys.map((name) => model.indexOf(`R.string.${name}`, section));
-    expect(keys.map(string)).toEqual(["Briefing", "Inbox", "Alerts", "Ask", "Settings", "Game home"]);
-    expect(order.every((index) => index > 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(model).toContain("val sections = listOf(appSection(signedIn, update, fromGame)) + game");
+    expect(dock).toContain("menu.forDisplay()");
+    expect(model).toContain("if (signedIn) links.add(DockLink(\"app-inbox\"");
+    expect(model).toContain("if (fromGame) links.add(DockLink(\"app-ask\"");
+    expect(["dock_play_title", "dock_help_title", "dock_game_settings", "dock_app_settings", "dock_phone_alerts", "dock_launcher"].map(string))
+      .toEqual(["Play", "Help", "Game settings", "App settings", "Phone alerts", "Game home"]);
+    expect(nav).toContain('webView.loadUrl("$LAUNCHER?screen=settings")');
     expect(nav).toContain("NativeAskController.present()");
     expect(nav).toContain("dock.setInboxBadge(");
     expect(dock).toContain('"99+"');
@@ -313,23 +311,31 @@ describe("Android loading bar and cannot-reach screen", () => {
 describe("Android game links and shortcuts (2.11, A7)", () => {
   const manifest = read("../src-tauri/gen/android/app/src/main/AndroidManifest.xml");
   const filters = manifest.split("<intent-filter").slice(1).map((f) => f.split("</intent-filter>")[0] ?? "");
-  const links = filters.find((f) => f.includes('android:pathPrefix="/elections"')) ?? "";
+  const links = filters.find((f) => f.includes('android:path="/elections"')) ?? "";
 
   it("claims only game page sections as verified links, never sign-in or the API", () => {
     expect(links).toContain('android:autoVerify="true"');
     expect(links).toContain('android:host="ahousedividedgame.com"');
     expect(links).not.toContain("sandbox.");
-    const prefixes = [...links.matchAll(/android:pathPrefix="([^"]+)"/g)].map((m) => m[1]);
+    const prefixes = links.split('android:path="').slice(1).map((value) => value.split('"')[0]);
+    for (const prefix of prefixes) expect(links).toContain('android:pathPrefix="' + prefix + '/"');
     expect(prefixes.length).toBeGreaterThan(5);
     for (const bad of ["/api", "/login", "/auth", "/register", "/logout", "/"]) expect(prefixes).not.toContain(bad);
     const kotlin = android("AppLinks.kt");
     for (const prefix of prefixes) expect(kotlin).toContain(`"${(prefix ?? "").slice(1)}"`);
   });
 
-  it("sends a linked page through the existing loader and keeps signed-out players on the launcher", () => {
+  it("keeps the game destination available through sign-in on the site", () => {
     const main = android("MainActivity.kt");
     expect(main).toContain("AppLinks.pathFor(");
     expect(main).toContain("BriefingWidgets.identity() == null");
+    expect(main).toContain('"/login#shared=" + android.net.Uri.encode(linked)');
+    expect(main).toContain("uri.encodedFragment");
+    expect(main).toContain("sharedGameLink = true");
+    expect(main).toContain("R.string.link_multiplayer");
+    for (const section of ["actions", "portfolio", "wiki", "world"]) {
+      expect(links).toContain('android:path="/' + section + '"');
+    }
   });
 
   it("has Inbox and Ask shortcuts with their own icons and German labels", () => {

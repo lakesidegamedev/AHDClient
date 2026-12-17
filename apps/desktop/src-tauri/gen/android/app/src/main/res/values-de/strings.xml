@@ -33,6 +33,10 @@
     <string name="dock_launcher">Spielstartseite</string>
     <string name="dock_settings">Einstellungen</string>
     <string name="dock_app_settings">App-Einstellungen</string>
+    <string name="dock_play_title">Spielen</string>
+    <string name="dock_help_title">Hilfe</string>
+    <string name="dock_game_settings">Spieleinstellungen</string>
+    <string name="dock_phone_alerts">Handy-Benachrichtigungen</string>
     <string name="dock_game">Spiel</string>
     <string name="dock_more">Mehr</string>
     <string name="dock_funds">Wahlkampfgelder</string>
@@ -220,4 +224,7 @@
     <string name="dock_search_empty">Keine Ergebnisse</string>
     <string name="dock_search_error">Suche nicht verfügbar. Bitte erneut versuchen.</string>
     <string name="dock_search_all">Alle Ergebnisse anzeigen</string>
+    <string name="link_invalid">Dieser Spiellink konnte nicht geöffnet werden.</string>
+    <string name="link_multiplayer">Diese Seite im Mehrspielermodus öffnen?</string>
+    <string name="link_unavailable">Keine App kann diesen Link öffnen</string>
 </resources>

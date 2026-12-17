@@ -29,6 +29,12 @@ class AppLinksTest {
     assertNull(p("//evil.example/profile"))
   }
 
+  @Test fun preservesSectionAnchorsAndRejectsTraversal() {
+    assertEquals("/actions?state=NY#cost", AppLinks.pathFor("https", "ahousedividedgame.com", "/actions", "state=NY", "cost"))
+    for (path in listOf("profile", "/profile/../api", "/actions/%2e%2e/login", "/world/%2Ffoo"))
+      assertNull(path, p(path))
+  }
+
   @Test fun everySectionIsAllowedAndNoneIsAuth() {
     assertTrue(AppLinks.SECTIONS.none { it in setOf("api", "login", "auth", "register", "logout") })
     AppLinks.SECTIONS.forEach { assertEquals("/$it", p("/$it")) }

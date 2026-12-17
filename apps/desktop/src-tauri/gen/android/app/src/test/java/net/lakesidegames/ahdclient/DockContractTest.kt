@@ -45,6 +45,22 @@ class DockContractTest {
     assertTrue(withApp.flatMap { it.links }.none { it.id == "notifications" })
   }
 
+  @Test fun morePromotesOnlyTheSiteLinksItReceived() {
+    for (source in listOf(player, staff)) {
+      val menu = source.withApp(true, "3.0").sheets.getValue("more").forDisplay()
+      val rows = menu.flatMap { it.links }
+      assertEquals(listOf("profile", "app-inbox", "app-briefing"), menu.first().links.map { it.id })
+      assertEquals(listOf("Game settings", "App settings", "Phone alerts", "app-update"),
+        menu.first { it.id == "app-settings" }.links.map { if (it.app == AppAction.UPDATE) it.id else it.label })
+      assertEquals(AppAction.LAUNCHER, rows.last().app)
+      assertEquals(links(source, "more").filterNot { it.id == "notifications" }.mapNotNull { it.href }.sorted(),
+        rows.mapNotNull { it.href }.sorted())
+      assertEquals(source.sheets.getValue("state").sections, source.sheets.getValue("state").forDisplay())
+    }
+    val guest = DockModel.fallback(false).sheets.getValue("more").forDisplay()
+    assertEquals(listOf(AppAction.SETTINGS), guest.flatMap { it.links }.map { it.app })
+  }
+
   @Test fun theRealPathsLightTheRightTabs() {
     assertEquals("state", staff.activeTab("/country/us/region/NY/legislature")?.id)
     assertEquals("nation", staff.activeTab("/country/us/budget")?.id)
@@ -105,7 +121,7 @@ class DockContractTest {
   @Test fun theAppSectionLeadsMoreAndSitsBesideTheGameRows() {
     val sheet = player.withApp(true).sheets.getValue("more")
     assertEquals("Everything", sheet.title)
-    assertEquals(listOf("Briefing", "Inbox", "Alerts", "Ask", "App settings", "Game home"), sheet.sections.first().links.map { it.label })
+    assertEquals(listOf("Briefing", "Inbox", "Phone alerts", "Ask", "App settings", "Game home"), sheet.sections.first().links.map { it.label })
     assertTrue(sheet.sections.first().links.all { it.icon != null && it.icon!!.width == 11 && it.icon!!.height == 11 })
   }
 

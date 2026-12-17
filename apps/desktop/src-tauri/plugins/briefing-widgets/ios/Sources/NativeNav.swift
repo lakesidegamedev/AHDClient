@@ -502,18 +502,50 @@ final class NativeNavController: NSObject {
     return true
   }
 
-  /// A game link that opened the app. Signed-out players land on the launcher.
-  /// False means the webview is not ready yet.
+  /// Keep the shared destination out of login requests and provider callbacks.
   func openLink(_ path: String) -> Bool {
     guard let webView, let current = webView.url, current.absoluteString != "about:blank" else { return false }
     model.close()
-    guard !(BriefingStore.session() ?? "").isEmpty else {
-      if let url = URL(string: Self.launcher) { webView.load(URLRequest(url: url)) }
-      return true
+    let destination: String
+    if (BriefingStore.session() ?? "").isEmpty {
+      guard let encoded = path.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return false }
+      destination = "/login#shared=" + encoded
+    } else {
+      destination = path
     }
-    // The link names the live site, so it opens there even from the sandbox.
-    if let url = URL(string: Self.site + path) { webView.load(URLRequest(url: url)) }
+    guard let url = URL(string: Self.site + destination) else { return false }
+    if current.host?.lowercased() == Self.sandboxHost {
+      guard let presenter = topController(), !(presenter is UIAlertController) else { return false }
+      let german = layoutLocale == "de"
+      let alert = UIAlertController(
+        title: german ? "Link im Mehrspielermodus öffnen?" : "Open this link in Multiplayer?",
+        message: german ? "Du verlässt die Sandbox." : "This will leave the Sandbox.",
+        preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: german ? "Abbrechen" : "Cancel", style: .cancel))
+      alert.addAction(UIAlertAction(title: german ? "Öffnen" : "Open", style: .default) { [weak webView] _ in
+        webView?.load(URLRequest(url: url))
+      })
+      presenter.present(alert, animated: true)
+    } else {
+      webView.load(URLRequest(url: url))
+    }
     return true
+  }
+
+  func showLinkFailure(_ url: URL) {
+    var presenter = topController() ?? UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
+      .first { $0.isKeyWindow }?.rootViewController
+    while let next = presenter?.presentedViewController { presenter = next }
+    let german = layoutLocale == "de"
+    let alert = UIAlertController(
+      title: german ? "Der Link konnte nicht geöffnet werden" : "Couldn’t open this link",
+      message: url.absoluteString, preferredStyle: .alert)
+    alert.addAction(UIAlertAction(title: german ? "Kopieren" : "Copy link", style: .default) { _ in
+      UIPasteboard.general.string = url.absoluteString
+    })
+    alert.addAction(UIAlertAction(title: german ? "Schließen" : "Dismiss", style: .cancel))
+    presenter?.present(alert, animated: true)
   }
 
   /// A row in a sheet or the status: a game page, never anything off the site.
@@ -663,7 +695,9 @@ final class NativeNavController: NSObject {
       safari.preferredControlTintColor = .white
       topController()?.present(safari, animated: true)
     } else {
-      UIApplication.shared.open(url)
+      UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+        if !opened { self?.showLinkFailure(url) }
+      }
     }
   }
 
@@ -808,6 +842,7 @@ final class NativeNavController: NSObject {
         let changed = first || locale != self.layoutLocale
         self.localeKnown = true
         self.layoutLocale = locale
+        self.model.menuGerman = locale == "de"
         if changed && self.layoutAccount != nil {
           self.reapplyLayout(strict: first)
           self.refreshLayout(maxAge: 0)

@@ -396,7 +396,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       val site = siteOrigin()
       when {
         link.app == AppAction.BRIEFING -> { pendingTopLevel = null; webView.loadUrl("$LAUNCHER?screen=briefing") }
-        link.app == AppAction.INBOX -> loadTopLevel("$site/notifications")
+        link.app == AppAction.INBOX -> webView.loadUrl("$site/notifications")
         link.app == AppAction.ALERTS -> NativeAlerts.showManager(activity)
         link.app == AppAction.UPDATE -> AppUpdate.available(activity)?.let { AppUpdate.openPage(activity, it) }
         link.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
@@ -418,7 +418,13 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     try {
       activity.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-      // No browser or mail app on the phone: nothing to open.
+      android.app.AlertDialog.Builder(activity).setTitle(Texts.s(R.string.link_unavailable))
+        .setMessage(safe)
+        .setPositiveButton(android.R.string.copy) { _, _ ->
+          activity.getSystemService(android.content.ClipboardManager::class.java)
+            ?.setPrimaryClip(android.content.ClipData.newPlainText("Link", safe))
+        }
+        .setNegativeButton(android.R.string.cancel, null).show()
     }
   }
 
@@ -427,7 +433,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val origin = siteOrigin()
     DockSearchSheet(activity, origin, ::onOpenPath) { query ->
       val uri = Uri.parse(origin).buildUpon().path("/search").appendQueryParameter("q", query).build()
-      loadTopLevel(uri.toString())
+      webView.loadUrl(uri.toString())
     }.show()
   }
 

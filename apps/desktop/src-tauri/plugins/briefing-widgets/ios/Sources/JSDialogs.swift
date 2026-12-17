@@ -33,6 +33,20 @@ final class JSDialogDelegate: NSObject, WKUIDelegate {
     return super.forwardingTarget(for: aSelector)
   }
 
+  // Keep user-tapped new-window links inside the normal navigation policy.
+  func webView(
+    _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+    for action: WKNavigationAction, windowFeatures: WKWindowFeatures
+  ) -> WKWebView? {
+    guard action.targetFrame == nil, action.navigationType == .linkActivated,
+      action.sourceFrame.isMainFrame, action.request.httpMethod == "GET",
+      let url = action.request.url, let scheme = url.scheme?.lowercased(),
+      ["https", "http", "mailto"].contains(scheme), url.user == nil, url.password == nil
+    else { return nil }
+    webView.load(action.request)
+    return nil
+  }
+
   func webView(
     _ webView: WKWebView,
     runJavaScriptAlertPanelWithMessage message: String,

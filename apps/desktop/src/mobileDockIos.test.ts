@@ -106,12 +106,15 @@ describe("iOS dock source contract", () => {
     expect(nav).toContain("DockLayoutCache.load(key: layoutKey())");
   });
 
-  it("puts the app section first in More and badges the More tab", () => {
+  it("keeps site links and badges alongside the More shortcuts", () => {
     expect(view).toContain('tab.id == "more" ? max(model.badge, tab.badge) : tab.badge');
-    expect(view.indexOf("ForEach(Array(appRows.enumerated())")).toBeLessThan(
-      view.indexOf("ForEach(sections)"),
-    );
-    for (const label of ["Briefing", "Inbox", "Ask", "Settings", "Game home"])
+    expect(view.indexOf("if isMore { shortcuts(links) }")).toBeLessThan(view.indexOf("ForEach(isMore ? links.remaining : sections)"));
+    expect(view.indexOf("ForEach(isMore ? links.remaining : sections)")).toBeLessThan(view.indexOf("appRow(.launcher,"));
+    expect(core).toContain('link.id == "profile" && link.href == "/profile"');
+    expect(core).toContain('link.id == "settings" && link.href == "/settings"');
+    expect(view).toContain("if model.signedIn { appRow(.alerts");
+    expect(nav).toContain('Self.launcher + "?screen=settings"');
+    for (const label of ["Play", "Briefing", "Inbox", "Help", "Ask", "Game settings", "App settings", "Phone alerts", "Game home"])
       expect(view).toContain(`"${label}"`);
   });
 });
@@ -197,7 +200,8 @@ describe("iOS dock fix round contract", () => {
 
   it("opens external rows outside the webview, never through webView.load", () => {
     expect(nav).toContain("SFSafariViewController(url: url)");
-    expect(nav).toContain("UIApplication.shared.open(url)");
+    expect(nav).toContain("UIApplication.shared.open(url, options: [:])");
+    expect(nav).toContain("if !opened { self?.showLinkFailure(url) }");
     expect(nav).toContain("guard DockExternal.url(url.absoluteString) != nil");
     expect(core).toContain(
       '"wiki.ahousedividedgame.com", "discord.gg", "www.patreon.com", "lakesidegames.net", "docs.lakesidegames.net"',
@@ -502,7 +506,7 @@ describe("iOS alerts", () => {
   });
 
   it("has an Alerts row in More and a preview state for the sheet", () => {
-    expect(view).toContain('label: "Alerts"');
+    expect(view).toContain('"Phone alerts"');
     expect(nav).toContain("case .alerts:");
     expect(dock).toContain('"alerts"');
     expect(nav).toContain('state == "alerts"');
@@ -591,9 +595,15 @@ describe("iOS game links", () => {
     expect(links).toContain("application:continueUserActivity:restorationHandler:");
   });
 
-  it("opens through the dock and sends signed-out players to the launcher", () => {
+  it("offers a signed-out game link on the site without changing the authentication callback", () => {
     expect(nav).toContain("func openLink");
-    expect(nav).toMatch(/func openLink[\s\S]*session\(\) \?\? ""\)\.isEmpty[\s\S]*Self\.launcher/);
+    expect(nav).toContain('destination = "/login#shared=" + encoded');
+    expect(nav).toContain("path.addingPercentEncoding");
+    expect(links).toContain("parts.percentEncodedFragment");
+    expect(nav).toContain("current.host?.lowercased() == Self.sandboxHost");
+    expect(nav).toContain("Open this link in Multiplayer?");
+    expect(links).toContain("NativeNavController.shared.showLinkFailure(url)");
+    expect(read("JSDialogs.swift")).toContain("action.navigationType == .linkActivated");
   });
 
   it("adds the entitlement to the app and the capability to the App ID", () => {

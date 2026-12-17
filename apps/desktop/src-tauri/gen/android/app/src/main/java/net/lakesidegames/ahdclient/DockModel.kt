@@ -98,15 +98,13 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
   }
 
   /**
-   * The model with the app's own section first in the More sheet: Briefing,
-   * Inbox and Alerts (only when signed in), Ask and Back to launcher. The More tab is
-   * the one whose sheet key is "more". The game's own Notifications link is
-   * dropped there: the app's Inbox row opens the same page.
+   * Attach app-only actions to More. The authenticated Inbox replaces the game
+   * notifications row. forDisplay groups the rows without changing the source.
    */
   fun withApp(signedIn: Boolean, update: String? = null): DockModel {
     val existing = sheets["more"]
     val game = existing?.sections.orEmpty().mapNotNull { section ->
-      val links = section.links.filter { it.id != DUPLICATE_INBOX_ID }
+      val links = section.links.filter { !signedIn || it.id != DUPLICATE_INBOX_ID }
       if (links.isEmpty()) null else if (links.size == section.links.size) section else DockSection(section.id, section.title, links)
     }
     val sections = listOf(appSection(signedIn, update, fromGame)) + game
@@ -269,7 +267,7 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
       if (update != null) links.add(DockLink("app-update", Texts.s(R.string.dock_update, update), null, UPDATE_ICON, AppAction.UPDATE))
       if (fromGame) links.add(DockLink("app-briefing", Texts.s(R.string.dock_briefing), null, BRIEFING_ICON, AppAction.BRIEFING))
       if (signedIn) links.add(DockLink("app-inbox", Texts.s(R.string.dock_inbox), null, INBOX_ICON, AppAction.INBOX))
-      if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_alerts), null, ALERTS_ICON, AppAction.ALERTS))
+      if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_phone_alerts), null, ALERTS_ICON, AppAction.ALERTS))
       if (fromGame) links.add(DockLink("app-ask", Texts.s(R.string.dock_ask), null, ASK_ICON, AppAction.ASK))
       val settingsLabel = if (fromGame) R.string.dock_app_settings else R.string.dock_settings
       links.add(DockLink("app-settings", Texts.s(settingsLabel), null, SETTINGS_ICON, AppAction.SETTINGS))
@@ -356,5 +354,30 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
              {"id":"support","label":"Email support","href":"mailto:admin@ahousedividedgame.com","external":true,"icon":{"grid":$G_BOOK}},
              {"id":"privacy","label":"Privacy","href":"/privacy"}]}]}}}
     """.trimIndent()
+  }
+}
+
+/** Only More has app actions. Promote known site links without manufacturing routes or losing role-specific rows. */
+fun DockSheet.forDisplay(): List<DockSection> {
+  val app = sections.firstOrNull()?.links ?: return sections
+  if (app.isEmpty() || app.any { it.app == null }) return sections
+  val game = sections.drop(1)
+  val site = game.flatMap { it.links }
+  val profile = site.firstOrNull { it.id == "profile" && it.href == "/profile" }
+  val gameSettings = site.firstOrNull { it.id == "settings" && it.href == "/settings" }
+  val play = listOfNotNull(profile) + app.filter { it.app == AppAction.INBOX } + app.filter { it.app == AppAction.BRIEFING }
+  val help = app.filter { it.app == AppAction.ASK }
+  val settings = listOfNotNull(gameSettings?.copy(label = Texts.s(R.string.dock_game_settings))) +
+    app.filter { it.app == AppAction.SETTINGS } + app.filter { it.app == AppAction.ALERTS || it.app == AppAction.UPDATE }
+  val home = app.filter { it.app == AppAction.LAUNCHER }
+  return buildList {
+    if (play.isNotEmpty()) add(DockSection("app-play", Texts.s(R.string.dock_play_title), play))
+    if (help.isNotEmpty()) add(DockSection("app-help", Texts.s(R.string.dock_help_title), help))
+    if (settings.isNotEmpty()) add(DockSection("app-settings", if (game.isEmpty()) "" else Texts.s(R.string.dock_settings), settings))
+    for (section in game) {
+      val rest = section.links.filterNot { it === profile || it === gameSettings }
+      if (rest.isNotEmpty()) add(section.copy(links = rest))
+    }
+    if (home.isNotEmpty()) add(DockSection("app-home", "", home))
   }
 }

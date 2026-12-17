@@ -600,7 +600,7 @@ class NativeDock(context: Context, private val listener: Listener) : FrameLayout
       if (compactStatus != null && menu.sections.any { section -> section.links.any { it.app != null } }) {
         statusSpecs(compactStatus).firstOrNull { it.key == "turn" }?.let { entries.add(Entry.Row(it)) }
       }
-      menu.sections.forEachIndexed { sectionIndex, section ->
+      menu.forDisplay().forEachIndexed { sectionIndex, section ->
         if (section.title.isNotEmpty()) entries.add(Entry.Heading("section-$sectionIndex-${section.id}", section.title))
         section.links.forEachIndexed { linkIndex, link ->
           val count = if (link.app == AppAction.INBOX) unread else link.badge
