@@ -29,7 +29,13 @@
     <string name="dock_inbox">Posteingang</string>
     <string name="dock_alerts">Benachrichtigungen</string>
     <string name="dock_ask">Ask</string>
-    <string name="dock_launcher">Zurück zum Launcher</string>
+    <string name="dock_launcher">Spielstartseite</string>
+    <string name="dock_settings">Einstellungen</string>
+    <string name="dock_app_settings">App-Einstellungen</string>
+    <string name="dock_play_title">Spielen</string>
+    <string name="dock_help_title">Hilfe</string>
+    <string name="dock_game_settings">Spieleinstellungen</string>
+    <string name="dock_phone_alerts">Handy-Benachrichtigungen</string>
     <string name="dock_game">Spiel</string>
     <string name="dock_more">Mehr</string>
     <string name="dock_funds">Wahlkampfgelder</string>

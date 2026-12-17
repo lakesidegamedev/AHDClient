@@ -110,20 +110,21 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
   const t = useT();
   const tRef = useRef(t);
   tRef.current = t;
-  // The in-game menu's Briefing item returns to the launcher with
-  // ?screen=briefing (mobile.rs). Consumed once so a reload lands home.
-  const [screen, setScreen] = useState<Screen>(() => {
-    if (!mobile || new URLSearchParams(location.search).get("screen") !== "briefing") return "launcher";
-    history.replaceState(null, "", location.pathname);
-    return "briefing";
-  });
+  // Consume the requested phone screen once so a reload lands home.
+  const [screen, setScreen] = useState<Screen>(() =>
+    mobile && new URLSearchParams(location.search).get("screen") === "briefing" ? "briefing" : "launcher",
+  );
   // The phone tab bar reads the page address to highlight Briefing or More,
   // so the Briefing screen marks itself with #briefing. A reload still lands
   // on the launcher: only ?screen=briefing opens the briefing.
   useEffect(() => {
     if (!mobile) return;
     const wanted = screen === "briefing" ? "#briefing" : "";
-    if (location.hash !== wanted) history.replaceState(null, "", location.pathname + location.search + wanted);
+    const url = new URL(location.href);
+    const requestedScreen = url.searchParams.get("screen");
+    if (requestedScreen === "briefing" || requestedScreen === "settings") url.searchParams.delete("screen");
+    url.hash = wanted;
+    if (url.href !== location.href) history.replaceState(null, "", url);
   }, [screen]);
   const [allWorlds, setAllWorlds] = useState<WorldMeta[]>([]);
   const [info, setInfo] = useState<GameInfo>(IDLE);
@@ -187,7 +188,9 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
   const [signingOut, setSigningOut] = useState(false);
   const [accountChecked, setAccountChecked] = useState(false);
   const [embedded, setEmbedded] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(() =>
+    mobile && new URLSearchParams(location.search).get("screen") === "settings",
+  );
   // Check for updates on every screen for as long as the app stays open.
   useEffect(() => (mobile ? undefined : startUpdateSchedule()), []);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);

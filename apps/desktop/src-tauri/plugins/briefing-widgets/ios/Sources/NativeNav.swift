@@ -474,6 +474,8 @@ final class NativeNavController: NSObject {
       return
     case .launcher:
       if let url = URL(string: Self.launcher) { webView.load(URLRequest(url: url)) }
+    case .settings:
+      if let url = URL(string: Self.launcher + "?screen=settings") { webView.load(URLRequest(url: url)) }
     }
     if let tab { select(tab.id) }
   }
@@ -672,6 +674,7 @@ final class NativeNavController: NSObject {
     if let account = layoutAccount { DockLayoutCache.clear(account: account) }
     LastGameStore.clear()
     layoutAccount = nil
+    model.signedIn = false
     layoutFetchedAt.removeAll()
     model.setLayout(nil)
     NativeAlerts.shared.cancelReminder()
@@ -812,6 +815,7 @@ final class NativeNavController: NSObject {
     if let old = layoutAccount { DockLayoutCache.clear(account: old) }
     if next == nil || layoutAccount != nil { LastGameStore.clear() }
     layoutAccount = next
+    model.signedIn = next != nil
     layoutFetchedAt.removeAll()
     if next == nil || localeKnown { reapplyLayout(strict: true) }
     if next != nil { refreshLayout(maxAge: 0) }
@@ -834,6 +838,7 @@ final class NativeNavController: NSObject {
         let changed = first || locale != self.layoutLocale
         self.localeKnown = true
         self.layoutLocale = locale
+        self.model.menuGerman = locale == "de"
         if changed && self.layoutAccount != nil {
           self.reapplyLayout(strict: first)
           self.refreshLayout(maxAge: 0)
@@ -897,6 +902,7 @@ final class NativeNavController: NSObject {
     }
     let signedOut = state == "signedout" || state == "briefing"
     model.setLayout(signedOut ? nil : DockFixture.layout)
+    model.signedIn = !signedOut
     // The strip lives on game pages, so the strip states show a stand-in game
     // page, not the launcher the app opened on.
     if !signedOut, let webView {

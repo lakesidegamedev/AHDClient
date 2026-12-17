@@ -397,6 +397,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         link.app == AppAction.UPDATE -> AppUpdate.available(activity)?.let { AppUpdate.openPage(activity, it) }
         link.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
         link.app == AppAction.LAUNCHER -> { pendingTopLevel = null; webView.loadUrl(LAUNCHER) }
+        link.app == AppAction.SETTINGS -> { pendingTopLevel = null; webView.loadUrl("$LAUNCHER?screen=settings") }
         // Wiki, Discord, Patreon, support mail: outside the game WebView, never loaded in it.
         link.external -> openExternal(link.href)
         else -> DockModel.safePath(link.href)?.let { loadTopLevel(site + it) }

@@ -38,6 +38,8 @@ extension DockTabs {
 // MARK: - Model
 
 final class DockModel: ObservableObject {
+  @Published var signedIn = false
+  @Published var menuGerman = false
   @Published private(set) var layout: DockLayout?
   @Published private(set) var tabs: [DockTab] = DockTabs.fallback
   /// The tab the current page belongs to.
