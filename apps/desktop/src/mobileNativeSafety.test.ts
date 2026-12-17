@@ -53,7 +53,7 @@ describe("mobile native companion safety", () => {
     for (const tab of ["Game", "Briefing", "Inbox", "Ask", "More"]) {
       expect(nav).toContain(`R.string.${keys[tab]}`);
       expect(strings).toContain(`<string name="${keys[tab]}">${tab}</string>`);
-      expect(ios).toContain(`label: "${tab}"`);
+      expect(ios).toContain(tab === "Inbox" ? '"Inbox", count: model.badge' : `label: "${tab}"`);
     }
     // Game home, Inbox, Briefing, Ask and Launcher were the menu's five items.
     for (const source of [nav, ios]) {
