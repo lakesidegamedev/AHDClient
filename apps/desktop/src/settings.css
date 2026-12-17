@@ -226,37 +226,248 @@ html[data-animations="off"] .client-toolbar-spinner { animation: none; }
 .client-toolbar-digest { max-height: min(720px, calc(100vh - 48px)); overflow: auto; }
 .client-toolbar-digest ul { margin: 0 0 12px; padding-left: 20px; line-height: 1.5; }
 .client-toolbar-count:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.client-settings-confirm-actions { display: inline-flex; flex: none; gap: 8px; align-items: center; }
+.client-settings-options input[type="checkbox"][role="switch"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border: 1px solid var(--border, #ffffff29);
+  border-radius: 999px;
+  background: #272a3b;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease;
+}
+.client-settings-options input[type="checkbox"][role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f5f5fa;
+  box-shadow: 0 1px 3px #0006;
+  transition: transform .18s ease;
+}
+.client-settings-options input[type="checkbox"][role="switch"]:checked {
+  border-color: var(--game-primary, #e51f2a);
+  background: var(--game-primary, #e51f2a);
+}
+.client-settings-options input[type="checkbox"][role="switch"]:checked::before {
+  transform: translateX(20px);
+}
+.client-support-control button.secondary {
+  border-color: var(--border, #ffffff29);
+  background: var(--panel-elevated, #232638);
+  color: var(--text, #f5f5fa);
+}
+
+.client-settings-backdrop.client-settings-mobile {
+  padding: 0;
+  place-items: stretch;
+  background: var(--bg);
+}
 .client-settings-mobile .client-settings-dialog {
-  border-color: var(--border);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
   background: var(--bg);
   color: var(--text);
 }
 .client-settings-mobile .client-settings-dialog > header {
-  padding-top: max(18px, env(safe-area-inset-top));
+  flex: none;
+  padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 14px max(18px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--border);
   background: var(--panel);
 }
 .client-settings-mobile .client-settings-dialog h2 {
-  font: 720 30px/1.1 system-ui, sans-serif;
-  letter-spacing: -.04em;
+  font: 720 26px/1.15 system-ui, sans-serif;
+  letter-spacing: -.03em;
+}
+.client-settings-mobile .client-settings-close {
+  width: 36px;
+  height: 36px;
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 20px;
+}
+.client-settings-mobile .client-settings-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
 }
 .client-settings-mobile .client-settings-section {
-  border-color: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 14px;
   background: var(--panel);
+  overflow: hidden;
+}
+.client-settings-mobile .client-settings-section-heading {
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--border);
 }
 .client-settings-mobile .client-settings-section-heading h3 {
+  margin: 0;
+  font: 700 11px/1.2 system-ui, sans-serif;
+  letter-spacing: .09em;
   color: var(--game-primary-ink);
 }
-.client-settings-mobile .client-settings-row small {
+.client-settings-mobile .client-settings-options {
+  padding: 0 16px;
+}
+.client-settings-mobile .client-settings-options label.client-settings-row {
+  padding: 14px 0;
+  gap: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.client-settings-mobile .client-settings-options label.client-settings-row:last-child {
+  border-bottom: 0;
+}
+.client-settings-mobile .client-settings-row strong {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.client-settings-mobile .client-settings-row small,
+.client-settings-mobile .client-support-control small {
   color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.client-settings-mobile .client-settings-row select {
+  min-width: 118px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-color: var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+.client-settings-mobile .client-settings-section .client-support-control,
+.client-settings-mobile .client-settings-advanced .client-support-control {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+.client-settings-mobile .client-settings-section .client-support-control:last-child,
+.client-settings-mobile .client-settings-advanced .client-support-control:last-child {
+  border-bottom: 0;
+}
+.client-settings-mobile .client-support-control > div {
+  min-width: 0;
+  gap: 3px;
+}
+.client-settings-mobile .client-support-control strong {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.client-settings-mobile .client-push-control {
+  gap: 0;
+}
+.client-settings-mobile .client-push-status {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.client-settings-mobile .client-push-detail {
+  background: transparent;
+  padding: 8px 0 10px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+.client-settings-mobile .client-settings-advanced {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.client-settings-mobile .client-settings-advanced > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  padding: 14px 16px;
+  color: var(--text-soft);
+  font: 700 12px/1.2 system-ui, sans-serif;
+  letter-spacing: .08em;
+}
+.client-settings-mobile .client-settings-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.client-settings-mobile .client-settings-advanced > summary::after {
+  content: "▾";
+  font-size: 14px;
+  transition: transform .18s ease;
+}
+.client-settings-mobile .client-settings-advanced[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+.client-settings-mobile .client-settings-advanced[open] > summary::after {
+  transform: rotate(180deg);
+}
+.client-settings-mobile .client-settings-advanced .client-support-control {
+  padding-left: 16px;
+  padding-right: 16px;
 }
 .client-settings-mobile .client-settings-dialog > footer {
+  flex: none;
   justify-content: space-between;
+  align-items: center;
+  padding: 12px max(18px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  border-top: 1px solid var(--border);
   color: var(--text-soft);
   background: var(--panel);
+  font-size: 13px;
 }
 .client-settings-mobile .client-settings-dialog > footer button,
 .client-settings-mobile .client-support-control button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font: 600 14px/1.2 system-ui, sans-serif;
+  transition: transform .12s ease, opacity .12s ease;
+}
+.client-settings-mobile .client-settings-dialog > footer button,
+.client-settings-mobile .client-support-control button:not(.secondary) {
   border-color: var(--game-primary);
   background: var(--game-primary);
   color: #fff;
+}
+.client-settings-mobile .client-support-control button.secondary {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+.client-settings-mobile .client-settings-dialog button:active {
+  transform: scale(0.97);
+  opacity: .9;
 }

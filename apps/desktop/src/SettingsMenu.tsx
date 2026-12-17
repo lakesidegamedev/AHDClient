@@ -167,7 +167,7 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
             </Section>
           )}
           <Section id="client-settings-support" title={t("settings.support")}>
-            <div className="client-support-control"><div><strong>{t("settings.problem")}</strong><small>{t("settings.problemDetail")}</small></div><button type="button" onClick={onReportIssue}>{t("settings.reportProblem")}</button></div>
+            <div className="client-support-control"><div><strong>{t("settings.problem")}</strong><small>{t("settings.problemDetail")}</small></div><button type="button" className="secondary" onClick={onReportIssue}>{t("settings.reportProblem")}</button></div>
           </Section>
           <details className="client-settings-advanced">
             <summary>{t("settings.advanced")}</summary>
@@ -181,19 +181,19 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
                 />
               )}
             </div>
-            <div className="client-support-control"><div><strong>{t("settings.diagnostics")}</strong><small>{t("settings.diagnosticsDetail")}</small></div><button type="button" onClick={onOpenDiagnostics}>{t("settings.open")}</button></div>
+            <div className="client-support-control"><div><strong>{t("settings.diagnostics")}</strong><small>{t("settings.diagnosticsDetail")}</small></div><button type="button" className="secondary" onClick={onOpenDiagnostics}>{t("settings.open")}</button></div>
             <div className="client-support-control">
               <div>
                 <strong>{t("settings.reset")}</strong>
                 <small role={resetError ? "alert" : undefined}>{resetError ? t("settings.resetError") : confirmReset ? t("settings.resetConfirm") : t("settings.resetDetail")}</small>
               </div>
               {confirmReset ? (
-                <span>
-                  <button type="button" onClick={() => void reset()}>{t("settings.resetYes")}</button>{" "}
+                <span className="client-settings-confirm-actions">
+                  <button type="button" onClick={() => void reset()}>{t("settings.resetYes")}</button>
                   <button type="button" className="secondary" onClick={() => setConfirmReset(false)}>{t("common.cancel")}</button>
                 </span>
               ) : (
-                <button type="button" onClick={() => setConfirmReset(true)}>{t("settings.resetButton")}</button>
+                <button type="button" className="secondary" onClick={() => setConfirmReset(true)}>{t("settings.resetButton")}</button>
               )}
             </div>
           </details>
