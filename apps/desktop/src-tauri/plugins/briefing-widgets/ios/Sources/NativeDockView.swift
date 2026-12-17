@@ -95,12 +95,28 @@ struct DockView: View {
     .background(surfaceBackground)
     .clipShape(RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
     .overlay(RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous).stroke(palette.hairline, lineWidth: 1))
+    .overlay(alignment: .top) {
+      LinearGradient(
+        colors: [Color.white.opacity(palette.light ? 0.55 : 0.22), .clear],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .frame(height: 28)
+      .clipShape(RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
+      .allowsHitTesting(false)
+    }
     .shadow(color: Color.black.opacity(0.35), radius: 16, x: 0, y: 6)
   }
 
-  private var surfaceBackground: some View {
-    RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous)
-      .fill(palette.base)
+  @ViewBuilder private var surfaceBackground: some View {
+    if #available(iOS 26.0, *) {
+      Color.clear
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
+    } else {
+      RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous)
+        .fill(palette.base.opacity(0.55))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
+    }
   }
 
   private func scrim(_ progress: CGFloat) -> some View {

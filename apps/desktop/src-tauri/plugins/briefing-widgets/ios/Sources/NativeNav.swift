@@ -1,4 +1,5 @@
 import Combine
+import Foundation
 import SafariServices
 import SwiftUI
 import WidgetKit
@@ -13,10 +14,10 @@ import WebKit
 /// whatever page the webview is on, however the player got there. The dock
 /// itself is SwiftUI (NativeDock*.swift).
 ///
-/// The webview is moved into a host view and ends where the dock begins, so
-/// the page ends above the dock at every inset. The dock layer covers the
-/// host but only takes touches on the dock, or everywhere while a panel is
-/// open. The host is also where hardware keyboard shortcuts live: it sits in
+/// The webview is moved into a host view and runs the full height behind the
+/// floating dock, with its bottom content inset keeping the page scrollable
+/// clear of it. The dock layer covers the host but only takes touches on the
+/// dock, or everywhere while a panel is open. The host is also where hardware keyboard shortcuts live: it sits in
 /// the responder chain above the webview, so Cmd+1 to Cmd+5 (the dock's tabs,
 /// left to right) work while a page field has focus. iPad uses the same dock,
 /// centered with a maximum width.
@@ -105,9 +106,10 @@ final class NativeNavController: NSObject {
     webView.translatesAutoresizingMaskIntoConstraints = false
     host.addSubview(webView)
 
-    // The slot is the strip of screen the dock owns; the page ends above it.
-    // Its height follows what the dock reports, so the strip appearing on a
-    // game page or the sheet's base growing with Dynamic Type moves the page.
+    // The slot marks the strip of screen the dock floats over. The page runs
+    // full height behind the dock and gets the height as a bottom content
+    // inset, so content shows around and through the glass while still
+    // scrolling clear of it. The slot anchors the load bar above the dock.
     let slot = UILayoutGuide()
     host.addLayoutGuide(slot)
     let slotHeight = slot.heightAnchor.constraint(equalToConstant: model.slotHeight)
@@ -132,7 +134,7 @@ final class NativeNavController: NSObject {
     if let owner { hosting.didMove(toParent: owner) }
     self.hosting = hosting
 
-    // The page ends at the top of the slot, which is the top of the dock.
+    // The page fills the host behind the floating dock.
     NSLayoutConstraint.activate([
       slot.leadingAnchor.constraint(equalTo: host.leadingAnchor),
       slot.trailingAnchor.constraint(equalTo: host.trailingAnchor),
@@ -141,7 +143,7 @@ final class NativeNavController: NSObject {
       webView.topAnchor.constraint(equalTo: host.topAnchor),
       webView.leadingAnchor.constraint(equalTo: host.leadingAnchor),
       webView.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-      webView.bottomAnchor.constraint(equalTo: slot.topAnchor),
+      webView.bottomAnchor.constraint(equalTo: host.bottomAnchor),
       container.topAnchor.constraint(equalTo: host.topAnchor),
       container.bottomAnchor.constraint(equalTo: host.bottomAnchor),
       container.leadingAnchor.constraint(equalTo: host.leadingAnchor),
@@ -154,6 +156,8 @@ final class NativeNavController: NSObject {
     self.host = host
     host.layoutIfNeeded()
     homeInsetChanged()
+    moveSlot(to: model.slotHeight)
+    loadView.onSettled = { [weak self] in self?.applyDockInset() }
     loadView.install(in: host, webView: webView, above: slot.topAnchor) { [weak self] in
       self?.perform(.launcher)
     }
@@ -273,12 +277,53 @@ final class NativeNavController: NSObject {
 
   private func moveSlot(to height: CGFloat) {
     slotConstraint?.constant = height
+    if let webView {
+      webView.scrollView.contentInset.bottom = height
+      webView.scrollView.verticalScrollIndicatorInsets.bottom = height
+    }
+    applyDockInset()
     guard let host else { return }
     if model.reduceMotion {
       host.layoutIfNeeded()
       return
     }
     UIView.animate(withDuration: 0.28, delay: 0, options: [.beginFromCurrentState, .curveEaseInOut]) { host.layoutIfNeeded() }
+  }
+
+  /// Keeps the page's bottom padding in step with the floating dock height.
+  private func applyDockInset() {
+    guard let webView else { return }
+    let height = max(0, model.slotHeight)
+    let script = "document.documentElement.style.setProperty('--native-dock-height','\(String(format: "%.1f", height))px')"
+    webView.evaluateJavaScript(script, completionHandler: nil)
+  }
+
+  /// Opens a game page in place through the page's router when the bridge is
+  /// ready, so the game does not reload and flash its loading screen. A full
+  /// load is the fallback on first entry or an older page.
+  private func navigate(_ url: URL) {
+    guard let webView else { return }
+    if let current = webView.url, current.scheme == "https", url.scheme == "https",
+       current.host == url.host, let components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+      var path = components.percentEncodedPath
+      if path.isEmpty { path = "/" }
+      if let query = components.percentEncodedQuery, !query.isEmpty { path += "?" + query }
+      if let fragment = components.percentEncodedFragment, !fragment.isEmpty { path += "#" + fragment }
+      let quoted: String
+      if let data = try? JSONSerialization.data(withJSONObject: [path]),
+         let text = String(data: data, encoding: .utf8), text.count >= 2 {
+        quoted = String(text.dropFirst().dropLast())
+      } else {
+        quoted = "\"/\""
+      }
+      let script = "(function(){try{return !!(window.__ahdNavigate&&window.__ahdNavigate(\(quoted)))}catch(e){return false}})()"
+      webView.evaluateJavaScript(script) { [weak webView] result, _ in
+        let ok = (result as? Bool) ?? ((result as? NSNumber)?.boolValue ?? false)
+        if !ok { webView?.load(URLRequest(url: url)) }
+      }
+    } else {
+      webView.load(URLRequest(url: url))
+    }
   }
 
   // MARK: Page bridge
@@ -467,11 +512,11 @@ final class NativeNavController: NSObject {
       }
       // Back to the page the player was last reading; Game again goes home.
       let target = again ? URL(string: site + "/") : lastGameURL ?? URL(string: site + "/")
-      if let target { webView.load(URLRequest(url: target)) }
+      if let target { navigate(target) }
     case .briefing:
       if !again, let url = URL(string: Self.launcher + "?screen=briefing") { webView.load(URLRequest(url: url)) }
     case .inbox:
-      if let url = URL(string: site + "/notifications") { webView.load(URLRequest(url: url)) }
+      if let url = URL(string: site + "/notifications") { navigate(url) }
     case .ask:
       NativeAskController.shared.present()
       return
@@ -529,7 +574,7 @@ final class NativeNavController: NSObject {
       })
       presenter.present(alert, animated: true)
     } else {
-      webView.load(URLRequest(url: url))
+      navigate(url)
     }
     return true
   }
@@ -552,8 +597,8 @@ final class NativeNavController: NSObject {
 
   /// A row in a sheet or the status: a game page, never anything off the site.
   private func openGamePath(_ path: String) {
-    guard let webView, let safe = BriefingStore.gamePath(path), let url = URL(string: siteOrigin() + safe) else { return }
-    webView.load(URLRequest(url: url))
+    guard let safe = BriefingStore.gamePath(path), let url = URL(string: siteOrigin() + safe) else { return }
+    navigate(url)
   }
 
   private func forgetSearch() {
@@ -575,10 +620,9 @@ final class NativeNavController: NSObject {
         self.searchReturn = (query, Date().addingTimeInterval(300))
       }, open: { [weak self] path in
       self?.openGamePath(path)
-    }, allResults: { [weak webView] term in
-      if let url = DockSearchView.url(origin: origin, path: "search", query: term) {
-        webView?.load(URLRequest(url: url))
-      }
+    }, allResults: { [weak self] term in
+      guard let self, let url = DockSearchView.url(origin: origin, path: "search", query: term) else { return }
+      self.navigate(url)
     })
     let sheet = UIHostingController(rootView: content.environment(\.dockPalette, model.palette))
     searchSheet = sheet
@@ -649,6 +693,7 @@ final class NativeNavController: NSObject {
       if isGame { NativeAlerts.shared.clearDelivered(viewing: path) }
       model.close()
       pageMoved(url, path: path, isGame: isGame)
+      applyDockInset()
     }
     let strip = Self.showsStatus(on: url)
     if strip != model.onStripPage {

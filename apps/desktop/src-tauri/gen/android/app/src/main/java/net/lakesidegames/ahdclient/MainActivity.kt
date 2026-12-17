@@ -310,14 +310,14 @@ class MainActivity : TauriActivity() {
       }
     }
     CompanionSafety.run("mobile WebView insets") {
-      // Keep the page out from under the system bars, the tab bar and the
-      // keyboard. Both the launcher and the site draw their own headers and
-      // the site pins its character bar to the bottom, so nothing may sit
-      // behind any of them. Margins, not padding: a WebView keeps drawing its
-      // content under its own padding, which put the bottom bar under the
-      // three-button navigation (ticket 1462). One listener lays out both the
-      // WebView and the tab bar, so older Androids, which stop handing insets
-      // to siblings once one view consumes them, still place the bar.
+      // Keep the page out from under the system bars and the keyboard. Margins,
+      // not padding: a WebView keeps drawing its content under its own padding,
+      // which put the bottom bar under the three-button navigation (ticket 1462).
+      // The dock floats over the page, so the page keeps running behind it and
+      // gets its own bottom inset from the settings variable instead. One
+      // listener lays out both the WebView and the dock, so older Androids,
+      // which stop handing insets to siblings once one view consumes them,
+      // still place the dock.
       ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
         val bars = insets.getInsets(
           WindowInsetsCompat.Type.systemBars() or
@@ -325,14 +325,10 @@ class MainActivity : TauriActivity() {
         )
         val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
         val keyboard = ime.bottom > bars.bottom
-        val tabs = nav?.let { bar ->
+        nav?.let { bar ->
           CompanionSafety.get("dock layout", 0) { bar.layout(bars.left, bars.top, bars.right, bars.bottom, keyboard) }
-        } ?: 0
-        val bottom = when {
-          keyboard -> ime.bottom
-          tabs > 0 -> tabs
-          else -> bars.bottom
         }
+        val bottom = if (keyboard) ime.bottom else bars.bottom
         (view.layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
           if (params.leftMargin != bars.left || params.topMargin != bars.top ||
             params.rightMargin != bars.right || params.bottomMargin != bottom) {

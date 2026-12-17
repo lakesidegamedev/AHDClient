@@ -90,6 +90,7 @@ final class NativeLoadView: NSObject {
   private var hideWork: DispatchWorkItem?
   private var revealWork: DispatchWorkItem?
   private var failedURL: URL?
+  var onSettled: (() -> Void)?
   private var onBack: (() -> Void)?
   private var previewing = false
 
@@ -292,6 +293,7 @@ final class NativeLoadView: NSObject {
     if previewing { return }
     hideIndicator()
     setProgress(1)
+    onSettled?()
     let work = DispatchWorkItem { [weak self] in self?.bar.isHidden = true }
     hideWork = work
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)

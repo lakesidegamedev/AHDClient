@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import org.json.JSONObject
 
 /**
  * The phone dock, in place of the floating AHD button the site pages used to
@@ -101,6 +102,38 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
 
   private fun backToLauncher() {
     webView.loadUrl(LAUNCHER)
+  }
+
+  /**
+   * Sends the page's bottom inset to the game so content clears the floating
+   * dock while still showing behind and around it.
+   */
+  private fun syncPageInset() {
+    if (pageOf(webView.url) != Page.SITE) return
+    val px = dock.pageInset()
+    val js = "(function(){var d=window.devicePixelRatio||1;document.documentElement.style.setProperty('--native-dock-height',($px/d)+'px')})()"
+    webView.evaluateJavascript(js, null)
+  }
+
+  /**
+   * Opens a game page in place through the page's router when the bridge is
+   * ready, so the game does not reload and flash its loading screen. A full
+   * load is the fallback on the first entry or an older page.
+   */
+  private fun openGame(url: String) {
+    val target = Uri.parse(url)
+    val current = webView.url?.let { Uri.parse(it) }
+    if (current != null && pageOf(webView.url) == Page.SITE && current.host == target.host) {
+      val path = (target.encodedPath ?: "/") +
+        (target.encodedQuery?.takeIf { it.isNotEmpty() }?.let { "?$it" } ?: "") +
+        (target.encodedFragment?.takeIf { it.isNotEmpty() }?.let { "#$it" } ?: "")
+      val script = "(function(){try{return !!(window.__ahdNavigate&&window.__ahdNavigate(${JSONObject.quote(path)}))}catch(e){return false}})()"
+      webView.evaluateJavascript(script) { ok ->
+        if (ok != "true") webView.loadUrl(url)
+      }
+    } else {
+      webView.loadUrl(url)
+    }
   }
 
   private var page: Page? = null
@@ -197,6 +230,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.GET_WEB_VIEW_CLIENT)) return
     val current = WebViewCompat.getWebViewClient(webView)
     if (current is LoadWatchingClient) return
+    chrome.onPageFinished = { syncPageInset() }
     webView.setWebViewClient(LoadWatchingClient(current, chrome))
   }
 
@@ -404,8 +438,8 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
           if (pageOf(webView.url) != Page.LAUNCHER) webView.loadUrl(LAUNCHER)
         }
         // Back to the page the player was last reading; tapping Game again goes to the site's home page.
-        tab.id == "app-game" -> webView.loadUrl(if (again) "$site/" else lastGameUrl ?: "$site/")
-        tab.href != null -> DockModel.safePath(tab.href)?.let { webView.loadUrl(site + it) }
+        tab.id == "app-game" -> openGame(if (again) "$site/" else lastGameUrl ?: "$site/")
+        tab.href != null -> DockModel.safePath(tab.href)?.let { openGame(site + it) }
       }
     }
   }
@@ -416,7 +450,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       val site = siteOrigin()
       when {
         link.app == AppAction.BRIEFING -> { webView.loadUrl("$LAUNCHER?screen=briefing") }
-        link.app == AppAction.INBOX -> webView.loadUrl("$site/notifications")
+        link.app == AppAction.INBOX -> openGame("$site/notifications")
         link.app == AppAction.ALERTS -> NativeAlerts.showManager(activity)
         link.app == AppAction.UPDATE -> AppUpdate.available(activity)?.let { AppUpdate.openPage(activity, it) }
         link.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
@@ -424,7 +458,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         link.app == AppAction.SETTINGS -> { webView.loadUrl("$LAUNCHER?screen=settings") }
         // Wiki, Discord, Patreon, support mail: outside the game WebView, never loaded in it.
         link.external -> openExternal(link.href)
-        else -> DockModel.safePath(link.href)?.let { webView.loadUrl(site + it) }
+        else -> DockModel.safePath(link.href)?.let { openGame(site + it) }
       }
     }
   }
@@ -463,7 +497,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       onClose = { searchSheet = null },
       allResults = { query ->
         val uri = Uri.parse(origin).buildUpon().path("/search").appendQueryParameter("q", query).build()
-        webView.loadUrl(uri.toString())
+        openGame(uri.toString())
       })
     searchSheet?.show()
   }
@@ -472,12 +506,13 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     endPreview()
     CompanionSafety.run("dock status link") {
       val safe = BriefingWidgets.gamePath(path) ?: return@run
-      webView.loadUrl(siteOrigin() + safe)
+      openGame(siteOrigin() + safe)
     }
   }
 
   override fun onCollapsedHeightChanged() {
     ViewCompat.requestApplyInsets(webView)
+    syncPageInset()
   }
 
   override fun onExpandedChanged(expanded: Boolean) {
