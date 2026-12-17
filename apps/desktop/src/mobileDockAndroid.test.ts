@@ -333,6 +333,8 @@ describe("Android game links and shortcuts (2.11, A7)", () => {
     expect(main).toContain("BriefingWidgets.identity() == null");
     expect(main).toContain('"/login#shared=" + android.net.Uri.encode(linked)');
     expect(main).toContain("uri.encodedFragment");
+    expect(main).toContain("sharedGameLink = true");
+    expect(main).toContain("R.string.link_multiplayer");
     for (const section of ["actions", "portfolio", "wiki", "world"]) {
       expect(links).toContain('android:path="/' + section + '"');
     }

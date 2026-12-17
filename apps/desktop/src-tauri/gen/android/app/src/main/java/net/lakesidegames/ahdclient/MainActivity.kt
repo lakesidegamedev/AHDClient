@@ -128,12 +128,7 @@ class MainActivity : TauriActivity() {
       val destination = if (BriefingWidgets.identity() == null)
         "/login#shared=" + android.net.Uri.encode(linked)
       else linked
-      val open = { loadWhenReady(BriefingWidgets.ORIGIN + destination) }
-      if (gameView?.url?.let { android.net.Uri.parse(it).host } == "sandbox.ahousedividedgame.com") {
-        android.app.AlertDialog.Builder(this).setTitle(Texts.s(R.string.link_multiplayer))
-          .setPositiveButton(android.R.string.ok) { _, _ -> open() }
-          .setNegativeButton(android.R.string.cancel, null).show()
-      } else open()
+      loadWhenReady(BriefingWidgets.ORIGIN + destination, sharedGameLink = true)
       return
     }
     if (uri.scheme != "ahdclient") return
@@ -213,7 +208,7 @@ class MainActivity : TauriActivity() {
         uri.host == "sandbox.ahousedividedgame.com") &&
       uri.path == "/api/auth/discord/callback"
 
-  private fun loadWhenReady(url: String) {
+  private fun loadWhenReady(url: String, sharedGameLink: Boolean = false) {
     widgetNavigation?.let { widgetHandler.removeCallbacks(it) }
     var remaining = 100
     val navigate = object : Runnable {
@@ -222,8 +217,12 @@ class MainActivity : TauriActivity() {
           val view = gameView
           if (view != null && !view.url.isNullOrBlank() && view.url != "about:blank") {
             intent.data = null
-            view.loadUrl(url)
             widgetNavigation = null
+            if (sharedGameLink && android.net.Uri.parse(view.url.orEmpty()).host == "sandbox.ahousedividedgame.com") {
+              android.app.AlertDialog.Builder(this@MainActivity).setTitle(Texts.s(R.string.link_multiplayer))
+                .setPositiveButton(android.R.string.ok) { _, _ -> view.loadUrl(url) }
+                .setNegativeButton(android.R.string.cancel, null).show()
+            } else view.loadUrl(url)
           } else if (--remaining > 0) {
             widgetHandler.postDelayed(this, 100)
           } else {

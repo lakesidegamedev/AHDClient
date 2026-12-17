@@ -508,8 +508,38 @@ final class NativeNavController: NSObject {
       destination = path
     }
     guard let url = URL(string: Self.site + destination) else { return false }
-    webView.load(URLRequest(url: url))
+    if current.host?.lowercased() == Self.sandboxHost {
+      guard let presenter = topController(), !(presenter is UIAlertController) else { return false }
+      let german = layoutLocale == "de"
+      let alert = UIAlertController(
+        title: german ? "Link im Mehrspielermodus öffnen?" : "Open this link in Multiplayer?",
+        message: german ? "Du verlässt die Sandbox." : "This will leave the Sandbox.",
+        preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: german ? "Abbrechen" : "Cancel", style: .cancel))
+      alert.addAction(UIAlertAction(title: german ? "Öffnen" : "Open", style: .default) { [weak webView] _ in
+        webView?.load(URLRequest(url: url))
+      })
+      presenter.present(alert, animated: true)
+    } else {
+      webView.load(URLRequest(url: url))
+    }
     return true
+  }
+
+  func showLinkFailure(_ url: URL) {
+    var presenter = topController() ?? UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
+      .first { $0.isKeyWindow }?.rootViewController
+    while let next = presenter?.presentedViewController { presenter = next }
+    let german = layoutLocale == "de"
+    let alert = UIAlertController(
+      title: german ? "Der Link konnte nicht geöffnet werden" : "Couldn’t open this link",
+      message: url.absoluteString, preferredStyle: .alert)
+    alert.addAction(UIAlertAction(title: german ? "Kopieren" : "Copy link", style: .default) { _ in
+      UIPasteboard.general.string = url.absoluteString
+    })
+    alert.addAction(UIAlertAction(title: german ? "Schließen" : "Dismiss", style: .cancel))
+    presenter?.present(alert, animated: true)
   }
 
   /// A row in a sheet or the status: a game page, never anything off the site.
@@ -658,7 +688,9 @@ final class NativeNavController: NSObject {
       safari.preferredControlTintColor = .white
       topController()?.present(safari, animated: true)
     } else {
-      UIApplication.shared.open(url)
+      UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+        if !opened { self?.showLinkFailure(url) }
+      }
     }
   }
 

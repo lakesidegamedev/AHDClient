@@ -417,7 +417,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         .setMessage(safe)
         .setPositiveButton(android.R.string.copy) { _, _ ->
           activity.getSystemService(android.content.ClipboardManager::class.java)
-            .setPrimaryClip(android.content.ClipData.newPlainText("Link", safe))
+            ?.setPrimaryClip(android.content.ClipData.newPlainText("Link", safe))
         }
         .setNegativeButton(android.R.string.cancel, null).show()
     }

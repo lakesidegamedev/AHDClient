@@ -74,6 +74,9 @@ final class NativeLinkHandler: NSObject {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.flush() }
     } else {
       pending = nil
+      if let url = URL(string: NativeNavController.site + path) {
+        NativeNavController.shared.showLinkFailure(url)
+      }
     }
   }
 }
