@@ -24,19 +24,25 @@ describe("mobile native companion safety", () => {
     expect(activity).toContain("ViewCompat.requestApplyInsets(webView)");
   });
 
-  it("ends the Android WebView above the dock, and gives the page the room when the keyboard is up", () => {
+  it("floats the dock over the page, keeps content clear, and gives the page the room when the keyboard is up", () => {
     const activity = read(
       "../src-tauri/gen/android/app/src/main/java/net/lakesidegames/ahdclient/MainActivity.kt",
     );
     const nav = read("../src-tauri/gen/android/app/src/main/java/net/lakesidegames/ahdclient/NativeNav.kt");
     const dock = read("../src-tauri/gen/android/app/src/main/java/net/lakesidegames/ahdclient/NativeDock.kt");
-    // One insets listener places both views, so the dock never covers the
-    // game's fixed bottom status bar.
-    expect(activity).toMatch(/keyboard -> ime\.bottom\s+tabs > 0 -> tabs\s+else -> bars\.bottom/);
+    // The WebView runs behind the floating dock; the dock supplies its own
+    // bottom inset so content scrolls clear of it.
+    expect(activity).toContain("val bottom = if (keyboard) ime.bottom else bars.bottom");
     expect(activity).toContain('CompanionSafety.run("tab bar setup")');
-    expect(dock).toContain("reportedHeight = height + bottom");
+    expect(dock).toContain("val total = height + bottomMargin");
+    expect(dock).toContain("reportedHeight = total");
+    expect(dock).toContain("DOCK_SIDE_GAP_DP");
+    expect(dock).toContain("DOCK_BOTTOM_GAP_DP");
+    expect(dock).toContain("GLASS_ALPHA");
+    expect(dock).toContain("LinearGradient");
+    expect(dock).toContain("elevation = dp(12).toFloat()");
     expect(dock).toContain("return 0");
-    // A dock that never attached must not leave a gap under the page.
+    expect(nav).toContain("document.documentElement.style.setProperty('--native-dock-height'");
     expect(nav).toContain("if (dock.parent == null) return 0");
     expect(dock).toContain("ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets -> insets }");
   });
@@ -85,11 +91,20 @@ describe("mobile native companion safety", () => {
     expect(ios.indexOf("host.addSubview(container)")).toBeLessThan(ios.indexOf("let flag ="));
   });
 
+  it("floats the iOS dock over the page with a liquid glass surface and content inset", () => {
+    const nav = read("../src-tauri/plugins/briefing-widgets/ios/Sources/NativeNav.swift");
+    const view = read("../src-tauri/plugins/briefing-widgets/ios/Sources/NativeDockView.swift");
+    expect(nav).toContain("webView.scrollView.contentInset.bottom = height");
+    expect(nav).toContain("document.documentElement.style.setProperty('--native-dock-height'");
+    expect(view).toContain(".glassEffect(.regular");
+    expect(view).toContain(".ultraThinMaterial");
+  });
+
   it("attaches the iOS tab bar from the plugin with iPad keyboard shortcuts", () => {
     const plugin = read("../src-tauri/plugins/briefing-widgets/ios/Sources/BriefingWidgetsPlugin.swift");
     const ios = read("../src-tauri/plugins/briefing-widgets/ios/Sources/NativeNav.swift");
     expect(plugin).toContain("NativeNavController.shared.attach(webview)");
-    expect(ios).toContain("webView.bottomAnchor.constraint(equalTo: slot.topAnchor)");
+    expect(ios).toContain("webView.bottomAnchor.constraint(equalTo: host.bottomAnchor)");
     expect(ios).toContain("slot.bottomAnchor.constraint(equalTo: host.bottomAnchor)");
     expect(ios).toContain("UISelectionFeedbackGenerator");
     for (const input of ['"k"', '"r"', '"["', '"]"']) expect(ios).toContain(`input: ${input}`);

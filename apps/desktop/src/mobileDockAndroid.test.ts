@@ -146,6 +146,8 @@ describe("Android mobile dock (2.10.0)", () => {
   });
 
   it("preserves game history across dock taps and clears it when the session changes", () => {
+    expect(nav).toContain("window.__ahdNavigate");
+    expect(nav).toContain("private fun openGame(url: String)");
     expect(nav).not.toContain("pendingTopLevel");
     expect(nav).toContain("if (accountChanged) {\n      forgetSearch()");
     expect(nav).toContain("lastGameUrl = null\n        webView.clearHistory()");
@@ -251,7 +253,7 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(nav).toContain("Intent.ACTION_SENDTO");
     expect(nav).toContain("Intent.ACTION_VIEW");
     // The WebView loads game paths only.
-    expect(nav).toContain("else -> DockModel.safePath(link.href)?.let { webView.loadUrl(site + it) }");
+    expect(nav).toContain("else -> DockModel.safePath(link.href)?.let { openGame(site + it) }");
     for (const host of ["wiki.ahousedividedgame.com", "discord.gg", "www.patreon.com", "lakesidegames.net", "docs.lakesidegames.net"]) {
       expect(model).toContain(`"${host}"`);
     }

@@ -34,6 +34,8 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
   private var loading = false
   /** True while the page being loaded is a game page, the only place the bar belongs. */
   var onGamePage = false
+  /** Called after a main-frame load finishes, so the page can be given its dock inset. */
+  var onPageFinished: (() -> Unit)? = null
 
   private val progressPaint = Paint()
   private val bar = object : View(context) {
@@ -210,6 +212,7 @@ class LoadWatchingClient(private val inner: WebViewClient, private val chrome: L
   override fun onPageFinished(view: WebView, url: String) {
     inner.onPageFinished(view, url)
     CompanionSafety.run("load bar finish") { chrome.stopLoading() }
+    CompanionSafety.run("dock inset sync") { chrome.onPageFinished?.invoke() }
   }
 
   override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {

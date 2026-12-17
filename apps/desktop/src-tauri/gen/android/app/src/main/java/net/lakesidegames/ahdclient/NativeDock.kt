@@ -6,8 +6,11 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -27,6 +30,7 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
@@ -84,6 +88,9 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   }
 
   companion object {
+    private const val GLASS_ALPHA = 0xB8000000.toInt()
+    private const val DOCK_SIDE_GAP_DP = 10
+    private const val DOCK_BOTTOM_GAP_DP = 8
     private const val MAX_WIDTH_DP = 600
     private const val TAB_HEIGHT_DP = 56
     private const val STRIP_HEIGHT_DP = 48
@@ -122,8 +129,12 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   private var lastBottom = 0
   private var lastKeyboard = false
   private var reportedHeight = -1
+  private var pageInset = 0
 
   val expanded: Boolean get() = targetExpanded
+
+  /** Height the page keeps clear above its own bottom edge so content scrolls clear of the floating dock. */
+  fun pageInset(): Int = pageInset
 
   /** Animator duration scale 0 is the phone's "remove animations" switch. */
   private fun reducedMotion(): Boolean = try {
@@ -171,18 +182,30 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     if (keyboard) {
       if (targetExpanded) setExpanded(false, animate = false)
       visibility = View.GONE
+      if (pageInset != 0) {
+        pageInset = 0
+        post { listener.onCollapsedHeightChanged() }
+      }
       return 0
     }
     visibility = View.VISIBLE
-    panel.setPadding(left, 0, right, bottom)
     // The window's own width, which also holds in split screen; the display's until first layout.
     val available = if (width > 0) width else resources.displayMetrics.widthPixels
     // Tablets and unfolded foldables: the dock follows the page's full width instead of floating mid-screen.
     val wide = DockShortcuts.isWide(resources.configuration.screenWidthDp)
-    val width = if (wide) available else min(available, dp(MAX_WIDTH_DP))
-    (panel.layoutParams as LayoutParams).let { if (it.width != width) { it.width = width; panel.layoutParams = it } }
-    val inner = max(0, width - left - right)
-    val exact = MeasureSpec.makeMeasureSpec(inner, MeasureSpec.EXACTLY)
+    val sideGap = dp(DOCK_SIDE_GAP_DP)
+    val usable = max(0, available - left - right - sideGap * 2)
+    val width = if (wide) usable else min(usable, dp(MAX_WIDTH_DP))
+    val bottomGap = dp(DOCK_BOTTOM_GAP_DP)
+    val bottomMargin = bottom + bottomGap
+    (panel.layoutParams as LayoutParams).let {
+      if (it.width != width || it.bottomMargin != bottomMargin) {
+        it.width = width
+        it.bottomMargin = bottomMargin
+        panel.layoutParams = it
+      }
+    }
+    val exact = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
     val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
     tabRow.measure(exact, free)
     var height = tabRow.measuredHeight
@@ -190,9 +213,11 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       strip.measure(exact, free)
       height += strip.measuredHeight
     }
+    val total = height + bottomMargin
+    pageInset = height + bottomGap
     // The sheet's room depends on this height: a strip that just appeared must not leave it taller than the screen allows.
-    if (reportedHeight != height + bottom) requestLayout()
-    reportedHeight = height + bottom
+    if (reportedHeight != total) requestLayout()
+    reportedHeight = total
     return reportedHeight
   }
 
@@ -399,9 +424,13 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   // ---- drawing the surface -------------------------------------------------
 
   private inner class Panel(context: Context) : LinearLayout(context) {
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.card }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = (palette.card and 0xFFFFFF) or GLASS_ALPHA
+    }
+    private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = palette.border; style = Paint.Style.STROKE; strokeWidth = dp(1).toFloat()
+      color = (palette.border and 0xFFFFFF) or 0x4D000000
+      style = Paint.Style.STROKE; strokeWidth = dp(1).toFloat()
     }
     private val bounds = RectF()
     private val tracker: VelocityTracker = VelocityTracker.obtain()
@@ -416,13 +445,31 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     init {
       setWillNotDraw(false)
       clipChildren = false
+      outlineProvider = object : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+          outline.setRoundRect(0, 0, view.width, view.height, dp(22))
+        }
+      }
+      elevation = dp(12).toFloat()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+      super.onSizeChanged(w, h, oldw, oldh)
+      if (w > 0 && h > 0) {
+        sheen.shader = LinearGradient(
+          0f, 0f, 0f, h.toFloat(),
+          intArrayOf(0x47FFFFFF, 0x14FFFFFF, 0x00FFFFFF),
+          floatArrayOf(0f, 0.22f, 1f),
+          Shader.TileMode.CLAMP
+        )
+      }
     }
 
     override fun onDraw(canvas: Canvas) {
       val radius = dp(22).toFloat()
-      // The bottom corners hang below the screen edge, so only the top shows.
-      bounds.set(edge.strokeWidth / 2, edge.strokeWidth / 2, width - edge.strokeWidth / 2, height + radius)
+      bounds.set(edge.strokeWidth / 2, edge.strokeWidth / 2, width - edge.strokeWidth / 2, height - edge.strokeWidth / 2)
       canvas.drawRoundRect(bounds, radius, radius, fill)
+      canvas.drawRoundRect(bounds, radius, radius, sheen)
       canvas.drawRoundRect(bounds, radius, radius, edge)
     }
 

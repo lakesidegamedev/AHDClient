@@ -26,13 +26,16 @@ describe("iOS dock source contract", () => {
     expect(nav).toContain("NativeLauncherAppearance.apply(to: webView)");
     expect(nav).toContain("if !isGame { applyPalette(.standard) }");
     expect(nav).toContain("var page = NativeDockPreview.standInPage");
-    expect(view).toContain(".fill(palette.base)");
+    expect(view).toContain(".fill(palette.base.opacity(0.55))");
+    expect(view).toContain(".glassEffect(.regular");
     expect(view).toContain("selected ? palette.selection");
     expect(view).toContain(".foregroundColor(palette.badgeText)");
   });
 
   it("replaces the stock tab bar with the SwiftUI dock", () => {
     expect(nav).not.toContain("UITabBar");
+    expect(nav).toContain("window.__ahdNavigate");
+    expect(nav).toContain("private func navigate(_ url: URL)");
     expect(nav).toContain(
       "UIHostingController(rootView: DockView(model: model))",
     );

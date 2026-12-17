@@ -55,7 +55,7 @@ final class DockModel: ObservableObject {
   /// The panel on show, kept while it closes so its content does not vanish.
   @Published private(set) var panel: DockPanel = .status
   @Published var reduceMotion = UIAccessibility.isReduceMotionEnabled
-  /// Height the webview must leave free at the bottom of the screen.
+  /// Height kept clear at the bottom of the page for the floating dock.
   @Published private(set) var slotHeight: CGFloat = 96
   /// The soft keyboard is up: the dock steps aside, like Android, and the page
   /// gets the room.
