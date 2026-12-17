@@ -401,7 +401,6 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         tab.app == AppAction.BRIEFING -> if (!again) { webView.loadUrl("$LAUNCHER?screen=briefing") }
         tab.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
         tab.id == "app-game" && BriefingWidgets.identity() == null -> {
-          pendingTopLevel = null
           if (pageOf(webView.url) != Page.LAUNCHER) webView.loadUrl(LAUNCHER)
         }
         // Back to the page the player was last reading; tapping Game again goes to the site's home page.
