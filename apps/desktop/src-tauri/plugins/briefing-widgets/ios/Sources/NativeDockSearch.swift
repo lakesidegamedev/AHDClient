@@ -12,6 +12,7 @@ private struct DockSearchResponse: Decodable {
 }
 
 struct DockSearchView: View {
+  @Environment(\.dockPalette) private var palette
   let origin: URL
   let cookieStore: WKHTTPCookieStore
   let open: (String) -> Void
@@ -42,13 +43,13 @@ struct DockSearchView: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack {
-        Image(systemName: "magnifyingglass").foregroundColor(DockStyle.muted)
+        Image(systemName: "magnifyingglass").foregroundColor(palette.muted)
         TextField("Search the game", text: $input)
           .focused($focused)
           .submitLabel(.search)
           .disableAutocorrection(true)
           .onSubmit { submit() }
-        Button("Cancel") { dismiss() }.foregroundColor(DockStyle.text)
+        Button("Cancel") { dismiss() }.foregroundColor(palette.text)
       }
       .padding()
       Divider()
@@ -57,8 +58,8 @@ struct DockSearchView: View {
           ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
             Button { select(row.href) } label: {
               VStack(alignment: .leading, spacing: 3) {
-                Text(row.title).font(.body.weight(.semibold)).foregroundColor(DockStyle.text)
-                if !row.subtitle.isEmpty { Text(row.subtitle).font(.footnote).foregroundColor(DockStyle.muted).lineLimit(2) }
+                Text(row.title).font(.body.weight(.semibold)).foregroundColor(palette.text)
+                if !row.subtitle.isEmpty { Text(row.subtitle).font(.footnote).foregroundColor(palette.muted).lineLimit(2) }
               }
               .padding(.vertical, 9)
               .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
@@ -68,16 +69,17 @@ struct DockSearchView: View {
             Divider()
           }
           if query.count >= 2 && !rows.isEmpty {
-            Button("See all results") { submit() }.frame(minHeight: 44).foregroundColor(DockStyle.text)
+            Button("See all results") { submit() }.frame(minHeight: 44).foregroundColor(palette.text)
           }
-          if !status.isEmpty { Text(status).font(.footnote).foregroundColor(DockStyle.muted).padding(.vertical) }
+          if !status.isEmpty { Text(status).font(.footnote).foregroundColor(palette.muted).padding(.vertical) }
         }.padding(.horizontal)
       }
     }
     .padding(.top, 12)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(DockStyle.base.ignoresSafeArea())
-    .preferredColorScheme(.dark)
+    .background(palette.base.ignoresSafeArea())
+    .tint(palette.selection)
+    .preferredColorScheme(palette.scheme)
     .onAppear { focused = true }
     .onChange(of: input) { value in
       rows = []

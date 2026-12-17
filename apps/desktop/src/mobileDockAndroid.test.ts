@@ -71,6 +71,10 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(model).toContain('DockTab("app-more", Texts.s(R.string.dock_more)');
     expect(string("dock_game")).toBe("Game");
     expect(string("dock_more")).toBe("More");
+    expect(nav).toContain("DockPalette.parse(message.data)");
+    expect(nav).toContain("if (now != Page.SITE) applyPalette(DockPalette.DEFAULT)");
+    expect(dock).toContain("badge.setTextColor(palette.onPrimary)");
+    expect(dock).toContain("if (value) palette.selected else palette.muted");
     expect(dock).toContain("menu.forDisplay()");
     expect(model).toContain("if (signedIn) links.add(DockLink(\"app-inbox\"");
     expect(model).toContain("if (fromGame) links.add(DockLink(\"app-ask\"");
@@ -180,7 +184,7 @@ describe("Android mobile dock (2.10.0)", () => {
 
   it("offers a canned preview link for screenshots, in debug and CI builds only", () => {
     expect(activity).toContain('uri.host == "dock"');
-    expect(activity).toContain('setOf("collapsed", "expanded", "state", "more", "signedout", "launcher", "alerts", "reminder", "off")');
+    expect(activity).toContain('setOf("collapsed", "expanded", "state", "more", "light", "signedout", "launcher", "alerts", "reminder", "off")');
     expect(nav).toContain("fun preview(mode: String)");
     // A store build ignores the link: no page, message or app can fake a player's dock.
     expect(activity).toContain("if (!(BuildConfig.DEBUG || BuildConfig.DOCK_PREVIEW)) return");

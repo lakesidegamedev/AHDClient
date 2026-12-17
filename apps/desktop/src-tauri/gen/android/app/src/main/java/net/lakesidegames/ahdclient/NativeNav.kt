@@ -81,6 +81,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     fun sectionOf(path: String?): String? = path?.trim('/')?.substringBefore('/')?.takeIf { it.isNotEmpty() }
   }
 
+  private var palette = DockPalette.DEFAULT
   var dock = NativeDock(activity, this)
     private set
   private val handler = Handler(Looper.getMainLooper())
@@ -223,6 +224,11 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
     val origins = SITE_HOSTS.split('|').map { "https://$it" }.toSet()
     WebViewCompat.addWebMessageListener(webView, "ahdDock", origins) { _, message, _, isMainFrame, _ ->
+      if (isMainFrame && pageOf(webView.url) == Page.SITE) {
+        DockPalette.parse(message.data)?.let { next ->
+          CompanionSafety.run("dock theme") { applyPalette(next) }
+        }
+      }
       if (isMainFrame && message.data == "page-alerts-changed") {
         currentKey()?.let { lastFetch.remove(it) }
         if (fetching != null) refreshAgain = true else requestRefresh(force = false)
@@ -232,7 +238,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       }
     }
     if (supportsScripts) WebViewCompat.addDocumentStartJavaScript(webView, TURN_BRIDGE, origins)
-    webView.evaluateJavascript(TURN_BRIDGE, null)
+    webView.evaluateJavascript(TURN_BRIDGE + "window.dispatchEvent(new Event('ahd:dock-ready'));", null)
   }
 
   fun resume() {
@@ -279,6 +285,19 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     Thread { CompanionSafety.run("last page write") { LastGame.save(context, path, account) } }.start()
   }
 
+  private fun applyPalette(next: DockPalette) {
+    if (palette == next) return
+    palette = next
+    activity.window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(next.page))
+    activity.findViewById<View>(android.R.id.content)?.setBackgroundColor(next.page)
+    webView.setBackgroundColor(next.page)
+    val bars = androidx.core.view.WindowCompat.getInsetsController(activity.window, webView)
+    bars.isAppearanceLightStatusBars = next.light
+    bars.isAppearanceLightNavigationBars = next.light
+    chrome.applyPalette(next)
+    rebuildDock()
+  }
+
   /**
    * The text size, display size or layout direction changed. The dock reads those once when it
    * is built, so build a new one with the same state; the page itself is left alone.
@@ -290,7 +309,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     old.closeSheet(animate = false)
     old.pause()
     content.removeView(old)
-    dock = NativeDock(activity, this)
+    dock = NativeDock(activity, this, palette)
     content.addView(dock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
       ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM))
     dock.resume()
@@ -328,6 +347,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
    * debug and CI builds accept the link (MainActivity); store builds ignore it.
    */
   fun preview(mode: String) {
+    val showLight = mode == "light"
+    val sample = if (showLight) DockPalette.parse("theme-v1:Lf8fafcffffffe2e8f00f172a4755695b4bdbffffff5b4bdb15803db91c1c") else null
+    val changeTheme = palette.light != showLight
+    applyPalette(sample ?: DockPalette.DEFAULT)
     if (mode == "off") {
       previewing = false
       dock.closeSheet(animate = false)
@@ -340,9 +363,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     // Show the dock over the kind of page it belongs to: a game page (a small local placeholder, no
     // network), or the launcher.
     if (mode == "launcher" && page == Page.SITE) webView.loadUrl(LAUNCHER)
-    else if (mode != "launcher" && page != Page.SITE) {
+    else if (mode != "launcher" && (page != Page.SITE || changeTheme)) {
       val base = "${BriefingWidgets.ORIGIN}/preview"
-      webView.loadDataWithBaseURL(base, PREVIEW_PAGE, "text/html", "UTF-8", base)
+      val html = if (showLight) PREVIEW_PAGE.replace("#0f1016", "#f8fafc").replace("#71717a", "#475569") else PREVIEW_PAGE
+      webView.loadDataWithBaseURL(base, html, "text/html", "UTF-8", base)
     }
     if (mode == "signedout") {
       dock.setModel(DockModel.fallback(false))
@@ -362,7 +386,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     when (mode) {
       "expanded" -> dock.setExpanded(true, animate = false)
       "state" -> dock.openMenu("state", animate = false)
-      "more" -> dock.openMenu("more", animate = false)
+      "more", "light" -> dock.openMenu("more", animate = false)
       // Design review only: the one-time sheet over the dock, buttons inert.
       "alerts" -> NativeAlerts.present(activity, AlertsPolicy.Mode.ASK, preview = true)
       // Design review only: the manager sheet with the turn reminder switch on, inert.
@@ -427,7 +451,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   override fun onSearch() {
     endPreview()
     val origin = siteOrigin()
-    DockSearchSheet(activity, origin, ::onOpenPath) { query ->
+    DockSearchSheet(activity, origin, palette, ::onOpenPath) { query ->
       val uri = Uri.parse(origin).buildUpon().path("/search").appendQueryParameter("q", query).build()
       webView.loadUrl(uri.toString())
     }.show()
@@ -501,6 +525,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   private fun followPage() {
     val url = webView.url
     val now = pageOf(url) ?: return
+    if (now != Page.SITE) applyPalette(DockPalette.DEFAULT)
     clearHistoryWhenReached(url)
     val uri = if (now == Page.SITE) Uri.parse(url) else null
     val path = uri?.path

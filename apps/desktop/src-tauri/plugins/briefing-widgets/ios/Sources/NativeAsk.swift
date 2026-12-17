@@ -864,14 +864,12 @@ final class NativeAskController: NSObject {
   }
 }
 
-/// The launcher and the game webview are designed dark. The app itself
-/// follows the system appearance (Info.ios.plist sets no style), so only the
-/// window that hosts the game is pinned dark; native sheets such as Ask set
-/// their own style from the device setting.
+/// The launcher starts dark. Keep the current game appearance across window
+/// changes and foregrounding. Ask follows the device independently.
 enum NativeLauncherAppearance {
   private static var observers: [NSObjectProtocol] = []
 
-  static func pinDark(_ webView: WKWebView) {
+  static func install(on webView: WKWebView) {
     apply(to: webView)
     if observers.isEmpty {
       for name in [UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeKeyNotification, UIApplication.didBecomeActiveNotification] {
@@ -889,7 +887,8 @@ enum NativeLauncherAppearance {
   }
 
   static func apply(to webView: WKWebView) {
-    guard let window = webView.window, window.overrideUserInterfaceStyle != .dark else { return }
-    window.overrideUserInterfaceStyle = .dark
+    let appearance: UIUserInterfaceStyle = webView.overrideUserInterfaceStyle == .light ? .light : .dark
+    guard let window = webView.window, window.overrideUserInterfaceStyle != appearance else { return }
+    window.overrideUserInterfaceStyle = appearance
   }
 }

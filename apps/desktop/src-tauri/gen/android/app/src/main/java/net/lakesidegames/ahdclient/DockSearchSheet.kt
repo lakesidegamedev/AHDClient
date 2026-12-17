@@ -2,7 +2,6 @@ package net.lakesidegames.ahdclient
 
 import android.app.Activity
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Handler
@@ -30,6 +29,7 @@ import java.util.concurrent.atomic.AtomicReference
 class DockSearchSheet(
   private val activity: Activity,
   private val origin: String,
+  private val palette: DockPalette,
   private val open: (String) -> Unit,
   private val allResults: (String) -> Unit,
 ) {
@@ -47,13 +47,13 @@ class DockSearchSheet(
   fun show() {
     val column = LinearLayout(activity).apply {
       orientation = LinearLayout.VERTICAL
-      setBackgroundColor(Color.rgb(20, 20, 28))
+      setBackgroundColor(palette.card)
       setPadding(dp(16), dp(12), dp(16), dp(12))
     }
     input.apply {
       hint = Texts.s(R.string.dock_search_hint)
-      setTextColor(Color.WHITE)
-      setHintTextColor(Color.LTGRAY)
+      setTextColor(palette.text)
+      setHintTextColor(palette.muted)
       filters = arrayOf(InputFilter.LengthFilter(200))
       setSingleLine(true)
       imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -118,13 +118,13 @@ class DockSearchSheet(
                   isFocusable = true
                   setOnClickListener { select(href) }
                 }
-                row.addView(TextView(activity).apply { text = title; textSize = 16f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD) })
-                if (subtitle.isNotBlank()) row.addView(TextView(activity).apply { text = subtitle; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(Color.LTGRAY) })
+                row.addView(TextView(activity).apply { text = title; textSize = 16f; setTextColor(palette.text); setTypeface(typeface, Typeface.BOLD) })
+                if (subtitle.isNotBlank()) row.addView(TextView(activity).apply { text = subtitle; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(palette.muted) })
                 rows.addView(row)
               }
               if (results.isNotEmpty()) rows.addView(TextView(activity).apply {
                 text = Texts.s(R.string.dock_search_all)
-                setTextColor(Color.WHITE)
+                setTextColor(palette.text)
                 minHeight = dp(48)
                 gravity = Gravity.CENTER_VERTICAL
                 isFocusable = true
@@ -154,7 +154,7 @@ class DockSearchSheet(
     rows.removeAllViews()
     rows.addView(TextView(activity).apply {
       text = Texts.s(resource)
-      setTextColor(Color.LTGRAY)
+      setTextColor(palette.muted)
       setPadding(0, dp(12), 0, dp(12))
       accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
     })

@@ -18,6 +18,19 @@ describe("iOS dock source contract", () => {
   const status = read("NativeDockStatus.swift");
   const core = read("NativeDockCore.swift");
 
+  it("uses the applied game theme and returns to the launcher palette", () => {
+    expect(nav).toContain("message.frameInfo.isMainFrame");
+    expect(nav).toContain("NativeNavController.gameHosts.contains(host)");
+    expect(nav).toContain("let palette = DockPalette(body)");
+    expect(nav).toContain("webView.overrideUserInterfaceStyle = next.appearance");
+    expect(nav).toContain("NativeLauncherAppearance.apply(to: webView)");
+    expect(nav).toContain("if !isGame { applyPalette(.standard) }");
+    expect(nav).toContain("var page = NativeDockPreview.standInPage");
+    expect(view).toContain(".fill(palette.base)");
+    expect(view).toContain("selected ? palette.selection");
+    expect(view).toContain(".foregroundColor(palette.badgeText)");
+  });
+
   it("replaces the stock tab bar with the SwiftUI dock", () => {
     expect(nav).not.toContain("UITabBar");
     expect(nav).toContain(
@@ -262,7 +275,7 @@ describe("iOS dock fix round contract", () => {
 
   it("previews over a stand-in game page so the strip is never photographed on the launcher", () => {
     expect(nav).toContain(
-      "webView.loadHTMLString(NativeDockPreview.standInPage",
+      "webView.loadHTMLString(page, baseURL: URL(string: Self.site))",
     );
   });
 

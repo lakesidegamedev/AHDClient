@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 import UIKit
 
-// The dock: one rounded, slightly translucent surface along the bottom of the
+// The dock: one rounded surface along the bottom of the
 // screen that carries the tab row and, above it, a slim status strip (turn
 // clock, funds, actions). Drag it up, or tap the strip, and a panel grows out
 // of the same surface with the full status; a sheet tab grows its sheet the
@@ -15,14 +15,37 @@ import UIKit
 
 // MARK: - Look
 
+extension DockPalette {
+  func ui(_ rgb: UInt32) -> UIColor {
+    UIColor(red: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+            blue: CGFloat(rgb & 255) / 255, alpha: 1)
+  }
+
+  var base: Color { Color(ui(card)) }
+  var accent: Color { Color(ui(primary)) }
+  var badgeText: Color { Color(ui(onPrimary)) }
+  var selection: Color { Color(ui(selected)) }
+  var text: Color { Color(ui(foreground)) }
+  var muted: Color { Color(ui(secondary)) }
+  var hairline: Color { Color(ui(border)) }
+  var up: Color { Color(ui(gain)) }
+  var down: Color { Color(ui(loss)) }
+  var scheme: ColorScheme { light ? .light : .dark }
+  var appearance: UIUserInterfaceStyle { light ? .light : .dark }
+}
+
+private struct DockPaletteKey: EnvironmentKey {
+  static let defaultValue = DockPalette.standard
+}
+
+extension EnvironmentValues {
+  var dockPalette: DockPalette {
+    get { self[DockPaletteKey.self] }
+    set { self[DockPaletteKey.self] = newValue }
+  }
+}
+
 enum DockStyle {
-  static let base = Color(red: 0x14 / 255, green: 0x14 / 255, blue: 0x1c / 255)
-  static let accent = Color(red: 0xdc / 255, green: 0x26 / 255, blue: 0x26 / 255)
-  static let text = Color.white.opacity(0.92)
-  static let muted = Color.white.opacity(0.62)
-  static let hairline = Color.white.opacity(0.09)
-  static let up = Color(red: 0x4a / 255, green: 0xde / 255, blue: 0x80 / 255)
-  static let down = Color(red: 0xf8 / 255, green: 0x71 / 255, blue: 0x71 / 255)
   static let radius: CGFloat = 26
   /// iPad and landscape: the dock stays a dock, centered, not a full-width bar.
   static let maxWidth: CGFloat = 560

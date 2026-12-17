@@ -145,12 +145,12 @@ fi
 preview more
 shot 5-more-sheet
 dump
-for row in Briefing "Inbox, 3 unread" Alerts Ask "Back to launcher" Portfolio "Discord, opens outside the game"; do check "More lists '$row'" has "$row"; done
+for row in Briefing "Inbox, 3 unread" Ask "Game settings" "App settings" "Phone alerts"; do check "More lists '$row'" has "$row"; done
 check "More lists the Inbox once (the game's Notifications row is dropped)" absent "Notifications ("
 a shell input keyevent 4
 sleep 2
 dump
-check "Back closes the More sheet" absent "Back to launcher"
+check "Back closes the More sheet" absent "App settings"
 
 # The one-time alerts question, as a bottom sheet over the dock. Back closes it without changing anything.
 preview alerts
@@ -185,6 +185,8 @@ check "signed-out dock hides the game's tabs" absent "Company"
 check "signed-out dock hides the status strip" absent "Status."
 
 # The launcher screen: the dock stays, the status strip does not.
+preview light
+shot more-light-game-dark-phone
 preview launcher
 shot 12-launcher
 dump

@@ -149,7 +149,7 @@ class MainActivity : TauriActivity() {
       // builds only; a store build ignores the link, so no page or app can fake a dock.
       intent.data = null
       if (!(BuildConfig.DEBUG || BuildConfig.DOCK_PREVIEW)) return
-      pendingDockPreview = uri.getQueryParameter("preview")?.takeIf { it in setOf("collapsed", "expanded", "state", "more", "signedout", "launcher", "alerts", "reminder", "off") } ?: "collapsed"
+      pendingDockPreview = uri.getQueryParameter("preview")?.takeIf { it in setOf("collapsed", "expanded", "state", "more", "light", "signedout", "launcher", "alerts", "reminder", "off") } ?: "collapsed"
       applyDockPreview()
       return
     }
@@ -271,9 +271,7 @@ class MainActivity : TauriActivity() {
     Texts.init(this)
     // Edge-to-edge is cosmetic. Some old vendor builds throw while applying
     // it, and that must not turn a launcher startup into an app crash.
-    // The app is always dark, so both bars use the dark style whatever the
-    // phone's theme: the default followed light mode and laid a pale scrim
-    // behind the three-button navigation, under the game's dark status bar.
+    // Start with the launcher's dark bars. NativeNav follows the game palette.
     CompanionSafety.run("edge-to-edge setup") {
       enableEdgeToEdge(
         statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),

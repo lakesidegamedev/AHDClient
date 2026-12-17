@@ -3,7 +3,6 @@ package net.lakesidegames.ahdclient
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -36,11 +35,10 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
   /** True while the page being loaded is a game page, the only place the bar belongs. */
   var onGamePage = false
 
-  private val gold = Color.parseColor("#C9A227")
+  private val progressPaint = Paint()
   private val bar = object : View(context) {
-    private val paint = Paint().apply { color = gold }
     override fun onDraw(canvas: Canvas) {
-      canvas.drawRect(0f, 0f, LoadRules.barFill(webView.progress, width).toFloat(), height.toFloat(), paint)
+      canvas.drawRect(0f, 0f, LoadRules.barFill(webView.progress, width).toFloat(), height.toFloat(), progressPaint)
     }
   }
   private val screen = LinearLayout(context)
@@ -60,28 +58,43 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     addView(bar, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (2 * density).toInt().coerceAtLeast(2), Gravity.BOTTOM))
     bar.visibility = GONE
     buildScreen(context)
+    applyPalette(DockPalette.DEFAULT)
     addView(screen, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     screen.visibility = GONE
   }
 
   private fun dp(v: Int) = (v * density).toInt()
 
+  fun applyPalette(palette: DockPalette) {
+    progressPaint.color = palette.selected
+    bar.invalidate()
+    screen.setBackgroundColor(palette.page)
+    for ((view, key) in screenTexts) {
+      when (key) {
+        LoadRules.RETRY -> {
+          view.setTextColor(palette.onPrimary)
+          view.background = GradientDrawable().apply { setColor(palette.primary); cornerRadius = dp(10).toFloat() }
+        }
+        LoadRules.DETAIL -> view.setTextColor(palette.muted)
+        LoadRules.BACK -> view.setTextColor(palette.selected)
+        else -> view.setTextColor(palette.text)
+      }
+    }
+  }
+
   private fun buildScreen(context: Context) {
     screen.orientation = LinearLayout.VERTICAL
     screen.gravity = Gravity.CENTER
-    screen.setBackgroundColor(Color.parseColor("#0F1016"))
     screen.isClickable = true
     screen.setPadding(dp(32), dp(32), dp(32), dp(32))
     val title = TextView(context).apply {
       text = Texts.s(LoadRules.TITLE)
-      setTextColor(Color.parseColor("#F4F4F5"))
       textSize = 20f
       typeface = Typeface.DEFAULT_BOLD
       gravity = Gravity.CENTER
     }
     val detail = TextView(context).apply {
       text = Texts.s(LoadRules.DETAIL)
-      setTextColor(Color.parseColor("#A1A1AA"))
       textSize = 15f
       gravity = Gravity.CENTER
       setPadding(0, dp(8), 0, dp(24))
@@ -89,8 +102,6 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     val retry = Button(context).apply {
       text = Texts.s(LoadRules.RETRY)
       isAllCaps = false
-      setTextColor(Color.parseColor("#14141C"))
-      background = GradientDrawable().apply { setColor(gold); cornerRadius = dp(10).toFloat() }
       minimumWidth = dp(200)
       minimumHeight = dp(48)
       setOnClickListener { retryNow() }
@@ -98,7 +109,6 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     val back = Button(context).apply {
       text = Texts.s(LoadRules.BACK)
       isAllCaps = false
-      setTextColor(Color.parseColor("#E4E4E7"))
       background = null
       minimumHeight = dp(48)
       setOnClickListener { CompanionSafety.run("offline back to launcher") { hideError(); onBack() } }

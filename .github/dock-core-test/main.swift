@@ -34,6 +34,16 @@ func load(_ name: String) -> Data {
 func tabs(_ layout: DockLayout) -> [DockTab] { DockTabs.tabs(for: layout) }
 func links(_ sheet: DockSheet?) -> [DockLink] { (sheet?.sections ?? []).flatMap { $0.links } }
 
+let lightMessage = "theme-v1:Lf8fafcffffffe2e8f00f172a4755695b4bdbffffff5b4bdb15803db91c1c"
+let lightPalette = DockPalette(lightMessage)
+check(lightPalette?.light == true && lightPalette?.page == 0xf8fafc, "light website palette")
+check(lightPalette?.foreground == 0x0f172a && lightPalette?.selected == 0x5b4bdb, "text and selected ink")
+check(DockPalette.standard.selected == 0xa5b4fc, "default matches the game")
+for invalid in [String(lightMessage.dropLast()), lightMessage + "0", "turn-complete",
+                lightMessage.replacingOccurrences(of: "f", with: "+"), lightMessage.replacingOccurrences(of: "L", with: "X")] {
+  check(DockPalette(invalid) == nil, "invalid palette ignored")
+}
+
 // MARK: Real payloads
 
 let staffBytes = load("mobile-dock-staff-us.json")
