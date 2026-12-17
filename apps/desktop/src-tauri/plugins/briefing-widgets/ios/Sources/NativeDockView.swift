@@ -38,10 +38,11 @@ struct DockView: View {
       let pad = model.bottomPad
       let cap = max(0, geo.size.height * 0.62)
       let extent = min(model.natural[model.panel.key] ?? 0, cap)
-      let progress = min(max(model.progress, 0), 1.03)
       ZStack(alignment: .bottom) {
-        scrim(progress)
-        surface(extent: extent, progress: progress, scrollable: (model.natural[model.panel.key] ?? 0) > cap + 0.5)
+        DockScrimView(motion: model.motion, expanded: model.expanded, reduceMotion: model.reduceMotion) {
+          model.close()
+        }
+        surface(extent: extent, scrollable: (model.natural[model.panel.key] ?? 0) > cap + 0.5)
           .frame(maxWidth: compact ? DockStyle.compactMaxWidth : DockStyle.maxWidth)
           .padding(.horizontal, 10)
           .padding(.bottom, pad)
@@ -68,19 +69,31 @@ struct DockView: View {
 
   // MARK: Surface
 
-  private func surface(extent: CGFloat, progress: CGFloat, scrollable: Bool) -> some View {
+  private func surface(extent: CGFloat, scrollable: Bool) -> some View {
     VStack(spacing: 0) {
-      panelView(extent: extent, progress: progress, scrollable: scrollable)
+      DockPanelShell(
+        motion: model.motion,
+        expanded: model.expanded,
+        reduceMotion: model.reduceMotion,
+        extent: extent,
+        onClose: { model.close() }
+      ) {
+        if scrollable {
+          ScrollView(.vertical, showsIndicators: false) { panelContent(model.panel) }
+        } else {
+          panelContent(model.panel).simultaneousGesture(dragGesture)
+        }
+      }
       Group {
         if compact {
           // One row: the status beside icon-only tabs.
           HStack(spacing: 0) {
-            if model.showsStrip { strip(progress: progress).frame(maxWidth: .infinity) }
+            if model.showsStrip { strip.frame(maxWidth: .infinity) }
             tabRow.frame(maxWidth: model.showsStrip ? 340 : .infinity)
           }
         } else {
           VStack(spacing: 0) {
-            if model.showsStrip { strip(progress: progress) }
+            if model.showsStrip { strip }
             tabRow
           }
         }
@@ -92,49 +105,7 @@ struct DockView: View {
       .contentShape(Rectangle())
       .simultaneousGesture(dragGesture)
     }
-    .background(surfaceBackground)
-    .clipShape(RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous).stroke(palette.hairline, lineWidth: 1))
-    .overlay(alignment: .top) {
-      LinearGradient(
-        colors: [Color.white.opacity(palette.light ? 0.55 : 0.22), .clear],
-        startPoint: .top,
-        endPoint: .bottom
-      )
-      .frame(height: 28)
-      .clipShape(RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
-      .allowsHitTesting(false)
-    }
-    .shadow(color: Color.black.opacity(0.35), radius: 16, x: 0, y: 6)
-  }
-
-  @ViewBuilder private var surfaceBackground: some View {
-    if #available(iOS 26.0, *) {
-      Color.clear
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
-    } else {
-      RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous)
-        .fill(palette.base.opacity(0.55))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous))
-    }
-  }
-
-  private func scrim(_ progress: CGFloat) -> some View {
-    let level = model.reduceMotion ? (model.expanded ? 0.42 : 0) : 0.42 * Double(min(progress, 1))
-    return Color.black.opacity(level)
-      .animation(model.reduceMotion ? Animation.easeInOut(duration: 0.2) : nil, value: model.expanded)
-      .contentShape(Rectangle())
-      .onTapGesture { model.close() }
-      .gesture(
-        DragGesture(minimumDistance: 10).onEnded { value in
-          if value.translation.height > 20 { model.close() }
-        }
-      )
-      .allowsHitTesting(progress > 0.001 || model.expanded)
-      .accessibilityLabel(Text("Close"))
-      .accessibilityAddTraits(.isButton)
-      .accessibilityHidden(!model.expanded)
-      .ignoresSafeArea()
+    .modifier(DockSurfaceModifier(palette: palette))
   }
 
   // MARK: Drag
@@ -168,22 +139,6 @@ struct DockView: View {
   }
 
   // MARK: Panel
-
-  private func panelView(extent: CGFloat, progress: CGFloat, scrollable: Bool) -> some View {
-    Group {
-      if scrollable {
-        ScrollView(.vertical, showsIndicators: false) { panelContent(model.panel) }
-      } else {
-        panelContent(model.panel).simultaneousGesture(dragGesture)
-      }
-    }
-    .opacity(model.reduceMotion ? (model.expanded ? 1 : 0) : Double(min(1, progress * 1.6)))
-    .animation(model.reduceMotion ? Animation.easeInOut(duration: 0.2) : nil, value: model.expanded)
-    .frame(height: model.reduceMotion ? (model.expanded ? extent : 0) : extent * progress, alignment: .top)
-    .clipped()
-    .accessibilityHidden(!model.expanded)
-    .accessibilityAction(.escape) { model.close() }
-  }
 
   /// Invisible copies at natural height, one per panel, so each knows how far
   /// to grow before it is ever shown.
@@ -238,16 +193,18 @@ struct DockView: View {
 
   // MARK: Strip
 
-  private func strip(progress: CGFloat) -> some View {
+  private var strip: some View {
     let rowHeight: CGFloat = compact ? 28 : 36
     return VStack(spacing: 0) {
       Button { model.toggleStatus() } label: {
         VStack(spacing: 0) {
           if !compact { Capsule().fill(palette.text.opacity(0.25)).frame(width: 34, height: 4).padding(.top, 6) }
-          TimelineView(.periodic(from: Date(), by: 1)) { context in
-            DockStripContent(status: model.status ?? DockStatus(), now: context.date,
-              progress: model.expanded && model.panel == .status ? progress : 0, reduce: model.reduceMotion)
-          }
+          DockStripContent(
+            status: model.status ?? DockStatus(),
+            motion: model.motion,
+            active: model.expanded && model.panel == .status,
+            reduce: model.reduceMotion
+          )
           .padding(.horizontal, 16)
           .frame(minHeight: rowHeight)
         }
@@ -307,6 +264,80 @@ struct DockView: View {
     // standard text size; the strip and the sheets keep scaling.
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     .animation(motion, value: model.displayedID)
+  }
+}
+
+// MARK: - Surface and motion shells
+
+/// Single glass layer on iOS 26+ (avoiding duplicate borders, top-gradient
+/// pills, or stacked shadows on top of Liquid Glass), with a translucent
+/// material fallback on older iOS releases.
+private struct DockSurfaceModifier: ViewModifier {
+  let palette: DockPalette
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous)
+    if #available(iOS 26.0, *) {
+      content
+        .clipShape(shape)
+        .glassEffect(.regular, in: shape)
+    } else {
+      content
+        .background(
+          shape
+            .fill(palette.base.opacity(0.55))
+            .background(.ultraThinMaterial, in: shape)
+        )
+        .clipShape(shape)
+        .overlay(shape.stroke(palette.hairline, lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.35), radius: 16, x: 0, y: 6)
+    }
+  }
+}
+
+private struct DockScrimView: View {
+  @ObservedObject var motion: DockMotion
+  let expanded: Bool
+  let reduceMotion: Bool
+  let onClose: () -> Void
+
+  var body: some View {
+    let progress = min(max(motion.progress, 0), 1.03)
+    let level = reduceMotion ? (expanded ? 0.42 : 0) : 0.42 * Double(min(progress, 1))
+    Color.black.opacity(level)
+      .animation(reduceMotion ? Animation.easeInOut(duration: 0.2) : nil, value: expanded)
+      .contentShape(Rectangle())
+      .onTapGesture(perform: onClose)
+      .gesture(
+        DragGesture(minimumDistance: 10).onEnded { value in
+          if value.translation.height > 20 { onClose() }
+        }
+      )
+      .allowsHitTesting(progress > 0.001 || expanded)
+      .accessibilityLabel(Text("Close"))
+      .accessibilityAddTraits(.isButton)
+      .accessibilityHidden(!expanded)
+      .ignoresSafeArea()
+  }
+}
+
+private struct DockPanelShell<Content: View>: View {
+  @ObservedObject var motion: DockMotion
+  let expanded: Bool
+  let reduceMotion: Bool
+  let extent: CGFloat
+  let onClose: () -> Void
+  @ViewBuilder let content: () -> Content
+
+  var body: some View {
+    let progress = min(max(motion.progress, 0), 1.03)
+    content()
+      .opacity(reduceMotion ? (expanded ? 1 : 0) : Double(min(1, progress * 1.6)))
+      .animation(reduceMotion ? Animation.easeInOut(duration: 0.2) : nil, value: expanded)
+      .frame(height: reduceMotion ? (expanded ? extent : 0) : extent * progress, alignment: .top)
+      .clipped()
+      .accessibilityHidden(!expanded)
+      .accessibilityAction(.escape, onClose)
   }
 }
 

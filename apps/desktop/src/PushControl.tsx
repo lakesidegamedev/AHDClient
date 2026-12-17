@@ -39,9 +39,16 @@ export function PushControl({ mobile = true, onOpenedPage }: Props): JSX.Element
       finally { pending = false; }
     }
     void refresh();
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 3000);
-    window.addEventListener("focus", refresh);
-    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    const timer = window.setInterval(onVisible, 30_000);
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
   async function toggle() {
     setBusy(true); setError("");

@@ -1,17 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
-import { Launcher } from "./launcher/Launcher.js";
 import { MobileHome } from "./launcher/MobileHome.js";
 import { classicCapabilities, gameRuntime, legacyCapabilities } from "./capabilities.js";
 import { ClassicDownload, formatDownloadSize } from "./ClassicDownload.js";
 import type { Capabilities } from "./capabilities.js";
-import { NewWorldScreen } from "./screens/NewWorldScreen.js";
-import { WorldsScreen } from "./screens/WorldsScreen.js";
-import { BootScreen } from "./screens/BootScreen.js";
-import { WorldsimScreen } from "./screens/WorldsimScreen.js";
 import { defaultSetupOptions } from "./screens/setupOptions.js";
 import type { SetupOptions } from "./screens/setupOptions.js";
-import { PlayingScreen } from "./screens/PlayingScreen.js";
 import { AUTOSAVES_KEPT, CLASSIC_REQUIRED, ask, classicGame, eraById, game, online, slugForWorld, uniqueWorldName, worldSaves, worlds } from "./worlds.js";
 import type { Era } from "./worlds.js";
 import type {
@@ -41,20 +35,29 @@ import { UpdateNotice } from "./UpdateNotice.js";
 import { startUpdateSchedule } from "./updater.js";
 import { AccountControl } from "./AccountControl.js";
 import { clearCachedAskSession } from "./ask/session.js";
-import { GameToolbar } from "./GameToolbar.js";
-import { SavesDialog } from "./SavesDialog.js";
-import { CloseDialog } from "./CloseDialog.js";
 import { GameVersionLine } from "./GameVersionBar.js";
-import { DiagnosticPrompt } from "./DiagnosticPrompt.js";
-import { CrashDialog } from "./CrashDialog.js";
 import { describeExit } from "./crash.js";
-import { DiagnosticPanel } from "./DiagnosticPanel.js";
-import { ShortcutsDialog } from "./ShortcutsDialog.js";
 import { diagnosticRuntime, recordDiagnostic, submitAutomaticDiagnostics, submitDiagnostics, type DiagnosticReason } from "./diagnostics.js";
 import { mobile, platform } from "./platform.js";
 import { reportIssueRoute } from "./help.js";
-import { Briefing } from "./briefing/Briefing.js";
 import { briefing } from "./briefing/briefingApi.js";
+
+// Lazy-load desktop-only screens (including the 106KB globe topology and era
+// photos) and deferred panels so mobile cold start only parses what it renders.
+const Launcher = lazy(() => import("./launcher/Launcher.js").then((m) => ({ default: m.Launcher })));
+const NewWorldScreen = lazy(() => import("./screens/NewWorldScreen.js").then((m) => ({ default: m.NewWorldScreen })));
+const WorldsScreen = lazy(() => import("./screens/WorldsScreen.js").then((m) => ({ default: m.WorldsScreen })));
+const BootScreen = lazy(() => import("./screens/BootScreen.js").then((m) => ({ default: m.BootScreen })));
+const WorldsimScreen = lazy(() => import("./screens/WorldsimScreen.js").then((m) => ({ default: m.WorldsimScreen })));
+const PlayingScreen = lazy(() => import("./screens/PlayingScreen.js").then((m) => ({ default: m.PlayingScreen })));
+const GameToolbar = lazy(() => import("./GameToolbar.js").then((m) => ({ default: m.GameToolbar })));
+const SavesDialog = lazy(() => import("./SavesDialog.js").then((m) => ({ default: m.SavesDialog })));
+const CloseDialog = lazy(() => import("./CloseDialog.js").then((m) => ({ default: m.CloseDialog })));
+const DiagnosticPrompt = lazy(() => import("./DiagnosticPrompt.js").then((m) => ({ default: m.DiagnosticPrompt })));
+const CrashDialog = lazy(() => import("./CrashDialog.js").then((m) => ({ default: m.CrashDialog })));
+const DiagnosticPanel = lazy(() => import("./DiagnosticPanel.js").then((m) => ({ default: m.DiagnosticPanel })));
+const ShortcutsDialog = lazy(() => import("./ShortcutsDialog.js").then((m) => ({ default: m.ShortcutsDialog })));
+const Briefing = lazy(() => import("./briefing/Briefing.js").then((m) => ({ default: m.Briefing })));
 
 type Screen =
   | "launcher"
@@ -99,6 +102,14 @@ function rememberAccountNotice(): void {
 
 /** Holds the language for every screen below it (read from `useT`), fed by the settings inside. */
 export function App(): JSX.Element {
+  return (
+    <Suspense fallback={null}>
+      <AppContent />
+    </Suspense>
+  );
+}
+
+function AppContent(): JSX.Element {
   const [language, setLanguage] = useState<ClientLanguage>(() => readSettings().language);
   return (
     <LanguageProvider language={language}>
@@ -1015,6 +1026,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
   );
   const diagnosticPanel = (
     <DiagnosticPanel
+      mobile={mobile}
       open={diagnosticsOpen}
       screen={screen}
       game={mobile ? "remote only" : info.running ? "local game running" : "local game stopped"}

@@ -37,6 +37,13 @@ extension DockTabs {
 
 // MARK: - Model
 
+/// High-frequency spring progress, kept separate from DockModel so 60/120Hz
+/// animation frames only re-evaluate motion-dependent views (scrim, panel
+/// height, chevron) instead of the entire tab bar and hidden measuring sheets.
+final class DockMotion: ObservableObject {
+  @Published var progress: CGFloat = 0
+}
+
 final class DockModel: ObservableObject {
   @Published var palette = DockPalette.standard
   @Published var menuGerman = false
@@ -50,7 +57,8 @@ final class DockModel: ObservableObject {
   @Published var status: DockStatus? { didSet { stripMayHaveChanged() } }
   /// The page is a game page that carried the web status footer.
   @Published var onStripPage = false { didSet { stripMayHaveChanged() } }
-  @Published private(set) var progress: CGFloat = 0
+  let motion = DockMotion()
+  var progress: CGFloat { motion.progress }
   @Published private(set) var expanded = false
   /// The panel on show, kept while it closes so its content does not vanish.
   @Published private(set) var panel: DockPanel = .status
@@ -76,7 +84,7 @@ final class DockModel: ObservableObject {
   let spring = DockSpring()
 
   init() {
-    spring.onChange = { [weak self] value in self?.progress = value }
+    spring.onChange = { [weak self] value in self?.motion.progress = value }
   }
 
   /// Only on a game page, never on the launcher or the Briefing, and only for

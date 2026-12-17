@@ -73,7 +73,7 @@ export function Briefing({ floating = false, mobile = false, onBack, onGetStarte
     void refresh();
     const resume = () => { if (!document.hidden) void refresh(); };
     const timer = setInterval(resume, 60_000);
-    const clock = setInterval(() => setNow(Date.now()), 15_000);
+    const clock = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 15_000);
     window.addEventListener("focus", resume);
     window.addEventListener("online", resume);
     document.addEventListener("visibilitychange", resume);

@@ -126,10 +126,14 @@ enum DockFormat {
     return minutes == 1 ? "in 1 minute" : "in \(minutes) minutes"
   }
 
-  static func clock(_ date: Date) -> String {
+  private static let clockFormatter: DateFormatter = {
     let formatter = DateFormatter()
     formatter.setLocalizedDateFormatFromTemplate("EEEjmm")
-    return formatter.string(from: date)
+    return formatter
+  }()
+
+  static func clock(_ date: Date) -> String {
+    clockFormatter.string(from: date)
   }
 
   static func money(_ value: Double, code: String?) -> String {

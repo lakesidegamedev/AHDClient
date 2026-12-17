@@ -13,7 +13,7 @@ enum NativeLinks {
   private static let sections: Set<String> = [
     "elections", "corporation", "corporations", "state", "country", "profile",
     "notifications", "congress", "parties", "stockmarket", "news", "politician", "character",
-    "actions", "portfolio", "wiki", "world",
+    "actions", "portfolio", "wiki", "world", "survey",
   ]
   /// Never opened from a link: API, sign-in and account routes.
   private static let blocked = ["/api", "/login", "/auth", "/register", "/logout", "/reset-password", "/forgot-password", "/confirm-email", "/control", "/settings"]

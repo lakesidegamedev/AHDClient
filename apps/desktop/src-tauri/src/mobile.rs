@@ -178,6 +178,21 @@ pub(crate) fn navigate_main(app: &AppHandle, url: Url) -> Result<(), String> {
 }
 
 pub(crate) fn open_widget_link(app: &AppHandle, url: &Url) {
+  if url.scheme() == "https" {
+    let Some(path) = crate::links::universal_game_page(url) else { return; };
+    if let Some(flag) = app.try_state::<LaunchLink>() { flag.0.store(true, Ordering::SeqCst); }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+      for _ in 0..50 {
+        if app.get_webview("main").is_some() {
+          let _ = crate::briefing::open_game_page(app, path).await;
+          return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+      }
+    });
+    return;
+  }
   if url.scheme() != "ahdclient" { return; }
   if !is_launcher_request(url) {
     if let Some(flag) = app.try_state::<LaunchLink>() { flag.0.store(true, Ordering::SeqCst); }
