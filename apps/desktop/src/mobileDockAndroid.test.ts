@@ -313,23 +313,31 @@ describe("Android loading bar and cannot-reach screen", () => {
 describe("Android game links and shortcuts (2.11, A7)", () => {
   const manifest = read("../src-tauri/gen/android/app/src/main/AndroidManifest.xml");
   const filters = manifest.split("<intent-filter").slice(1).map((f) => f.split("</intent-filter>")[0] ?? "");
-  const links = filters.find((f) => f.includes('android:pathPrefix="/elections"')) ?? "";
+  const links = filters.find((f) => f.includes('android:path="/elections"')) ?? "";
 
   it("claims only game page sections as verified links, never sign-in or the API", () => {
     expect(links).toContain('android:autoVerify="true"');
     expect(links).toContain('android:host="ahousedividedgame.com"');
     expect(links).not.toContain("sandbox.");
-    const prefixes = [...links.matchAll(/android:pathPrefix="([^"]+)"/g)].map((m) => m[1]);
+    const prefixes = links.split('android:path="').slice(1).map((value) => value.split('"')[0]);
+    for (const prefix of prefixes) expect(links).toContain('android:pathPrefix="' + prefix + '/"');
     expect(prefixes.length).toBeGreaterThan(5);
     for (const bad of ["/api", "/login", "/auth", "/register", "/logout", "/"]) expect(prefixes).not.toContain(bad);
     const kotlin = android("AppLinks.kt");
     for (const prefix of prefixes) expect(kotlin).toContain(`"${(prefix ?? "").slice(1)}"`);
   });
 
-  it("sends a linked page through the existing loader and keeps signed-out players on the launcher", () => {
+  it("keeps the game destination available through sign-in on the site", () => {
     const main = android("MainActivity.kt");
     expect(main).toContain("AppLinks.pathFor(");
     expect(main).toContain("BriefingWidgets.identity() == null");
+    expect(main).toContain('"/login#shared=" + android.net.Uri.encode(linked)');
+    expect(main).toContain("uri.encodedFragment");
+    expect(main).toContain("sharedGameLink = true");
+    expect(main).toContain("R.string.link_multiplayer");
+    for (const section of ["actions", "portfolio", "wiki", "world"]) {
+      expect(links).toContain('android:path="/' + section + '"');
+    }
   });
 
   it("has Inbox and Ask shortcuts with their own icons and German labels", () => {

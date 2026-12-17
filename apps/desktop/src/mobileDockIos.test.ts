@@ -197,7 +197,8 @@ describe("iOS dock fix round contract", () => {
 
   it("opens external rows outside the webview, never through webView.load", () => {
     expect(nav).toContain("SFSafariViewController(url: url)");
-    expect(nav).toContain("UIApplication.shared.open(url)");
+    expect(nav).toContain("UIApplication.shared.open(url, options: [:])");
+    expect(nav).toContain("if !opened { self?.showLinkFailure(url) }");
     expect(nav).toContain("guard DockExternal.url(url.absoluteString) != nil");
     expect(core).toContain(
       '"wiki.ahousedividedgame.com", "discord.gg", "www.patreon.com", "lakesidegames.net", "docs.lakesidegames.net"',
@@ -591,9 +592,15 @@ describe("iOS game links", () => {
     expect(links).toContain("application:continueUserActivity:restorationHandler:");
   });
 
-  it("opens through the dock and sends signed-out players to the launcher", () => {
+  it("offers a signed-out game link on the site without changing the authentication callback", () => {
     expect(nav).toContain("func openLink");
-    expect(nav).toMatch(/func openLink[\s\S]*session\(\) \?\? ""\)\.isEmpty[\s\S]*Self\.launcher/);
+    expect(nav).toContain('destination = "/login#shared=" + encoded');
+    expect(nav).toContain("path.addingPercentEncoding");
+    expect(links).toContain("parts.percentEncodedFragment");
+    expect(nav).toContain("current.host?.lowercased() == Self.sandboxHost");
+    expect(nav).toContain("Open this link in Multiplayer?");
+    expect(links).toContain("NativeNavController.shared.showLinkFailure(url)");
+    expect(read("JSDialogs.swift")).toContain("action.navigationType == .linkActivated");
   });
 
   it("adds the entitlement to the app and the capability to the App ID", () => {

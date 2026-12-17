@@ -217,4 +217,7 @@
     <string name="dock_search_empty">No results</string>
     <string name="dock_search_error">Search is unavailable. Try again.</string>
     <string name="dock_search_all">See all results</string>
+    <string name="link_invalid">This game link could not be opened.</string>
+    <string name="link_multiplayer">Open this page in Multiplayer?</string>
+    <string name="link_unavailable">No app can open this link</string>
 </resources>
