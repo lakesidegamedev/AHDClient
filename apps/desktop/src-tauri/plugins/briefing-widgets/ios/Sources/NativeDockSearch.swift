@@ -2,6 +2,7 @@ import SwiftUI
 import WebKit
 
 private struct DockSearchResult: Decodable {
+  var groupTitle: String?
   let title: String
   let subtitle: String
   let href: String
@@ -15,6 +16,7 @@ struct DockSearchView: View {
   @Environment(\.dockPalette) private var palette
   let origin: URL
   let cookieStore: WKHTTPCookieStore
+  let remember: (String) -> Void
   let open: (String) -> Void
   let allResults: (String) -> Void
   @Environment(\.dismiss) private var dismiss
@@ -26,12 +28,18 @@ struct DockSearchView: View {
   static func url(origin: URL, path: String, query: String) -> URL? {
     var parts = URLComponents(url: origin.appendingPathComponent(path), resolvingAgainstBaseURL: false)
     parts?.queryItems = [URLQueryItem(name: "q", value: query)]
+    if path == "api/search/universal" {
+      parts?.queryItems?.append(URLQueryItem(name: "view", value: "dock"))
+    }
     let encoded = parts?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
     parts?.percentEncodedQuery = encoded
     return parts?.url
   }
 
-  init(origin: URL, cookieStore: WKHTTPCookieStore, open: @escaping (String) -> Void, allResults: @escaping (String) -> Void) {
+  init(origin: URL, cookieStore: WKHTTPCookieStore, initialQuery: String,
+       remember: @escaping (String) -> Void, open: @escaping (String) -> Void, allResults: @escaping (String) -> Void) {
+    _input = State(initialValue: initialQuery)
+    self.remember = remember
     self.origin = origin
     self.cookieStore = cookieStore
     self.open = open
@@ -56,10 +64,14 @@ struct DockSearchView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
           ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            if let group = row.groupTitle, !group.isEmpty {
+              Text(group).font(.subheadline.weight(.semibold)).foregroundColor(palette.muted)
+                .padding(.top, 12).accessibilityAddTraits(.isHeader)
+            }
             Button { select(row.href) } label: {
               VStack(alignment: .leading, spacing: 3) {
                 Text(row.title).font(.body.weight(.semibold)).foregroundColor(palette.text)
-                if !row.subtitle.isEmpty { Text(row.subtitle).font(.footnote).foregroundColor(palette.muted).lineLimit(2) }
+                if !row.subtitle.isEmpty { Text(row.subtitle).font(.footnote).foregroundColor(palette.muted).fixedSize(horizontal: false, vertical: true) }
               }
               .padding(.vertical, 9)
               .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
@@ -91,12 +103,14 @@ struct DockSearchView: View {
 
   private func submit() {
     guard query.count >= 2 else { return }
+    remember(query)
     dismiss()
     allResults(query)
   }
 
   private func select(_ path: String) {
     guard let safe = BriefingStore.gamePath(path) else { return }
+    remember(query)
     dismiss()
     open(safe)
   }
@@ -121,7 +135,13 @@ struct DockSearchView: View {
       try Task.checkCancellation()
       guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
       let results = try JSONDecoder().decode(DockSearchResponse.self, from: bytes).results
-      rows = Array(results.filter { BriefingStore.gamePath($0.href) != nil }.prefix(12))
+      var previous: String?
+      rows = results.filter { BriefingStore.gamePath($0.href) != nil }.prefix(12).map { result in
+        var item = result
+        if result.groupTitle == previous { item.groupTitle = nil }
+        previous = result.groupTitle
+        return item
+      }
       status = rows.isEmpty ? "No results" : ""
     } catch {
       if !Task.isCancelled { status = "Search is unavailable. Try again." }

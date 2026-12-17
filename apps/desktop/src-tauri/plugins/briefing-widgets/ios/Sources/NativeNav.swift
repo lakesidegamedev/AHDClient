@@ -52,6 +52,8 @@ final class NativeNavController: NSObject {
   private var onInboxPage = false
   /// The signed-in session's fingerprint; nil signed out. Keys the layout cache.
   private var layoutAccount: String?
+  private var searchReturn: (query: String, expires: Date)?
+  private weak var searchSheet: UIViewController?
   /// The game's language cookie, read from the webview; unknown until first read.
   private var layoutLocale: String?
   private var localeKnown = false
@@ -430,6 +432,7 @@ final class NativeNavController: NSObject {
     if model.displayedID != tab.id { haptics.selectionChanged() }
     switch tab.kind {
     case .sheet(let key):
+      if !model.expanded { refreshLayout(maxAge: 10) }
       model.toggleSheet(key)
     case .page(let href):
       model.close()
@@ -553,10 +556,24 @@ final class NativeNavController: NSObject {
     webView.load(URLRequest(url: url))
   }
 
+  private func forgetSearch() {
+    searchReturn = nil
+    searchSheet?.dismiss(animated: false)
+    searchSheet = nil
+  }
+
   private func openSearch() {
     guard let presenter = topController(), let webView, let origin = URL(string: siteOrigin()) else { return }
     let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
-    let content = DockSearchView(origin: origin, cookieStore: cookieStore, open: { [weak self] path in
+    let account = layoutAccount
+    let initialQuery = searchReturn.flatMap { $0.expires > Date() ? $0.query : nil } ?? ""
+    searchReturn = nil
+    let content = DockSearchView(origin: origin, cookieStore: cookieStore, initialQuery: initialQuery,
+      remember: { [weak self] query in
+        guard let self, account != nil, self.layoutAccount == account, !self.onSandbox,
+              self.siteOrigin() == origin.absoluteString else { return }
+        self.searchReturn = (query, Date().addingTimeInterval(300))
+      }, open: { [weak self] path in
       self?.openGamePath(path)
     }, allResults: { [weak webView] term in
       if let url = DockSearchView.url(origin: origin, path: "search", query: term) {
@@ -564,6 +581,7 @@ final class NativeNavController: NSObject {
       }
     })
     let sheet = UIHostingController(rootView: content.environment(\.dockPalette, model.palette))
+    searchSheet = sheet
     sheet.overrideUserInterfaceStyle = model.palette.appearance
     sheet.modalPresentationStyle = .pageSheet
     sheet.sheetPresentationController?.detents = [.medium(), .large()]
@@ -665,6 +683,7 @@ final class NativeNavController: NSObject {
     syncAccount()
     let sandbox = url.host == Self.sandboxHost
     if sandbox != onSandbox {
+      forgetSearch()
       onSandbox = sandbox
       // The sandbox is another world: the production account's tabs do not apply.
       reapplyLayout(strict: true)
@@ -695,6 +714,7 @@ final class NativeNavController: NSObject {
   /// /login, /register or /logout: forget the account's tabs now, then let
   /// the status poll say whether a session survived.
   private func signedOutNavigation() {
+    forgetSearch()
     if let account = layoutAccount { DockLayoutCache.clear(account: account) }
     LastGameStore.clear()
     layoutAccount = nil
@@ -836,6 +856,7 @@ final class NativeNavController: NSObject {
   private func syncAccount() {
     let next = BriefingStore.sessionFingerprint()
     guard next != layoutAccount else { return }
+    forgetSearch()
     if let old = layoutAccount { DockLayoutCache.clear(account: old) }
     if next == nil || layoutAccount != nil { LastGameStore.clear() }
     layoutAccount = next
