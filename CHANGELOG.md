@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.11.5] - 2026-12-17
+
+<!-- Coverage: AHDClient 2.11.4 TestFlight through 9eacda4 -->
+
+### Player notes
+
+- Open shared game pages at the intended destination. Sign in to continue or view the page as a guest when the game allows it.
+- Find Profile, Inbox and Briefing in More. Game settings, app preferences and phone alerts each have their own entry.
+- In-game menus and status use the active game theme when the website supplies its colors.
+- Reopen a recent search and use Android Back to return through the pages you visited.
+
+### Developer notes
+
+- Includes the 2.11.4 launcher and the mobile changes from #220 through #223. The game website owns destinations, access and the in-game palette.
+- Stores one recent submitted search in memory for up to five minutes and clears it on account or world changes. Android keeps navigation history across dock taps.
+- Android emulator coverage includes cold and warm shared-link delivery and retries when the accessibility snapshot is missing.
+
 ## [2.11.4] - 2026-12-16
 
 <!-- Coverage: AHDClient 2.11.3 TestFlight through 51bd82cf4fc074919c2b5e36e159448a89b20b99 -->
