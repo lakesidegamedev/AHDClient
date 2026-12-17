@@ -68,20 +68,20 @@ export function PushControl({ mobile = true, onOpenedPage }: Props): JSX.Element
   return <div className="client-push-control">
     <div className="client-support-control">
       <div><strong>{label}</strong><small>{summary}</small></div>
-      <button type="button" onClick={() => void toggle()} disabled={busy || !status || (!status.available && !status.enabled)}
+      <button type="button" className={status?.enabled ? "secondary" : undefined} onClick={() => void toggle()} disabled={busy || !status || (!status.available && !status.enabled)}
         aria-pressed={status?.enabled ?? false}>{busy ? t("push.updating") : status?.enabled ? t("push.turnOff") : t("push.turnOn")}</button>
     </div>
     <p role="status" className="client-push-status">{error || status?.message || t("push.checking")}</p>
     {status?.enabled && (
       <div className="client-support-control">
         <div><strong>{t("push.testTitle")}</strong><small>{testResult || t(mobile ? "push.testMobile" : "push.testDesktop")}</small></div>
-        <button type="button" onClick={() => void sendTest()} disabled={testing}>{testing ? t("push.sending") : t("push.sendTest")}</button>
+        <button type="button" className="secondary" onClick={() => void sendTest()} disabled={testing}>{testing ? t("push.sending") : t("push.sendTest")}</button>
       </div>
     )}
-    <p className="client-push-status">{detail}</p>
+    <p className="client-push-status client-push-detail">{detail}</p>
     <div className="client-support-control">
       <div><strong>{t("push.typesTitle")}</strong><small>{t(mobile ? "push.typesDetailMobile" : "push.typesDetailDesktop")}</small></div>
-      <button type="button" onClick={() => void chooseTypes()}>{t("push.choose")}</button>
+      <button type="button" className="secondary" onClick={() => void chooseTypes()}>{t("push.choose")}</button>
     </div>
   </div>;
 }

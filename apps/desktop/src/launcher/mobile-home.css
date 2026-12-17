@@ -40,7 +40,7 @@
 .mobile-home-content {
   width: min(100%, 520px);
   margin: 0 auto;
-  padding: 8px max(24px, env(safe-area-inset-left), env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom));
+  padding: 8px max(24px, env(safe-area-inset-left), env(safe-area-inset-right)) max(104px, calc(env(safe-area-inset-bottom) + 92px));
 }
 
 .mobile-home-stage {
@@ -107,11 +107,16 @@
   justify-content: center;
   padding: 9px 13px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 10px;
   font: 680 15px/1.25 system-ui, sans-serif;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition: transform .12s ease, opacity .12s ease;
+}
+.mobile-home-primary:active, .mobile-home-secondary:active, .mobile-home-settings:active {
+  transform: scale(0.98);
+  opacity: .9;
 }
 
 .mobile-home-primary {

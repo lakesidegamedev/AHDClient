@@ -58,6 +58,7 @@
 .briefing-mobile {
   max-width: 100%;
   padding-inline: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  padding-bottom: max(104px, calc(env(safe-area-inset-bottom) + 92px));
   background: var(--bg);
   color: var(--text);
 }
@@ -87,12 +88,23 @@
 .briefing-mobile .briefing-tabs {
   display: flex;
   overflow-x: auto;
+  scrollbar-width: none;
   gap: 7px;
   padding: 3px;
+}
+.briefing-mobile .briefing-tabs::-webkit-scrollbar {
+  display: none;
 }
 .briefing-mobile .briefing-tabs button {
   flex: 1 0 auto;
   padding-inline: 12px;
+  border-radius: 10px;
+  transition: transform .12s ease, opacity .12s ease;
+}
+.briefing-mobile .briefing-tabs button:active,
+.briefing-mobile .briefing-open:active {
+  transform: scale(0.98);
+  opacity: .9;
 }
 .briefing-mobile .briefing-tabs button[aria-selected="true"] {
   background: var(--panel-elevated);

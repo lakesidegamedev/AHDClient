@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.11.6] - 2026-12-17
+
+### Player notes
+
+- Cleaned up mobile navigation: the native bottom dock floats over game pages with translucent glass, taps navigate in place without full-page reloads, and More groups app-only actions together without duplicating the web top bar.
+- Redesigned mobile app settings with a full-screen layout, real pill switches, flat grouped rows, calmer secondary buttons, and a cleaner Advanced section.
+- Added extra bottom clearance and tap feedback on the mobile Home and Briefing screens so content clears the floating dock.
+
+### Developer notes
+
+- Includes #224 (consolidated More App section, removed top-bar duplicates and duplicate game-page unread badge), #225 (floating glass dock, bottom content inset, in-place router navigation), and the mobile Settings/Home/Briefing UI polish pass.
+
 ## [2.11.5] - 2026-12-17
 
 <!-- Coverage: AHDClient 2.11.4 TestFlight through 9eacda4 -->
