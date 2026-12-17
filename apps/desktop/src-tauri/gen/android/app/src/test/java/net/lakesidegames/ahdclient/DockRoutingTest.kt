@@ -60,14 +60,15 @@ class DockRoutingTest {
     assertFalse(DockRouting.stripAllowed(onGamePage = true, signedIn = true, authPage = false, sandbox = true))
   }
 
-  @Test fun topLevelPageIsReachedOnlyWhenItsAddressShows() {
-    val t = "https://ahousedividedgame.com/actions"
-    assertTrue(DockRouting.reachedTopLevel(t, "https://ahousedividedgame.com/actions"))
-    assertTrue(DockRouting.reachedTopLevel(t, "https://ahousedividedgame.com/actions/#top"))
-    assertTrue(DockRouting.reachedTopLevel("https://ahousedividedgame.com/", "https://ahousedividedgame.com"))
-    assertFalse(DockRouting.reachedTopLevel(t, "https://ahousedividedgame.com/company"))
-    assertFalse(DockRouting.reachedTopLevel(t, "https://ahousedividedgame.com/actions?tab=2"))
-    assertFalse(DockRouting.reachedTopLevel(t, null))
-    assertFalse(DockRouting.reachedTopLevel(null, null))
+  @Test fun searchReturnExpiresAndCannotBeReplayedOrCarriedAcrossAccounts() {
+    val search = SearchReturn()
+    search.save("Health bill", 10L)
+    assertEquals("Health bill", search.take(15L))
+    assertEquals("", search.take(16L))
+    search.save("Budget", 100L)
+    assertEquals("", search.take(300100L))
+    search.save("Party", 200L)
+    search.clear()
+    assertEquals("", search.take(201L))
   }
 }

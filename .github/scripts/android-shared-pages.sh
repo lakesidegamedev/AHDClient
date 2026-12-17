@@ -8,14 +8,19 @@ mkdir -p probe
 device_call() { timeout 35 adb "$@"; }
 
 check_shared_page() {
-  local mode="$1" host="$2" path="$3" attempt tree
+  local mode="$1" host="$2" path="$3" attempt tree dump
   device_call shell am start -W -n "$pkg/.MainActivity" \
     -a android.intent.action.VIEW -c android.intent.category.BROWSABLE \
     -d "https://$host$path"
   for attempt in 1 2 3 4; do
     sleep 3
-    if device_call shell uiautomator dump /sdcard/shared-page.xml >/dev/null 2>&1; then
-      tree=$(device_call shell cat /sdcard/shared-page.xml)
+    # A busy WebView can make uiautomator exit successfully without a file.
+    # A missing snapshot must retry, and a previous offer must never count.
+    dump="/sdcard/shared-$mode-$attempt.xml"
+    if device_call shell rm -f "$dump" &&
+      device_call shell uiautomator dump "$dump" >/dev/null 2>&1 &&
+      tree=$(device_call shell cat "$dump" 2>/dev/null); then
+      device_call shell rm -f "$dump"
       if [[ "$tree" == *"View as guest"* && "$tree" == *"$path"* ]]; then
         echo "Shared page $mode reached the offer for $path"
         device_call exec-out screencap -p > "probe/shared-$mode.png"

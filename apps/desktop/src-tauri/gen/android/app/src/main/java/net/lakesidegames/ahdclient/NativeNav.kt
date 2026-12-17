@@ -87,22 +87,19 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   private val handler = Handler(Looper.getMainLooper())
   private var lastGameUrl: String? = null
 
-  // A top level dock destination being loaded. Once it is showing, the history
-  // before it is cleared so Back goes within the section, then leaves the app.
-  private var pendingTopLevel: String? = null
-  private var pendingTopLevelAt = 0L
+  private val searchReturn = SearchReturn()
+  private var searchSheet: DockSearchSheet? = null
 
-  /** Loads a game page the dock treats as a top level destination (no new Back step). */
-  private fun loadTopLevel(url: String) {
-    pendingTopLevel = url
-    pendingTopLevelAt = android.os.SystemClock.elapsedRealtime()
-    webView.loadUrl(url)
+  private fun forgetSearch() {
+    searchReturn.clear()
+    searchSheet?.dismiss()
+    searchSheet = null
   }
+
   /** Loading bar and the cannot-reach-the-game screen, drawn just under the dock. */
   private val chrome = LoadChrome(activity, webView) { backToLauncher() }
 
   private fun backToLauncher() {
-    pendingTopLevel = null
     webView.loadUrl(LAUNCHER)
   }
 
@@ -401,11 +398,11 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     CompanionSafety.run("dock ${tab.label}") {
       val site = siteOrigin()
       when {
-        tab.app == AppAction.BRIEFING -> if (!again) { pendingTopLevel = null; webView.loadUrl("$LAUNCHER?screen=briefing") }
+        tab.app == AppAction.BRIEFING -> if (!again) { webView.loadUrl("$LAUNCHER?screen=briefing") }
         tab.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
         // Back to the page the player was last reading; tapping Game again goes to the site's home page.
-        tab.id == "app-game" -> loadTopLevel(if (again) "$site/" else lastGameUrl ?: "$site/")
-        tab.href != null -> DockModel.safePath(tab.href)?.let { loadTopLevel(site + it) }
+        tab.id == "app-game" -> webView.loadUrl(if (again) "$site/" else lastGameUrl ?: "$site/")
+        tab.href != null -> DockModel.safePath(tab.href)?.let { webView.loadUrl(site + it) }
       }
     }
   }
@@ -415,16 +412,16 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     CompanionSafety.run("dock link ${link.id}") {
       val site = siteOrigin()
       when {
-        link.app == AppAction.BRIEFING -> { pendingTopLevel = null; webView.loadUrl("$LAUNCHER?screen=briefing") }
+        link.app == AppAction.BRIEFING -> { webView.loadUrl("$LAUNCHER?screen=briefing") }
         link.app == AppAction.INBOX -> webView.loadUrl("$site/notifications")
         link.app == AppAction.ALERTS -> NativeAlerts.showManager(activity)
         link.app == AppAction.UPDATE -> AppUpdate.available(activity)?.let { AppUpdate.openPage(activity, it) }
         link.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
-        link.app == AppAction.LAUNCHER -> { pendingTopLevel = null; webView.loadUrl(LAUNCHER) }
-        link.app == AppAction.SETTINGS -> { pendingTopLevel = null; webView.loadUrl("$LAUNCHER?screen=settings") }
+        link.app == AppAction.LAUNCHER -> { webView.loadUrl(LAUNCHER) }
+        link.app == AppAction.SETTINGS -> { webView.loadUrl("$LAUNCHER?screen=settings") }
         // Wiki, Discord, Patreon, support mail: outside the game WebView, never loaded in it.
         link.external -> openExternal(link.href)
-        else -> DockModel.safePath(link.href)?.let { loadTopLevel(site + it) }
+        else -> DockModel.safePath(link.href)?.let { webView.loadUrl(site + it) }
       }
     }
   }
@@ -451,10 +448,21 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   override fun onSearch() {
     endPreview()
     val origin = siteOrigin()
-    DockSearchSheet(activity, origin, palette, ::onOpenPath) { query ->
-      val uri = Uri.parse(origin).buildUpon().path("/search").appendQueryParameter("q", query).build()
-      webView.loadUrl(uri.toString())
-    }.show()
+    val account = identity
+    searchSheet?.dismiss()
+    searchSheet = DockSearchSheet(activity, origin, palette, searchReturn.take(SystemClock.elapsedRealtime()),
+      remember = { term ->
+        if (accountLive() && account == identity && siteOrigin() == origin) {
+          searchReturn.save(term, SystemClock.elapsedRealtime())
+        }
+      },
+      open = ::onOpenPath,
+      onClose = { searchSheet = null },
+      allResults = { query ->
+        val uri = Uri.parse(origin).buildUpon().path("/search").appendQueryParameter("q", query).build()
+        webView.loadUrl(uri.toString())
+      })
+    searchSheet?.show()
   }
 
   override fun onOpenPath(path: String) {
@@ -474,6 +482,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     webView.importantForAccessibility =
       if (expanded) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     activity.onDockExpanded(expanded)
+    if (expanded) requestRefresh(force = true)
   }
 
   override fun onTurnDue() {
@@ -511,22 +520,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     }
   }
 
-  /** Clears Back history the first tick the awaited top level page is showing, never earlier (it would clear the page being loaded). */
-  private fun clearHistoryWhenReached(url: String?) {
-    val target = pendingTopLevel ?: return
-    if (DockRouting.reachedTopLevel(target, url)) {
-      pendingTopLevel = null
-      webView.clearHistory()
-    } else if (android.os.SystemClock.elapsedRealtime() - pendingTopLevelAt > DockRouting.TOP_LEVEL_WAIT_MS) {
-      pendingTopLevel = null
-    }
-  }
-
   private fun followPage() {
     val url = webView.url
     val now = pageOf(url) ?: return
     if (now != Page.SITE) applyPalette(DockPalette.DEFAULT)
-    clearHistoryWhenReached(url)
     val uri = if (now == Page.SITE) Uri.parse(url) else null
     val path = uri?.path
     if (now == Page.SITE) lastGameUrl = url
@@ -536,6 +533,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val authChanged = nextAuth != authPage
     val sandboxChanged = nextSandbox != sandbox
     val countryChanged = nextCountry != country
+    if (sandboxChanged || nextAuth && authChanged) forgetSearch()
     authPage = nextAuth
     sandbox = nextSandbox
     country = nextCountry
@@ -616,6 +614,13 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     }
     shownTextLocale = cookieLocale
     checkedAccount = true
+    if (accountChanged) {
+      forgetSearch()
+      if (identity != null) {
+        lastGameUrl = null
+        webView.clearHistory()
+      }
+    }
     identity = nowId
     locale = nowLocale
     if (accountChanged) {
