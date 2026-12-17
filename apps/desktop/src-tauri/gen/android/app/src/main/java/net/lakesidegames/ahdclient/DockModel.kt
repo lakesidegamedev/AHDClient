@@ -368,7 +368,8 @@ fun DockSheet.forDisplay(): List<DockSection> {
   val play = listOfNotNull(profile) + app.filter { it.app == AppAction.INBOX } + app.filter { it.app == AppAction.BRIEFING }
   val help = app.filter { it.app == AppAction.ASK }
   val settings = listOfNotNull(gameSettings?.copy(label = Texts.s(R.string.dock_game_settings))) +
-    app.filter { it.app == AppAction.SETTINGS } + app.filter { it.app == AppAction.ALERTS || it.app == AppAction.UPDATE }
+    app.filter { it.app == AppAction.SETTINGS } + app.filter { it.app == AppAction.ALERTS } +
+    app.filter { it.app == AppAction.UPDATE }
   val home = app.filter { it.app == AppAction.LAUNCHER }
   return buildList {
     if (play.isNotEmpty()) add(DockSection("app-play", Texts.s(R.string.dock_play_title), play))
