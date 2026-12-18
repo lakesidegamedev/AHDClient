@@ -307,8 +307,10 @@ describe("Android loading bar and cannot-reach screen", () => {
     expect(string("load_back")).toBe("Back to launcher");
   });
 
-  it("draws a 2 dp bar just above the dock and sits under it", () => {
-    expect(chrome).toContain("(2 * density).toInt()");
+  it("shows the floating Loading spinner above the dock without a progress bar", () => {
+    expect(string("load_opening")).toBe("Loading…");
+    expect(chrome).not.toContain("(2 * density).toInt()");
+    expect(chrome).toContain("showIndicator()");
     expect(nav.indexOf("content.addView(chrome")).toBeLessThan(nav.indexOf("content.addView(dock"));
     expect(chrome).toContain("source.bottomMargin");
   });

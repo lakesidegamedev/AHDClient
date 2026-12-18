@@ -12,18 +12,25 @@ private struct DockSearchResponse: Decodable {
   let results: [DockSearchResult]
 }
 
+/// Compact inline search living directly inside the floating glass dock card.
+/// Expands to roughly half the screen with 3-4 scrollable results instead of
+/// presenting a full-page sheet.
 struct DockSearchView: View {
   @Environment(\.dockPalette) private var palette
   let origin: URL
   let cookieStore: WKHTTPCookieStore
+  let initialQuery: String
+  let recentPages: [DockRecentPage]
+  let active: Bool
   let remember: (String) -> Void
   let open: (String) -> Void
   let allResults: (String) -> Void
-  @Environment(\.dismiss) private var dismiss
+  let onClose: () -> Void
   @FocusState private var focused: Bool
   @State private var input = ""
   @State private var rows: [DockSearchResult] = []
   @State private var status = ""
+  private let haptic = UISelectionFeedbackGenerator()
 
   static func url(origin: URL, path: String, query: String) -> URL? {
     var parts = URLComponents(url: origin.appendingPathComponent(path), resolvingAgainstBaseURL: false)
@@ -36,63 +43,175 @@ struct DockSearchView: View {
     return parts?.url
   }
 
-  init(origin: URL, cookieStore: WKHTTPCookieStore, initialQuery: String,
-       remember: @escaping (String) -> Void, open: @escaping (String) -> Void, allResults: @escaping (String) -> Void) {
+  init(
+    origin: URL,
+    cookieStore: WKHTTPCookieStore,
+    initialQuery: String,
+    recentPages: [DockRecentPage] = [],
+    active: Bool = true,
+    remember: @escaping (String) -> Void,
+    open: @escaping (String) -> Void,
+    allResults: @escaping (String) -> Void,
+    onClose: @escaping () -> Void
+  ) {
     _input = State(initialValue: initialQuery)
-    self.remember = remember
     self.origin = origin
     self.cookieStore = cookieStore
+    self.initialQuery = initialQuery
+    self.recentPages = recentPages
+    self.active = active
+    self.remember = remember
     self.open = open
     self.allResults = allResults
+    self.onClose = onClose
   }
 
   private var query: String { input.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var body: some View {
     VStack(spacing: 0) {
-      HStack {
-        Image(systemName: "magnifyingglass").foregroundColor(palette.muted)
+      HStack(spacing: 8) {
+        Image(systemName: "magnifyingglass")
+          .font(.system(size: 15, weight: .semibold))
+          .foregroundColor(palette.muted)
         TextField("Search the game", text: $input)
           .focused($focused)
           .submitLabel(.search)
           .disableAutocorrection(true)
+          .foregroundColor(palette.text)
           .onSubmit { submit() }
-        Button("Cancel") { dismiss() }.foregroundColor(palette.text)
+        if !input.isEmpty {
+          Button {
+            input = ""
+          } label: {
+            Image(systemName: "xmark.circle.fill")
+              .font(.system(size: 15))
+              .foregroundColor(palette.muted)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel("Clear search")
+        }
+        Button("Done") {
+          focused = false
+          onClose()
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundColor(palette.selection)
       }
-      .padding()
-      Divider()
-      ScrollView {
+      .padding(.horizontal, 14)
+      .padding(.vertical, 10)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 12).onEnded { value in
+          if value.translation.height > 24 {
+            focused = false
+            onClose()
+          }
+        }
+      )
+
+      Rectangle().fill(palette.hairline).frame(height: 1)
+
+      ScrollView(.vertical, showsIndicators: true) {
         VStack(alignment: .leading, spacing: 0) {
           ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
             if let group = row.groupTitle, !group.isEmpty {
-              Text(group).font(.subheadline.weight(.semibold)).foregroundColor(palette.muted)
-                .padding(.top, 12).accessibilityAddTraits(.isHeader)
+              Text(group)
+                .font(.caption.weight(.semibold))
+                .foregroundColor(palette.muted)
+                .padding(.top, 8)
+                .padding(.bottom, 2)
+                .accessibilityAddTraits(.isHeader)
             }
             Button { select(row.href) } label: {
-              VStack(alignment: .leading, spacing: 3) {
-                Text(row.title).font(.body.weight(.semibold)).foregroundColor(palette.text)
-                if !row.subtitle.isEmpty { Text(row.subtitle).font(.footnote).foregroundColor(palette.muted).fixedSize(horizontal: false, vertical: true) }
+              VStack(alignment: .leading, spacing: 2) {
+                Text(row.title)
+                  .font(.subheadline.weight(.semibold))
+                  .foregroundColor(palette.text)
+                  .lineLimit(1)
+                if !row.subtitle.isEmpty {
+                  Text(row.subtitle)
+                    .font(.caption)
+                    .foregroundColor(palette.muted)
+                    .lineLimit(1)
+                }
               }
-              .padding(.vertical, 9)
-              .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+              .padding(.vertical, 7)
+              .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
               .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Divider()
+            Rectangle().fill(palette.hairline.opacity(0.6)).frame(height: 1)
           }
           if query.count >= 2 && !rows.isEmpty {
-            Button("See all results") { submit() }.frame(minHeight: 44).foregroundColor(palette.text)
+            Button("See all results") { submit() }
+              .font(.subheadline.weight(.semibold))
+              .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+              .foregroundColor(palette.selection)
           }
-          if !status.isEmpty { Text(status).font(.footnote).foregroundColor(palette.muted).padding(.vertical) }
-        }.padding(.horizontal)
+          if !status.isEmpty {
+            Text(status)
+              .font(.footnote)
+              .foregroundColor(palette.muted)
+              .padding(.vertical, 10)
+          } else if query.count < 2 {
+            if !recentPages.isEmpty {
+              Text("Recent")
+                .font(.caption.weight(.semibold))
+                .foregroundColor(palette.muted)
+                .padding(.top, 8)
+                .padding(.bottom, 2)
+                .accessibilityAddTraits(.isHeader)
+              ForEach(recentPages.prefix(4)) { recent in
+                Button { selectRecent(recent.path) } label: {
+                  HStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath")
+                      .font(.system(size: 13))
+                      .foregroundColor(palette.muted)
+                    VStack(alignment: .leading, spacing: 1) {
+                      Text(recent.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(palette.text)
+                        .lineLimit(1)
+                      Text(recent.path)
+                        .font(.caption)
+                        .foregroundColor(palette.muted)
+                        .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                  }
+                  .padding(.vertical, 7)
+                  .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                  .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Rectangle().fill(palette.hairline.opacity(0.6)).frame(height: 1)
+              }
+            } else {
+              Text("Type at least 2 characters to search")
+                .font(.footnote)
+                .foregroundColor(palette.muted)
+                .padding(.vertical, 10)
+            }
+          }
+        }
+        .padding(.horizontal, 14)
+      }
+      .frame(maxHeight: .infinity)
+    }
+    .tint(palette.selection)
+    .onAppear {
+      if active {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { focused = true }
       }
     }
-    .padding(.top, 12)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(palette.base.ignoresSafeArea())
-    .tint(palette.selection)
-    .preferredColorScheme(palette.scheme)
-    .onAppear { focused = true }
+    .onChange(of: active) { isActive in
+      if isActive {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { focused = true }
+      } else {
+        focused = false
+      }
+    }
     .onChange(of: input) { value in
       rows = []
       status = ""
@@ -103,15 +222,26 @@ struct DockSearchView: View {
 
   private func submit() {
     guard query.count >= 2 else { return }
+    focused = false
     remember(query)
-    dismiss()
+    onClose()
     allResults(query)
   }
 
   private func select(_ path: String) {
     guard let safe = BriefingStore.gamePath(path) else { return }
+    haptic.selectionChanged()
+    focused = false
     remember(query)
-    dismiss()
+    onClose()
+    open(safe)
+  }
+
+  private func selectRecent(_ path: String) {
+    guard let safe = BriefingStore.gamePath(path) else { return }
+    haptic.selectionChanged()
+    focused = false
+    onClose()
     open(safe)
   }
 

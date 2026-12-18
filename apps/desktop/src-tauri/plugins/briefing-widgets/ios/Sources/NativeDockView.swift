@@ -33,16 +33,24 @@ struct DockView: View {
 
   var body: some View {
     GeometryReader { geo in
-      // The pad is the window's home-indicator inset, set by the host; the
-      // geometry's own safe area grows with the keyboard and must not be used.
-      let pad = model.bottomPad
-      let cap = max(0, geo.size.height * 0.62)
-      let extent = min(model.natural[model.panel.key] ?? 0, cap)
+      // The pad is the window's home-indicator inset, set by the host; when
+      // inline search is open inside the glass card, lift above the keyboard.
+      let pad = model.isSearchOpen && model.keyboardHeight > 0
+        ? max(model.bottomPad, model.keyboardHeight + 8)
+        : model.bottomPad
+      let isSearch = model.panel == .search
+      let available = max(0, geo.size.height - pad)
+      // Search transforms the glass card to at most half-page (~46% height,
+      // capped around 270pt) so 3-4 results scroll cleanly inside the card.
+      let cap = isSearch
+        ? min(max(180, available * 0.46), 270)
+        : max(0, geo.size.height * 0.62)
+      let extent = isSearch ? cap : min(model.natural[model.panel.key] ?? 0, cap)
       ZStack(alignment: .bottom) {
         DockScrimView(motion: model.motion, expanded: model.expanded, reduceMotion: model.reduceMotion) {
           model.close()
         }
-        surface(extent: extent, scrollable: (model.natural[model.panel.key] ?? 0) > cap + 0.5)
+        surface(extent: extent, scrollable: !isSearch && (model.natural[model.panel.key] ?? 0) > cap + 0.5)
           .frame(maxWidth: compact ? DockStyle.compactMaxWidth : DockStyle.maxWidth)
           .padding(.horizontal, 10)
           .padding(.bottom, pad)
@@ -52,6 +60,7 @@ struct DockView: View {
           .allowsHitTesting(!model.isHidden)
           .accessibilityHidden(model.isHidden)
           .animation(model.reduceMotion ? .easeInOut(duration: 0.15) : .easeOut(duration: 0.18), value: model.isHidden)
+          .animation(model.reduceMotion ? .easeInOut(duration: 0.15) : .easeOut(duration: 0.22), value: pad)
       }
       .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
       .onAppear { model.setCap(cap) }
@@ -173,6 +182,21 @@ struct DockView: View {
     switch panel {
     case .status: statusContent
     case .sheet(let key): DockSheetContent(model: model, key: key)
+    case .search:
+      if let origin = model.searchOrigin, let cookieStore = model.searchCookieStore {
+        DockSearchView(
+          origin: origin,
+          cookieStore: cookieStore,
+          initialQuery: model.searchInitialQuery,
+          recentPages: model.recentPages,
+          active: model.isSearchOpen,
+          remember: model.onSearchRemember,
+          open: { path in model.openPath(path) },
+          allResults: model.onSearchAllResults,
+          onClose: { model.close() }
+        )
+        .id(model.searchSessionID)
+      }
     }
   }
 
@@ -245,12 +269,11 @@ struct DockView: View {
           reduce: model.reduceMotion, compact: compact, namespace: pill) { model.onTab(tab) }
       }
       Button {
-        model.close()
         model.onSearch()
       } label: {
         Image(systemName: "magnifyingglass")
           .font(.system(size: 19, weight: .semibold))
-          .foregroundColor(palette.text)
+          .foregroundColor(model.isSearchOpen ? palette.selection : palette.text)
           .frame(width: 44, height: 44)
           .contentShape(Rectangle())
       }
@@ -372,13 +395,16 @@ struct DockSheetContent: View {
 
   @ViewBuilder private var appSection: some View {
     let german = model.menuGerman
+    let spanish = model.menuSpanish
     let showBriefing = !model.tabs.contains { $0.id == "briefing" }
     let showAsk = !model.tabs.contains { $0.id == "ask" }
     if model.usingGameTabs { sectionHeader("App") }
-    if showBriefing { appRow(.briefing, DockAppIcons.briefing, "Briefing") }
-    if showAsk { appRow(.ask, DockAppIcons.ask, "Ask") }
-    if model.signedIn { appRow(.alerts, DockAppIcons.alerts, german ? "Handy-Benachrichtigungen" : "Phone alerts") }
-    let label = model.usingGameTabs ? (german ? "App-Einstellungen" : "App settings") : (german ? "Einstellungen" : "Settings")
+    if showBriefing { appRow(.briefing, DockAppIcons.briefing, spanish ? "Informe" : "Briefing") }
+    if showAsk { appRow(.ask, DockAppIcons.ask, spanish ? "Preguntar" : "Ask") }
+    if model.signedIn { appRow(.alerts, DockAppIcons.alerts, german ? "Handy-Benachrichtigungen" : spanish ? "Alertas del teléfono" : "Phone alerts") }
+    let label = model.usingGameTabs
+      ? (german ? "App-Einstellungen" : spanish ? "Ajustes de la app" : "App settings")
+      : (german ? "Einstellungen" : spanish ? "Ajustes" : "Settings")
     appRow(.settings, DockAppIcons.settings, label)
   }
 
@@ -406,7 +432,8 @@ struct DockSheetContent: View {
       }
       if isMore && (model.signedIn || model.usingGameTabs) {
         divider
-        appRow(.launcher, DockAppIcons.launcher, model.menuGerman ? "Spielstartseite" : "Game home")
+        let homeLabel = model.menuGerman ? "Spielstartseite" : model.menuSpanish ? "Inicio del juego" : "Game home"
+        appRow(.launcher, DockAppIcons.launcher, homeLabel)
       }
     }
     .padding(.bottom, 6)

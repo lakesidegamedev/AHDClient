@@ -54,7 +54,6 @@ final class NativeNavController: NSObject {
   /// The signed-in session's fingerprint; nil signed out. Keys the layout cache.
   private var layoutAccount: String?
   private var searchReturn: (query: String, expires: Date)?
-  private weak var searchSheet: UIViewController?
   /// The game's language cookie, read from the webview; unknown until first read.
   private var layoutLocale: String?
   private var localeKnown = false
@@ -104,6 +103,7 @@ final class NativeNavController: NSObject {
     parent.insertSubview(host, aboveSubview: webView)
     webView.removeFromSuperview()
     webView.translatesAutoresizingMaskIntoConstraints = false
+    webView.allowsBackForwardNavigationGestures = true
     host.addSubview(webView)
 
     // The slot marks the strip of screen the dock floats over. The page runs
@@ -201,16 +201,18 @@ final class NativeNavController: NSObject {
       self?.keyboardChanged(note)
     })
     observers.append(NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
-      self?.model.setKeyboardUp(false)
+      self?.model.setKeyboardUp(false, height: 0)
     })
 
     // Silences the floating AHD button mobile.rs keeps as a fallback for a
     // dock that never attached. The flag carries no data and no capability.
     let flag = "window.__ahdclientNativeTabs = true;"
+    let supportBridge = "window.__ahdOpenSupport = function(){ try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage('open-support'); return true; } catch(e){ return false; } };"
     webView.configuration.userContentController.addUserScript(
-      WKUserScript(source: flag, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    webView.evaluateJavaScript(flag, completionHandler: nil)
+      WKUserScript(source: flag + "\n" + supportBridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    webView.evaluateJavaScript(flag + "\n" + supportBridge, completionHandler: nil)
 
+    NativeSupportController.shared.startListening()
     bridgeTurnComplete(on: webView)
     bridgeMobileOverlay(on: webView)
     announceNativeStatus(on: webView)
@@ -273,7 +275,9 @@ final class NativeNavController: NSObject {
     let docked = DockKeyboard.coversDock(keyboard: local, window: window.bounds)
     // A native sheet (Ask) has its own keyboard; the page behind it stays put.
     if docked, let host, Self.owningController(of: host)?.presentedViewController != nil { return }
-    model.setKeyboardUp(docked)
+    let overlap = window.bounds.intersection(local)
+    let kbHeight = docked && !overlap.isNull ? overlap.height : 0
+    model.setKeyboardUp(docked, height: kbHeight)
   }
 
   private func moveSlot(to height: CGFloat) {
@@ -366,7 +370,7 @@ final class NativeNavController: NSObject {
           if (document.getElementById('ahd-native-dock-hide')) return;
           var style = document.createElement('style');
           style.id = 'ahd-native-dock-hide';
-          style.textContent = '[data-ask-fab],[data-ask-sheet]{display:none!important;}';
+          style.textContent = '[data-ask-fab],[data-ask-sheet]{display:none!important;}html,body{overscroll-behavior-y:auto!important;}';
           (document.head || document.documentElement).appendChild(style);
         }
         injectStyle();
@@ -462,6 +466,8 @@ final class NativeNavController: NSObject {
     webView.evaluateJavaScript(script, completionHandler: nil)
   }
 
+  private var refreshTimeout: DispatchWorkItem?
+
   /// Pull down at the top of a game page to reload it, with the system
   /// spinner. The launcher never gets one, and the control is only attached
   /// while a game page is showing.
@@ -479,10 +485,17 @@ final class NativeNavController: NSObject {
       endRefreshing()
       return
     }
+    openHaptic.impactOccurred()
+    refreshTimeout?.cancel()
+    let timeout = DispatchWorkItem { [weak self] in self?.endRefreshing() }
+    refreshTimeout = timeout
+    DispatchQueue.main.asyncAfter(deadline: .now() + 12, execute: timeout)
     webView.reload()
   }
 
   private func endRefreshing() {
+    refreshTimeout?.cancel()
+    refreshTimeout = nil
     guard refreshControl.isRefreshing else { return }
     refreshControl.endRefreshing()
     turnHaptic.notificationOccurred(.success)
@@ -493,10 +506,13 @@ final class NativeNavController: NSObject {
     return url.scheme == "https" && gameHosts.contains(url.host ?? "")
   }
 
-  /// A game page gets the control; the launcher gets none.
+  /// A game page gets the control and vertical bounce so pull-to-refresh always triggers;
+  /// the launcher gets none.
   private func syncRefreshControl(for url: URL) {
     guard let scrollView = webView?.scrollView else { return }
     if Self.isGamePageURL(url) {
+      scrollView.bounces = true
+      scrollView.alwaysBounceVertical = true
       if scrollView.refreshControl == nil { scrollView.refreshControl = refreshControl }
     } else if scrollView.refreshControl != nil {
       refreshControl.endRefreshing()
@@ -667,34 +683,51 @@ final class NativeNavController: NSObject {
 
   private func forgetSearch() {
     searchReturn = nil
-    searchSheet?.dismiss(animated: false)
-    searchSheet = nil
+    model.recentPages = []
+    if model.isSearchOpen { model.close(animated: false) }
+  }
+
+  private func recordRecentPage(path: String, title: String?) {
+    guard !Self.bareGamePaths.contains(path), path != "/", let safe = BriefingStore.gamePath(path) else { return }
+    let rawTitle = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let cleaned: String
+    if let cut = rawTitle.range(of: " | ") {
+      cleaned = String(rawTitle[..<cut.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+    } else if !rawTitle.isEmpty && rawTitle != "A House Divided" {
+      cleaned = rawTitle
+    } else {
+      let segment = safe.split(separator: "/").last.map(String.init) ?? safe
+      cleaned = segment.replacingOccurrences(of: "-", with: " ").capitalized
+    }
+    guard !cleaned.isEmpty else { return }
+    var next = model.recentPages.filter { $0.path != safe }
+    next.insert(DockRecentPage(title: cleaned, path: safe), at: 0)
+    model.recentPages = Array(next.prefix(4))
   }
 
   private func openSearch() {
-    guard let presenter = topController(), let webView, let origin = URL(string: siteOrigin()) else { return }
+    if model.isSearchOpen {
+      model.close()
+      return
+    }
+    guard let webView, let origin = URL(string: siteOrigin()) else { return }
     let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
     let account = layoutAccount
     let initialQuery = searchReturn.flatMap { $0.expires > Date() ? $0.query : nil } ?? ""
     searchReturn = nil
-    let content = DockSearchView(origin: origin, cookieStore: cookieStore, initialQuery: initialQuery,
-      remember: { [weak self] query in
-        guard let self, account != nil, self.layoutAccount == account, !self.onSandbox,
-              self.siteOrigin() == origin.absoluteString else { return }
-        self.searchReturn = (query, Date().addingTimeInterval(300))
-      }, open: { [weak self] path in
-      self?.openGamePath(path)
-    }, allResults: { [weak self] term in
+    model.searchOrigin = origin
+    model.searchCookieStore = cookieStore
+    model.searchInitialQuery = initialQuery
+    model.onSearchRemember = { [weak self] query in
+      guard let self, account != nil, self.layoutAccount == account, !self.onSandbox,
+            self.siteOrigin() == origin.absoluteString else { return }
+      self.searchReturn = (query, Date().addingTimeInterval(300))
+    }
+    model.onSearchAllResults = { [weak self] term in
       guard let self, let url = DockSearchView.url(origin: origin, path: "search", query: term) else { return }
       self.navigate(url)
-    })
-    let sheet = UIHostingController(rootView: content.environment(\.dockPalette, model.palette))
-    searchSheet = sheet
-    sheet.overrideUserInterfaceStyle = model.palette.appearance
-    sheet.modalPresentationStyle = .pageSheet
-    sheet.sheetPresentationController?.detents = [.medium(), .large()]
-    sheet.sheetPresentationController?.prefersGrabberVisible = true
-    presenter.present(sheet, animated: true)
+    }
+    model.toggleSearch()
   }
 
   func reload() { webView?.reload() }
@@ -702,6 +735,11 @@ final class NativeNavController: NSObject {
   func goForward() { if webView?.canGoForward == true { webView?.goForward() } }
   func closePanel() { model.close() }
   var panelIsOpen: Bool { model.expanded }
+
+  fileprivate func openSupport() {
+    model.close()
+    NativeSupportController.shared.present(from: topController(), palette: model.palette)
+  }
 
   private func siteOrigin() -> String {
     webView?.url?.host == Self.sandboxHost ? "https://" + Self.sandboxHost : Self.site
@@ -747,6 +785,7 @@ final class NativeNavController: NSObject {
     if isGame && !inbox {
       lastGameURL = url
       rememberGamePage(url, path: path)
+      recordRecentPage(path: path, title: webView?.title)
     }
     lastURL = url
     syncRefreshControl(for: url)
@@ -995,6 +1034,7 @@ final class NativeNavController: NSObject {
         self.localeKnown = true
         self.layoutLocale = locale
         self.model.menuGerman = locale == "de"
+        self.model.menuSpanish = locale == "es"
         if changed && self.layoutAccount != nil {
           self.reapplyLayout(strict: first)
           self.refreshLayout(maxAge: 0)
@@ -1124,6 +1164,10 @@ private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
       let allowed = (url.scheme == "tauri" && url.host == "localhost") ||
         (url.scheme == "https" && (url.port == nil || url.port == 443) && url.host.map { NativeNavController.gameHosts.contains($0) } == true)
       if allowed { controller?.setModalOpen(body == "modal-open") }
+    } else if body == "open-support" {
+      let allowed = (url.scheme == "tauri" && url.host == "localhost") ||
+        (url.scheme == "https" && (url.port == nil || url.port == 443) && url.host.map { NativeNavController.gameHosts.contains($0) } == true)
+      if allowed { controller?.openSupport() }
     } else if body == "turn-complete", let host = url.host, NativeNavController.gameHosts.contains(host) {
       controller?.turnCompleted()
     }

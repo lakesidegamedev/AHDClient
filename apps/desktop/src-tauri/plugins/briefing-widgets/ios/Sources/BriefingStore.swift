@@ -2,6 +2,9 @@ import Foundation
 import Security
 import CryptoKit
 import ImageIO
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 
 // Compiled into both the app plugin and the WidgetKit extension. Only these
 // fields can be saved; neither the raw API response nor session cookies are
@@ -26,6 +29,31 @@ struct BriefingStatus: Codable {
   var turn: TurnClock?
   var inbox: InboxCounts?
   var perTurn: PerTurn?
+
+  init() {}
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    status = try? c.decodeIfPresent(String.self, forKey: .status)
+    name = try? c.decodeIfPresent(String.self, forKey: .name)
+    avatarUrl = try? c.decodeIfPresent(String.self, forKey: .avatarUrl)
+    actions = try? c.decodeIfPresent(Double.self, forKey: .actions)
+    actionCap = try? c.decodeIfPresent(Double.self, forKey: .actionCap)
+    funds = try? c.decodeIfPresent(Double.self, forKey: .funds)
+    personalHomeLiquid = try? c.decodeIfPresent(Double.self, forKey: .personalHomeLiquid)
+    homeCurrency = try? c.decodeIfPresent(String.self, forKey: .homeCurrency)
+    politicalInfluence = try? c.decodeIfPresent(Double.self, forKey: .politicalInfluence)
+    nationalInfluence = try? c.decodeIfPresent(Double.self, forKey: .nationalInfluence)
+    favorability = try? c.decodeIfPresent(Double.self, forKey: .favorability)
+    isImperial = try? c.decodeIfPresent(Bool.self, forKey: .isImperial)
+    electionStats = try? c.decodeIfPresent(ElectionStats.self, forKey: .electionStats)
+    corpNav = try? c.decodeIfPresent(CorporationStats.self, forKey: .corpNav)
+    marketWatch = try? c.decodeIfPresent([MarketWatchItem].self, forKey: .marketWatch)
+    turnBriefing = try? c.decodeIfPresent([TurnChange].self, forKey: .turnBriefing)
+    turn = try? c.decodeIfPresent(TurnClock.self, forKey: .turn)
+    inbox = try? c.decodeIfPresent(InboxCounts.self, forKey: .inbox)
+    perTurn = try? c.decodeIfPresent(PerTurn.self, forKey: .perTurn)
+  }
 
   struct ElectionStats: Codable {
     var electionId: String
@@ -147,7 +175,7 @@ enum BriefingStore {
   /// influence and per-turn changes.
   static let endpoint = URL(string: "https://ahousedividedgame.com/api/client-status?layout=full&widgets=1")!
   /// Bump when BriefingStatus gains fields the widgets show.
-  static let currentSchema = 2
+  static let currentSchema = 3
   private static let queue = DispatchQueue(label: "net.lakesidegames.ahdclient.widget-refresh")
   private static var pending = [(SavedBriefing?) -> Void]()
 
@@ -224,6 +252,9 @@ enum BriefingStore {
     record[kSecValueData as String] = data
     record[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     SecItemAdd(record as CFDictionary, nil)
+    #if canImport(WidgetKit)
+    WidgetCenter.shared.reloadAllTimelines()
+    #endif
   }
 
   /// `maxAge` is how old a saved copy may be before the network is asked.

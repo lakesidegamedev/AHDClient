@@ -43,12 +43,6 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
   /** Called after a main-frame load finishes, so the page can be given its dock inset. */
   var onPageFinished: (() -> Unit)? = null
 
-  private val progressPaint = Paint()
-  private val bar = object : View(context) {
-    override fun onDraw(canvas: Canvas) {
-      canvas.drawRect(0f, 0f, LoadRules.barFill(webView.progress, width).toFloat(), height.toFloat(), progressPaint)
-    }
-  }
   private val screen = LinearLayout(context)
   private val screenTexts = ArrayList<Pair<TextView, Int>>()
   private val indicator = LinearLayout(context)
@@ -76,8 +70,6 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     // Never in the way of the page or the dock beneath the screen's own buttons.
     isClickable = false
     visibility = GONE
-    addView(bar, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (2 * density).toInt().coerceAtLeast(2), Gravity.BOTTOM))
-    bar.visibility = GONE
     installIndicator()
     buildScreen(context)
     applyPalette(DockPalette.DEFAULT)
@@ -113,7 +105,9 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     indicator.apply {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
-      setPadding(dp(12), dp(7), dp(12), dp(7))
+      setPadding(dp(14), dp(8), dp(14), dp(8))
+      elevation = dp(6).toFloat()
+      alpha = 0.94f
       accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
       addView(glyph, LinearLayout.LayoutParams(dp(24), dp(24)))
       addView(openingLabel)
@@ -156,8 +150,6 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     }
     globe.invalidate()
     orbit.invalidate()
-    progressPaint.color = palette.selected
-    bar.invalidate()
     screen.setBackgroundColor(palette.page)
     for ((view, key) in screenTexts) {
       when (key) {
@@ -258,7 +250,6 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     loading = false
     handler.removeCallbacks(poll)
     hideIndicator()
-    bar.visibility = GONE
     if (!errorShown()) visibility = GONE
   }
 
@@ -266,9 +257,7 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     val show = LoadRules.barVisible(webView.progress, onGamePage, errorShown())
     if (show) {
       visibility = VISIBLE
-      bar.visibility = VISIBLE
-      bar.invalidate()
-      if (indicator.visibility != VISIBLE && SystemClock.uptimeMillis() - loadingStartedAt >= 350) {
+      if (indicator.visibility != VISIBLE && SystemClock.uptimeMillis() - loadingStartedAt >= 250) {
         Texts.syncFromCookie()
         openingLabel.text = Texts.s(R.string.load_opening)
         showIndicator()

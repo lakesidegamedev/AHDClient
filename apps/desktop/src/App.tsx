@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { MobileHome } from "./launcher/MobileHome.js";
+import { SupportModal } from "./launcher/SupportModal.js";
 import { classicCapabilities, gameRuntime, legacyCapabilities } from "./capabilities.js";
 import { ClassicDownload, formatDownloadSize } from "./ClassicDownload.js";
 import type { Capabilities } from "./capabilities.js";
@@ -203,6 +204,12 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
   const [settingsOpen, setSettingsOpen] = useState(() =>
     mobile && new URLSearchParams(location.search).get("screen") === "settings",
   );
+  const [supportOpen, setSupportOpen] = useState(false);
+  const openSupport = useCallback(() => {
+    const nativeOpen = (window as { __ahdOpenSupport?: () => boolean }).__ahdOpenSupport;
+    if (nativeOpen && nativeOpen()) return;
+    setSupportOpen(true);
+  }, []);
   // Check for updates on every screen for as long as the app stays open.
   useEffect(() => (mobile ? undefined : startUpdateSchedule()), []);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
@@ -1083,6 +1090,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
       {content}
       <UpdateNotice enabled={!mobile} />
       {savesDialog}
+      {supportOpen && <SupportModal onClose={() => setSupportOpen(false)} />}
       {settingsMenu}
       {shortcutsOpen ? <ShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
       {diagnosticPanel}
@@ -1144,7 +1152,8 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
             />
           </main>
           {savesDialog}
-          {settingsMenu}
+          {supportOpen && <SupportModal onClose={() => setSupportOpen(false)} />}
+      {settingsMenu}
           {diagnosticPanel}
           {diagnosticPrompt}
           {closeDialog}
@@ -1167,7 +1176,8 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
             <button onClick={() => setSettingsOpen(true)}>{t("settings.title")}</button>
           </nav>
         </main>
-        {settingsMenu}
+        {supportOpen && <SupportModal onClose={() => setSupportOpen(false)} />}
+      {settingsMenu}
         {diagnosticPanel}
         {diagnosticPrompt}
         {closeDialog}
@@ -1347,6 +1357,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
         briefing={briefingControl}
         error={error}
         onPlay={() => handlePlayOnline("live")}
+        onSupport={openSupport}
         onSandbox={platform === "android" && account?.supporter ? () => handlePlayOnline("sandbox") : undefined}
       /> : <Launcher
         language={settings.language}
@@ -1382,6 +1393,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
         onLinkAccount={linkAccount}
         onUpgradeSupporter={() => void online.help("help.patreon").catch(fail)}
       />}
+      {supportOpen && <SupportModal onClose={() => setSupportOpen(false)} />}
       {settingsMenu}
       {diagnosticPanel}
       {diagnosticPrompt}

@@ -67,7 +67,7 @@
 
   document.addEventListener('touchstart', function (event) {
     reset();
-    if (event.touches.length !== 1 || scrollTopOfPage() > 0 || blocked(event.target)) return;
+    if (event.touches.length !== 1 || scrollTopOfPage() > 1 || blocked(event.target)) return;
     startY = event.touches[0].clientY;
     startX = event.touches[0].clientX;
     tracking = true;
@@ -75,7 +75,7 @@
 
   document.addEventListener('touchmove', function (event) {
     if (!tracking) return;
-    if (event.touches.length !== 1 || scrollTopOfPage() > 0) { reset(); hide(); return; }
+    if (event.touches.length !== 1 || scrollTopOfPage() > 1) { reset(); hide(); return; }
     var dy = event.touches[0].clientY - startY;
     var dx = event.touches[0].clientX - startX;
     if (!pulling) {

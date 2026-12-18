@@ -9,7 +9,7 @@ const plist = read("../src-tauri/Info.ios.plist");
 const css = read("./launcher/launcher.css");
 
 describe("iPad enablement", () => {
-  it("targets iPhone and iPad for the app and the widget extension", () => {
+  it("targets iPhone and iPad for the app and the widget extension and links StoreKit", () => {
     const families = [
       ...script.matchAll(/'TARGETED_DEVICE_FAMILY'\]?\s*(?:=>|=)\s*'([^']+)'/g),
     ].map((m) => m[1]);
@@ -18,6 +18,7 @@ describe("iPad enablement", () => {
     expect(script).toMatch(
       /'SKIP_INSTALL' => 'YES',\s*'TARGETED_DEVICE_FAMILY' => '1,2'/,
     );
+    expect(script).toContain("StoreKit.framework");
   });
 
   it("declares all four iPad orientations and does not opt out of multitasking", () => {

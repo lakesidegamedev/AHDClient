@@ -53,6 +53,7 @@ unless app['sources'].any? { |s| (s.is_a?(Hash) ? s['path'] : s) == 'PrivacyInfo
   app['sources'] << { 'path' => 'PrivacyInfo.xcprivacy', 'buildPhase' => 'resources' }
 end
 app['dependencies'] ||= []
+app['dependencies'] << { 'sdk' => 'StoreKit.framework' } unless app['dependencies'].any? { |d| d['sdk'] == 'StoreKit.framework' }
 app['dependencies'] << { 'target' => 'AHDWidgets', 'embed' => true } unless app['dependencies'].any? { |d| d['target'] == 'AHDWidgets' }
 
 extension = File.join(project, 'AHDWidgets')
@@ -123,4 +124,4 @@ if storyboards.empty?
 end
 File.write(spec_path, YAML.dump(spec))
 abort 'XcodeGen failed' unless system('xcodegen', 'generate', '--spec', spec_path, '--project', project)
-puts 'AHD Profile, Election and Corporation widgets added to the iOS app.'
+puts 'AHD Profile, Election, Corporation, Overview and Stocks widgets plus StoreKit configured for iOS.'

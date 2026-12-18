@@ -14,7 +14,9 @@ struct BriefingProvider: TimelineProvider {
     completion(BriefingEntry(date: Date(), saved: context.isPreview ? .sample : BriefingStore.read()))
   }
   func getTimeline(in context: Context, completion: @escaping (Timeline<BriefingEntry>) -> Void) {
-    BriefingStore.refresh { saved in
+    let cached = BriefingStore.read()
+    BriefingStore.refresh { fresh in
+      let saved = fresh ?? cached
       let now = Date()
       // A later entry clears expired stats even if the OS delays networking.
       let expiry = max(now.addingTimeInterval(1), (saved?.updatedAt ?? now).addingTimeInterval(86400))
@@ -84,14 +86,17 @@ extension SavedBriefing {
 }
 
 private enum Palette {
-  static let gold = Color(red: 0.91, green: 0.72, blue: 0.32)
-  static let cream = Color(red: 0.97, green: 0.94, blue: 0.86)
-  static let navy = Color(red: 0.035, green: 0.055, blue: 0.09)
-  static let ink = Color(red: 0.09, green: 0.08, blue: 0.12)
-  static let red = Color(red: 0.63, green: 0.10, blue: 0.14)
-  static let gain = Color(red: 0.40, green: 0.84, blue: 0.52)
-  static let loss = Color(red: 0.98, green: 0.44, blue: 0.42)
-  static let blue = Color(red: 0.52, green: 0.72, blue: 0.98)
+  static let gold = Color(red: 0.94, green: 0.76, blue: 0.36)
+  static let cream = Color(red: 0.95, green: 0.96, blue: 0.99)
+  static let muted = Color(red: 0.60, green: 0.62, blue: 0.72)
+  static let navy = Color(red: 0.082, green: 0.086, blue: 0.125)
+  static let ink = Color(red: 0.114, green: 0.118, blue: 0.176)
+  static let tile = Color.white.opacity(0.065)
+  static let tileStroke = Color.white.opacity(0.11)
+  static let red = Color(red: 0.31, green: 0.27, blue: 0.90)
+  static let gain = Color(red: 0.29, green: 0.87, blue: 0.50)
+  static let loss = Color(red: 0.97, green: 0.44, blue: 0.44)
+  static let blue = Color(red: 0.65, green: 0.71, blue: 0.99)
 }
 
 private enum Format {
@@ -300,7 +305,7 @@ struct BriefingWidgetView: View {
   private var accent: Color {
     section == "election" ? Palette.blue :
       section == "corporation" || section == "stocks" ? Palette.gold :
-      section == "overview" ? Palette.cream : Color(red: 0.86, green: 0.30, blue: 0.32)
+      Palette.blue
   }
 
   private var sectionName: String {
@@ -640,7 +645,11 @@ struct BriefingWidgetView: View {
 
   private func changeText(_ text: String, positive: Bool, size: CGFloat) -> some View {
     Text(text).font(.system(size: size, weight: .semibold)).monospacedDigit()
-      .foregroundColor(positive ? Palette.gain : Palette.loss).lineLimit(1).minimumScaleFactor(0.7)
+      .foregroundColor(positive ? Palette.gain : Palette.loss)
+      .padding(.horizontal, 5)
+      .padding(.vertical, 1.5)
+      .background(Capsule().fill((positive ? Palette.gain : Palette.loss).opacity(0.16)))
+      .lineLimit(1).minimumScaleFactor(0.7)
   }
 
   private func heroView(_ hero: (label: String, value: String, change: String?, positive: Bool), stacked: Bool = false) -> some View {
@@ -682,9 +691,9 @@ struct BriefingWidgetView: View {
     }
   }
 
-  /// A grid cell: label above, value with its per-turn change below.
+  /// A grid cell: rounded glass stat tile with label above and figure below.
   private func figureCell(_ item: Figure) -> some View {
-    VStack(alignment: .leading, spacing: 1) {
+    VStack(alignment: .leading, spacing: 3) {
       label(item.label)
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         Text(item.value).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
@@ -693,7 +702,15 @@ struct BriefingWidgetView: View {
           changeText(change, positive: item.positive, size: 9)
         }
       }
-    }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .padding(.horizontal, 8)
+    .padding(.vertical, 6)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(
+      RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .fill(Palette.tile)
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Palette.tileStroke, lineWidth: 0.6))
+    )
   }
 
   /// Figures two to a row.
@@ -888,10 +905,7 @@ struct BriefingWidgetView: View {
       if section == "overview" { countdownHero } else if let hero = hero { heroView(hero) }
       if chartValues.count >= 2 { chart(height: 64, scaled: true) }
       if !figures.isEmpty {
-        VStack(alignment: .leading, spacing: 4) {
-          if section != "stocks" { label("Green and red: change per turn") }
-          figureGrid(Array(figures.prefix(6)))
-        }
+        figureGrid(Array(figures.prefix(6)))
       }
       if !rows.isEmpty {
         rule
@@ -918,7 +932,6 @@ struct BriefingWidgetView: View {
         }.frame(maxWidth: .infinity, alignment: .topLeading)
         VStack(alignment: .leading, spacing: 8) {
           if section != "stocks", !figures.isEmpty, chartValues.count >= 2 {
-            label("Green and red: change per turn")
             figureGrid(Array(figures.prefix(6)))
           }
           if !rows.isEmpty {
@@ -1032,7 +1045,7 @@ struct BriefingWidgetView: View {
   private var backdrop: some View {
     ZStack {
       LinearGradient(colors: [Palette.navy, Palette.ink], startPoint: .topLeading, endPoint: .bottomTrailing)
-      RadialGradient(colors: [accent.opacity(0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 180)
+      RadialGradient(colors: [accent.opacity(0.22), .clear], center: .topTrailing, startRadius: 0, endRadius: 210)
     }
   }
 

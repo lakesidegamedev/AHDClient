@@ -37,11 +37,16 @@ final class BriefingWidgetsPlugin: Plugin, WKHTTPCookieStoreObserver {
     store.getAllCookies { [weak self] cookies in
       guard let self = self, generation == self.syncGeneration else { return }
       let selected = cookies.filter { cookie in
-        let domain = cookie.domain.hasPrefix(".") ? String(cookie.domain.dropFirst()) : cookie.domain
+        let rawDomain = cookie.domain.lowercased()
+        let domain = rawDomain.hasPrefix(".") ? String(rawDomain.dropFirst()) : rawDomain
         let name = cookie.name
-        let session = name == "auth-token" || name.range(of: "^auth-token-[A-Za-z0-9-]+$", options: .regularExpression) != nil ||
-          name.range(of: "^(__Secure-)?(authjs|next-auth)\\.session-token(\\.[0-9]+)?$", options: .regularExpression) != nil
-        return domain == "ahousedividedgame.com" && session &&
+        let session = name == "auth-token" || name.hasPrefix("auth-token-") ||
+          name == "authjs.session-token" || name == "__Secure-authjs.session-token" ||
+          name == "next-auth.session-token" || name == "__Secure-next-auth.session-token" ||
+          name.hasPrefix("authjs.session-token.") || name.hasPrefix("__Secure-authjs.session-token.") ||
+          name.hasPrefix("next-auth.session-token.") || name.hasPrefix("__Secure-next-auth.session-token.")
+        let validHost = domain == "ahousedividedgame.com" || domain == "www.ahousedividedgame.com"
+        return validHost && session &&
           (cookie.expiresDate == nil || cookie.expiresDate! > Date()) &&
           "/api/client-status".hasPrefix(cookie.path)
       }.sorted { $0.name < $1.name }
