@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/lakesidegamedev/AHDClient/actions/workflows/verify.yml"><img src="https://github.com/lakesidegamedev/AHDClient/actions/workflows/verify.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/version-2.3.8-informational" alt="Version">
+  <a href="https://github.com/lakesidegamedev/AHDClient/releases/latest"><img src="https://img.shields.io/github/v/release/lakesidegamedev/AHDClient?label=version&color=informational" alt="Version"></a>
   <img src="https://img.shields.io/badge/license-proprietary-red" alt="License">
 </p>
 
