@@ -103,6 +103,7 @@ final class NativeNavController: NSObject {
     parent.insertSubview(host, aboveSubview: webView)
     webView.removeFromSuperview()
     webView.translatesAutoresizingMaskIntoConstraints = false
+    webView.allowsBackForwardNavigationGestures = true
     host.addSubview(webView)
 
     // The slot marks the strip of screen the dock floats over. The page runs
@@ -369,7 +370,7 @@ final class NativeNavController: NSObject {
           if (document.getElementById('ahd-native-dock-hide')) return;
           var style = document.createElement('style');
           style.id = 'ahd-native-dock-hide';
-          style.textContent = '[data-ask-fab],[data-ask-sheet]{display:none!important;}';
+          style.textContent = '[data-ask-fab],[data-ask-sheet]{display:none!important;}html,body{overscroll-behavior-y:auto!important;}';
           (document.head || document.documentElement).appendChild(style);
         }
         injectStyle();
@@ -465,6 +466,8 @@ final class NativeNavController: NSObject {
     webView.evaluateJavaScript(script, completionHandler: nil)
   }
 
+  private var refreshTimeout: DispatchWorkItem?
+
   /// Pull down at the top of a game page to reload it, with the system
   /// spinner. The launcher never gets one, and the control is only attached
   /// while a game page is showing.
@@ -482,10 +485,17 @@ final class NativeNavController: NSObject {
       endRefreshing()
       return
     }
+    openHaptic.impactOccurred()
+    refreshTimeout?.cancel()
+    let timeout = DispatchWorkItem { [weak self] in self?.endRefreshing() }
+    refreshTimeout = timeout
+    DispatchQueue.main.asyncAfter(deadline: .now() + 12, execute: timeout)
     webView.reload()
   }
 
   private func endRefreshing() {
+    refreshTimeout?.cancel()
+    refreshTimeout = nil
     guard refreshControl.isRefreshing else { return }
     refreshControl.endRefreshing()
     turnHaptic.notificationOccurred(.success)
@@ -496,10 +506,13 @@ final class NativeNavController: NSObject {
     return url.scheme == "https" && gameHosts.contains(url.host ?? "")
   }
 
-  /// A game page gets the control; the launcher gets none.
+  /// A game page gets the control and vertical bounce so pull-to-refresh always triggers;
+  /// the launcher gets none.
   private func syncRefreshControl(for url: URL) {
     guard let scrollView = webView?.scrollView else { return }
     if Self.isGamePageURL(url) {
+      scrollView.bounces = true
+      scrollView.alwaysBounceVertical = true
       if scrollView.refreshControl == nil { scrollView.refreshControl = refreshControl }
     } else if scrollView.refreshControl != nil {
       refreshControl.endRefreshing()
@@ -670,7 +683,26 @@ final class NativeNavController: NSObject {
 
   private func forgetSearch() {
     searchReturn = nil
+    model.recentPages = []
     if model.isSearchOpen { model.close(animated: false) }
+  }
+
+  private func recordRecentPage(path: String, title: String?) {
+    guard !Self.bareGamePaths.contains(path), path != "/", let safe = BriefingStore.gamePath(path) else { return }
+    let rawTitle = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let cleaned: String
+    if let cut = rawTitle.range(of: " | ") {
+      cleaned = String(rawTitle[..<cut.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+    } else if !rawTitle.isEmpty && rawTitle != "A House Divided" {
+      cleaned = rawTitle
+    } else {
+      let segment = safe.split(separator: "/").last.map(String.init) ?? safe
+      cleaned = segment.replacingOccurrences(of: "-", with: " ").capitalized
+    }
+    guard !cleaned.isEmpty else { return }
+    var next = model.recentPages.filter { $0.path != safe }
+    next.insert(DockRecentPage(title: cleaned, path: safe), at: 0)
+    model.recentPages = Array(next.prefix(4))
   }
 
   private func openSearch() {
@@ -753,6 +785,7 @@ final class NativeNavController: NSObject {
     if isGame && !inbox {
       lastGameURL = url
       rememberGamePage(url, path: path)
+      recordRecentPage(path: path, title: webView?.title)
     }
     lastURL = url
     syncRefreshControl(for: url)

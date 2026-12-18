@@ -105,7 +105,9 @@ class LoadChrome(context: Context, private val webView: WebView, private val onB
     indicator.apply {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
-      setPadding(dp(12), dp(7), dp(12), dp(7))
+      setPadding(dp(14), dp(8), dp(14), dp(8))
+      elevation = dp(6).toFloat()
+      alpha = 0.94f
       accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
       addView(glyph, LinearLayout.LayoutParams(dp(24), dp(24)))
       addView(openingLabel)

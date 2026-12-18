@@ -188,6 +188,7 @@ struct DockView: View {
           origin: origin,
           cookieStore: cookieStore,
           initialQuery: model.searchInitialQuery,
+          recentPages: model.recentPages,
           active: model.isSearchOpen,
           remember: model.onSearchRemember,
           open: { path in model.openPath(path) },

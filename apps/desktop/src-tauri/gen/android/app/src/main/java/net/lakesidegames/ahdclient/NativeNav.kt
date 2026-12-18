@@ -90,11 +90,29 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
 
   private val searchReturn = SearchReturn()
   private var searchSheet: DockSearchSheet? = null
+  private val recentPages = ArrayDeque<Pair<String, String>>()
 
   private fun forgetSearch() {
     searchReturn.clear()
+    recentPages.clear()
     searchSheet?.dismiss()
     searchSheet = null
+  }
+
+  private fun recordRecentPage(path: String, title: String?) {
+    if (path == "/" || path.startsWith("/login") || path.startsWith("/register") || path.startsWith("/banned")) return
+    val safe = DockModel.safePath(path) ?: return
+    val rawTitle = (title ?: "").trim()
+    val cleaned = when {
+      rawTitle.contains(" | ") -> rawTitle.substringBefore(" | ").trim()
+      rawTitle.isNotEmpty() && rawTitle != "A House Divided" -> rawTitle
+      else -> safe.trim('/').substringAfterLast('/').replace('-', ' ')
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+    }
+    if (cleaned.isEmpty()) return
+    recentPages.removeAll { it.second == safe }
+    recentPages.addFirst(cleaned to safe)
+    while (recentPages.size > 4) recentPages.removeLast()
   }
 
   /** Loading bar and the cannot-reach-the-game screen, drawn just under the dock. */
@@ -488,6 +506,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val account = identity
     searchSheet?.dismiss()
     searchSheet = DockSearchSheet(activity, origin, palette, searchReturn.take(SystemClock.elapsedRealtime()),
+      recentPages = recentPages.toList(),
       remember = { term ->
         if (accountLive() && account == identity && siteOrigin() == origin) {
           searchReturn.save(term, SystemClock.elapsedRealtime())
@@ -603,6 +622,9 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       handler.post { CompanionSafety.run("dock section refresh") { requestRefresh(force = false) } }
     }
     updateViewing()
+    if (now == Page.SITE && path != null && !inbox) {
+      recordRecentPage(path, webView.title)
+    }
     if (inbox && !leftInbox) inboxVisitedAt = System.currentTimeMillis()
     if (!previewing) dock.showSelected(tabId)
     showStatus()

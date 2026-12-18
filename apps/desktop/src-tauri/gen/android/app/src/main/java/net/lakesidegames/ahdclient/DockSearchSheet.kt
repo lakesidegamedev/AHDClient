@@ -34,6 +34,7 @@ class DockSearchSheet(
   private val origin: String,
   private val palette: DockPalette,
   private val initialQuery: String,
+  private val recentPages: List<Pair<String, String>> = emptyList(),
   private val remember: (String) -> Unit,
   private val onClose: () -> Unit,
   private val open: (String) -> Unit,
@@ -102,6 +103,8 @@ class DockSearchSheet(
     if (initialQuery.isNotEmpty()) {
       input.setText(initialQuery)
       input.selectAll()
+    } else {
+      showRecents()
     }
     input.requestFocus()
     input.post { (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT) }
@@ -112,7 +115,10 @@ class DockSearchSheet(
     pending?.let(main::removeCallbacks)
     cancelRequest()
     rows.removeAllViews()
-    if (term.length < 2) return
+    if (term.length < 2) {
+      showRecents()
+      return
+    }
     val job = Runnable {
       showStatus(R.string.dock_search_loading)
       val uri = Uri.parse(origin).buildUpon().path("/api/search/universal").appendQueryParameter("view", "dock").appendQueryParameter("q", term).build()
@@ -207,7 +213,36 @@ class DockSearchSheet(
     allResults(term)
   }
 
+  private fun showRecents() {
+    rows.removeAllViews()
+    if (recentPages.isEmpty()) return
+    rows.addView(TextView(activity).apply {
+      text = "Recent"
+      textSize = 13f
+      setTextColor(palette.muted)
+      setPadding(0, dp(8), 0, dp(4))
+      androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+    })
+    for ((title, href) in recentPages.take(4)) {
+      val row = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(48)
+        isFocusable = true
+        setOnClickListener {
+          performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+          dialog.dismiss()
+          open(href)
+        }
+      }
+      row.addView(TextView(activity).apply { text = title; textSize = 15f; setTextColor(palette.text); setTypeface(typeface, Typeface.BOLD) })
+      row.addView(TextView(activity).apply { text = href; textSize = 12f; setTextColor(palette.muted) })
+      rows.addView(row)
+    }
+  }
+
   private fun select(path: String) {
+    input.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
     remember(input.text.toString().trim())
     dialog.dismiss()
     open(path)

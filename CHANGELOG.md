@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.12.0] - 2026-12-18
+
+### Player notes
+
+- Search now opens directly inside the floating glass dock card at half-page height with 3 to 4 scrollable results, instant 1-tap Recent pages before you type, and swipe-down to dismiss (with matching compact card search and Recent pages on Android).
+- Replaced the thin loading progress bar with a translucent floating "Loading..." globe spinner so nothing cuts across the glass dock.
+- Fixed pull-down to refresh on both iOS and Android, added haptic feedback on pull and search selection, and enabled native edge-swipe back/forward navigation on iOS.
+- Fixed Home Screen widgets failing to load after sign-in and redesigned them with a cleaner slate-indigo glass card look, rounded stat tiles, and colored per-turn change pills.
+- Fixed the mobile home screen so everything fits on one screen without vertical scrolling.
+- Added a "Support the game" button with Supporter, Supporter+, and Champion monthly App Store subscriptions and accurate perk lists.
+- Added Spanish (Español) language support across the app shell, Settings, iOS dock, and Android resources.
+
+### Developer notes
+
+- iOS `NativeDockView.swift`, `NativeDockModel.swift`, `NativeDockSearch.swift`, `NativeNav.swift`: added `DockPanel.search` inline glass search with keyboard lift and recent page tracking; enabled `allowsBackForwardNavigationGestures` and vertical bounce for `UIRefreshControl` with a 12s safety timeout; added `NativeSupport.swift` (StoreKit 2).
+- iOS `NativeLoad.swift`, `AHDWidgets.swift`, `BriefingStore.swift`, `BriefingWidgetsPlugin.swift`: replaced the 2pt progress bar with a `UIVisualEffectView` "Loading..." pill; accepted both `ahousedividedgame.com` and `www.ahousedividedgame.com` session cookies; made `BriefingStatus` decoding resilient per field (`currentSchema = 3`) and reloaded widget timelines on save.
+- Android `DockSearchSheet.kt`, `LoadChrome.kt`, `NativeNav.kt`, `pull_refresh.js`, `briefing_background.xml`, `values-es/strings.xml`, `locales_config.xml`: compact floating card search with recent pages and haptics, elevated translucent "Loading..." pill, sub-pixel scrollTop fix for pull-to-refresh, refreshed widget gradient, and Spanish localization.
+
 ## [2.11.8] - 2026-12-17
 
 ### Player notes

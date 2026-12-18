@@ -20,6 +20,7 @@ struct DockSearchView: View {
   let origin: URL
   let cookieStore: WKHTTPCookieStore
   let initialQuery: String
+  let recentPages: [DockRecentPage]
   let active: Bool
   let remember: (String) -> Void
   let open: (String) -> Void
@@ -29,6 +30,7 @@ struct DockSearchView: View {
   @State private var input = ""
   @State private var rows: [DockSearchResult] = []
   @State private var status = ""
+  private let haptic = UISelectionFeedbackGenerator()
 
   static func url(origin: URL, path: String, query: String) -> URL? {
     var parts = URLComponents(url: origin.appendingPathComponent(path), resolvingAgainstBaseURL: false)
@@ -45,6 +47,7 @@ struct DockSearchView: View {
     origin: URL,
     cookieStore: WKHTTPCookieStore,
     initialQuery: String,
+    recentPages: [DockRecentPage] = [],
     active: Bool = true,
     remember: @escaping (String) -> Void,
     open: @escaping (String) -> Void,
@@ -55,6 +58,7 @@ struct DockSearchView: View {
     self.origin = origin
     self.cookieStore = cookieStore
     self.initialQuery = initialQuery
+    self.recentPages = recentPages
     self.active = active
     self.remember = remember
     self.open = open
@@ -96,6 +100,15 @@ struct DockSearchView: View {
       }
       .padding(.horizontal, 14)
       .padding(.vertical, 10)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 12).onEnded { value in
+          if value.translation.height > 24 {
+            focused = false
+            onClose()
+          }
+        }
+      )
 
       Rectangle().fill(palette.hairline).frame(height: 1)
 
@@ -142,10 +155,44 @@ struct DockSearchView: View {
               .foregroundColor(palette.muted)
               .padding(.vertical, 10)
           } else if query.count < 2 {
-            Text("Type at least 2 characters to search")
-              .font(.footnote)
-              .foregroundColor(palette.muted)
-              .padding(.vertical, 10)
+            if !recentPages.isEmpty {
+              Text("Recent")
+                .font(.caption.weight(.semibold))
+                .foregroundColor(palette.muted)
+                .padding(.top, 8)
+                .padding(.bottom, 2)
+                .accessibilityAddTraits(.isHeader)
+              ForEach(recentPages.prefix(4)) { recent in
+                Button { selectRecent(recent.path) } label: {
+                  HStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath")
+                      .font(.system(size: 13))
+                      .foregroundColor(palette.muted)
+                    VStack(alignment: .leading, spacing: 1) {
+                      Text(recent.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(palette.text)
+                        .lineLimit(1)
+                      Text(recent.path)
+                        .font(.caption)
+                        .foregroundColor(palette.muted)
+                        .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                  }
+                  .padding(.vertical, 7)
+                  .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                  .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Rectangle().fill(palette.hairline.opacity(0.6)).frame(height: 1)
+              }
+            } else {
+              Text("Type at least 2 characters to search")
+                .font(.footnote)
+                .foregroundColor(palette.muted)
+                .padding(.vertical, 10)
+            }
           }
         }
         .padding(.horizontal, 14)
@@ -183,8 +230,17 @@ struct DockSearchView: View {
 
   private func select(_ path: String) {
     guard let safe = BriefingStore.gamePath(path) else { return }
+    haptic.selectionChanged()
     focused = false
     remember(query)
+    onClose()
+    open(safe)
+  }
+
+  private func selectRecent(_ path: String) {
+    guard let safe = BriefingStore.gamePath(path) else { return }
+    haptic.selectionChanged()
+    focused = false
     onClose()
     open(safe)
   }

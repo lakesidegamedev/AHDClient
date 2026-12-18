@@ -7,6 +7,13 @@ import WebKit
 // game (DockLayout) when there is one and from the app's own four tabs when
 // there is not; either way the views see the same DockTab values.
 
+/// A recently visited game page shown for 1-tap jump inside inline search.
+struct DockRecentPage: Equatable, Identifiable {
+  var id: String { path }
+  let title: String
+  let path: String
+}
+
 /// What the grown panel shows: the full status, one tab's sheet, or inline glass search.
 enum DockPanel: Equatable {
   case status
@@ -83,6 +90,7 @@ final class DockModel: ObservableObject {
   weak var searchCookieStore: WKHTTPCookieStore?
   @Published var searchInitialQuery = ""
   @Published var searchSessionID = 0
+  @Published var recentPages: [DockRecentPage] = []
   var onSearchRemember: (String) -> Void = { _ in }
   var onSearchAllResults: (String) -> Void = { _ in }
   /// Space under the dock surface: the window's home indicator inset only.
