@@ -54,8 +54,43 @@ unless app['sources'].any? { |s| (s.is_a?(Hash) ? s['path'] : s) == 'PrivacyInfo
 end
 app['dependencies'] ||= []
 app['dependencies'] << { 'sdk' => 'StoreKit.framework' } unless app['dependencies'].any? { |d| d['sdk'] == 'StoreKit.framework' }
-spec['targets'].delete('AHDWidgets')
-app['dependencies'].reject! { |d| d['target'] == 'AHDWidgets' }
+app['dependencies'] << { 'target' => 'AHDWidgets', 'embed' => true } unless app['dependencies'].any? { |d| d['target'] == 'AHDWidgets' }
+
+extension = File.join(project, 'AHDWidgets')
+FileUtils.mkdir_p(extension)
+FileUtils.cp(File.join(tauri, 'ios-widgets/AHDWidgets.swift'), extension)
+# The Liberty Bell mark; XcodeGen bundles loose PNGs in the sources path as resources.
+Dir.glob(File.join(tauri, 'ios-widgets/*.png')).each { |image| FileUtils.cp(image, extension) }
+FileUtils.cp(File.join(tauri, 'plugins/briefing-widgets/ios/Sources/BriefingStore.swift'), extension)
+version = JSON.parse(File.read(File.join(root, 'package.json'))).fetch('version')
+app_info = app.fetch('info').fetch('properties')
+spec['targets']['AHDWidgets'] = {
+  'type' => 'app-extension', 'platform' => 'iOS', 'deploymentTarget' => '15.0',
+  'sources' => [{ 'path' => 'AHDWidgets', 'excludes' => ['*.plist', '*.entitlements'] }],
+  'settings' => {
+    'groups' => ['app'],
+    'base' => {
+      'PRODUCT_NAME' => 'AHDWidgets',
+      'PRODUCT_BUNDLE_IDENTIFIER' => 'net.lakesidegames.ahdclient.widgets',
+      'SWIFT_VERSION' => '5.0', 'SKIP_INSTALL' => 'YES',
+      'TARGETED_DEVICE_FAMILY' => '1,2',
+      'APPLICATION_EXTENSION_API_ONLY' => 'YES',
+      'CODE_SIGN_STYLE' => 'Automatic'
+    }
+  },
+  'info' => {
+    'path' => 'AHDWidgets/Info.plist',
+    'properties' => {
+      'CFBundleDisplayName' => 'AHD Briefing',
+      'CFBundleShortVersionString' => version,
+      'CFBundleVersion' => app_info.fetch('CFBundleVersion').to_s,
+      'AHDWidgetKeychainGroup' => keychain,
+      'NSExtension' => { 'NSExtensionPointIdentifier' => 'com.apple.widgetkit-extension' }
+    }
+  },
+  'entitlements' => { 'path' => 'AHDWidgets/AHDWidgets.entitlements', 'properties' => entitlements },
+  'dependencies' => [{ 'sdk' => 'WidgetKit.framework' }, { 'sdk' => 'SwiftUI.framework' }, { 'sdk' => 'Security.framework' }]
+}
 # Appearance: the app follows the system setting so native sheets (Ask) can be
 # light, while the launcher pins its own window dark at runtime. Paint the
 # launch screen the launcher color (#14141c) so light-mode players never see a
@@ -89,4 +124,4 @@ if storyboards.empty?
 end
 File.write(spec_path, YAML.dump(spec))
 abort 'XcodeGen failed' unless system('xcodegen', 'generate', '--spec', spec_path, '--project', project)
-puts 'iOS entitlements, StoreKit framework, and launch screen configured (Home Screen widgets disabled).'
+puts 'AHD Profile, Election, Corporation, Overview and Stocks widgets plus StoreKit configured for iOS.'

@@ -1001,6 +1001,7 @@ final class NativeNavController: NSObject {
         self.localeKnown = true
         self.layoutLocale = locale
         self.model.menuGerman = locale == "de"
+        self.model.menuSpanish = locale == "es"
         if changed && self.layoutAccount != nil {
           self.reapplyLayout(strict: first)
           self.refreshLayout(maxAge: 0)

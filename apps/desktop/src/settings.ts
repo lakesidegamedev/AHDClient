@@ -47,7 +47,7 @@ export function readSettings(): ClientSettings {
     if (!parsed || typeof parsed !== "object") return result;
     for (const key of Object.keys(result) as (keyof ClientSettings)[]) {
       const value = (parsed as Record<string, unknown>)[key];
-      if (key === "language" && (value === "de" || value === "en")) result.language = value;
+      if (key === "language" && (value === "de" || value === "es" || value === "en")) result.language = value;
       else if (key === "autosaveEvery") {
         if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100)
           result.autosaveEvery = value;

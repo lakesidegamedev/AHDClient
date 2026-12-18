@@ -258,7 +258,7 @@ jobs:
           fi
           ls apps/desktop/src-tauri/gen/apple
 
-      - name: Configure iOS app entitlements and StoreKit
+      - name: Add the WidgetKit extension and StoreKit
         env:
           APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM || 'XXXXXXXXXX' }}
         run: ruby scripts/configure-ios-widgets.rb
@@ -266,9 +266,15 @@ jobs:
       - name: Check the push entitlement in the Xcode project
         run: python3 scripts/check-ios-push-project.py
 
-      - name: Check Swift package manifest
+      - name: Check widget Swift sources
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.upload_testflight && inputs.expedited) }}
-        run: swift package --package-path apps/desktop/src-tauri/plugins/briefing-widgets/ios dump-package > /dev/null
+        run: |
+          swift package --package-path apps/desktop/src-tauri/plugins/briefing-widgets/ios dump-package > /dev/null
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          xcrun swiftc -typecheck -parse-as-library -application-extension -swift-version 5 \
+            -target arm64-apple-ios15.0-simulator -sdk "$sdk" \
+            apps/desktop/src-tauri/plugins/briefing-widgets/ios/Sources/BriefingStore.swift \
+            apps/desktop/src-tauri/ios-widgets/AHDWidgets.swift
 
       - name: Check native push Swift sources
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.upload_testflight && inputs.expedited) }}
@@ -341,6 +347,13 @@ jobs:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
         run: python3 scripts/private-apple-command.py npm run tauri --workspace apps/desktop -- ios build --export-method app-store-connect
+
+      - name: Verify widget sharing in the signed IPA
+        if: steps.signing.outputs.mode == 'store'
+        run: |
+          ipa=$(find apps/desktop/src-tauri/gen/apple/build/arm64 -type f -name '*.ipa' -print -quit)
+          test -n "$ipa"
+          python3 scripts/verify-ios-widget-bundle.py "$ipa"
 
       - name: Verify the push entitlement in the signed IPA
         if: steps.signing.outputs.mode == 'store'
@@ -422,6 +435,20 @@ jobs:
         with:
           name: ios-dock-app-screens
           path: ios-dock-app-screens/
+          if-no-files-found: ignore
+
+      - name: Render the home-screen widgets
+        if: steps.signing.outputs.mode == 'simulator' && inputs.run_screenshots
+        continue-on-error: true
+        timeout-minutes: 10
+        run: bash .github/scripts/ios-widget-render.sh
+
+      - name: Upload widget renders
+        if: steps.signing.outputs.mode == 'simulator' && inputs.run_screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-widget-renders
+          path: widget-renders/
           if-no-files-found: ignore
 
       - name: Upload Ask screenshots

@@ -1,16 +1,23 @@
 import { createContext, createElement, useContext, useMemo, type ReactNode } from "react";
 import { DE } from "./i18n.de.js";
 import { EN } from "./i18n.en.js";
+import { ES } from "./i18n.es.js";
 
-export type ClientLanguage = "en" | "de";
+export type ClientLanguage = "en" | "de" | "es";
 
-const COPY = { en: EN, de: DE } as const;
+const COPY = { en: EN, de: DE, es: ES } as const;
 
 export type TranslationKey = keyof typeof EN;
 export type TranslationVars = Record<string, string | number>;
 
 export function defaultLanguage(locales: readonly string[] = navigator.languages): ClientLanguage {
-  return locales.some((locale) => locale.toLowerCase().startsWith("de")) ? "de" : "en";
+  for (const locale of locales) {
+    const lower = locale.toLowerCase();
+    if (lower.startsWith("de")) return "de";
+    if (lower.startsWith("es")) return "es";
+    if (lower.startsWith("en")) return "en";
+  }
+  return "en";
 }
 
 /** Looks the key up and fills `{name}` placeholders from `vars`. */

@@ -394,13 +394,16 @@ struct DockSheetContent: View {
 
   @ViewBuilder private var appSection: some View {
     let german = model.menuGerman
+    let spanish = model.menuSpanish
     let showBriefing = !model.tabs.contains { $0.id == "briefing" }
     let showAsk = !model.tabs.contains { $0.id == "ask" }
     if model.usingGameTabs { sectionHeader("App") }
-    if showBriefing { appRow(.briefing, DockAppIcons.briefing, "Briefing") }
-    if showAsk { appRow(.ask, DockAppIcons.ask, "Ask") }
-    if model.signedIn { appRow(.alerts, DockAppIcons.alerts, german ? "Handy-Benachrichtigungen" : "Phone alerts") }
-    let label = model.usingGameTabs ? (german ? "App-Einstellungen" : "App settings") : (german ? "Einstellungen" : "Settings")
+    if showBriefing { appRow(.briefing, DockAppIcons.briefing, spanish ? "Informe" : "Briefing") }
+    if showAsk { appRow(.ask, DockAppIcons.ask, spanish ? "Preguntar" : "Ask") }
+    if model.signedIn { appRow(.alerts, DockAppIcons.alerts, german ? "Handy-Benachrichtigungen" : spanish ? "Alertas del teléfono" : "Phone alerts") }
+    let label = model.usingGameTabs
+      ? (german ? "App-Einstellungen" : spanish ? "Ajustes de la app" : "App settings")
+      : (german ? "Einstellungen" : spanish ? "Ajustes" : "Settings")
     appRow(.settings, DockAppIcons.settings, label)
   }
 
@@ -428,7 +431,8 @@ struct DockSheetContent: View {
       }
       if isMore && (model.signedIn || model.usingGameTabs) {
         divider
-        appRow(.launcher, DockAppIcons.launcher, model.menuGerman ? "Spielstartseite" : "Game home")
+        let homeLabel = model.menuGerman ? "Spielstartseite" : model.menuSpanish ? "Inicio del juego" : "Game home"
+        appRow(.launcher, DockAppIcons.launcher, homeLabel)
       }
     }
     .padding(.bottom, 6)

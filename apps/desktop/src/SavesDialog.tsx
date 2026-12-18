@@ -27,9 +27,10 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 }
 
-function whenLabel(iso: string, language: "en" | "de"): string {
+function whenLabel(iso: string, language: "en" | "de" | "es"): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(language === "de" ? "de-DE" : undefined);
+  const locale = language === "de" ? "de-DE" : language === "es" ? "es-ES" : undefined;
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(locale);
 }
 
 /**
