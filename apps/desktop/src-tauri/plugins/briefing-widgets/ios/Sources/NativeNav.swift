@@ -212,6 +212,7 @@ final class NativeNavController: NSObject {
     webView.evaluateJavaScript(flag, completionHandler: nil)
 
     bridgeTurnComplete(on: webView)
+    bridgeMobileOverlay(on: webView)
     announceNativeStatus(on: webView)
 
     if let preview {
@@ -350,6 +351,69 @@ final class NativeNavController: NSObject {
       """
     controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     webView.evaluateJavaScript(script + "window.dispatchEvent(new Event('ahd:dock-ready'));", completionHandler: nil)
+  }
+
+  /// Hides the duplicate web Ask Keir floating button inside the mobile shell
+  /// and tells the dock when a web modal/dialog opens so the floating glass
+  /// bar steps aside instead of covering modal buttons at the bottom.
+  private func bridgeMobileOverlay(on webView: WKWebView) {
+    let controller = webView.configuration.userContentController
+    let script = """
+      (function () {
+        if (window.__ahdDockOverlay) return;
+        window.__ahdDockOverlay = true;
+        function injectStyle() {
+          if (document.getElementById('ahd-native-dock-hide')) return;
+          var style = document.createElement('style');
+          style.id = 'ahd-native-dock-hide';
+          style.textContent = '[data-ask-fab],[data-ask-sheet]{display:none!important;}';
+          (document.head || document.documentElement).appendChild(style);
+        }
+        injectStyle();
+        var last = false;
+        var scheduled = false;
+        function hasOpenModal() {
+          var nodes = document.querySelectorAll('[role="dialog"][aria-modal="true"],[role="alertdialog"][aria-modal="true"],dialog[open]');
+          for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            if (el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('inert')) continue;
+            var st = window.getComputedStyle(el);
+            if (st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0') return true;
+          }
+          return false;
+        }
+        function check() {
+          scheduled = false;
+          injectStyle();
+          var open = hasOpenModal();
+          if (open === last) return;
+          last = open;
+          try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage(open ? 'modal-open' : 'modal-closed'); } catch (e) {}
+        }
+        function queue() {
+          if (scheduled) return;
+          scheduled = true;
+          requestAnimationFrame(check);
+        }
+        function start() {
+          injectStyle();
+          if (!document.documentElement) return;
+          new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-modal', 'aria-hidden', 'inert', 'role', 'style', 'class'] });
+          queue();
+        }
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', start, { once: true });
+        } else {
+          start();
+        }
+      })();
+      """
+    controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    webView.evaluateJavaScript(script, completionHandler: nil)
+  }
+
+  fileprivate func setModalOpen(_ open: Bool) {
+    model.setModalOpen(open)
   }
 
   /// Adds the marker to the webview's user agent. It applies from the next
@@ -675,6 +739,7 @@ final class NativeNavController: NSObject {
 
   private func follow(_ url: URL?) {
     guard Self.isOurPage(url), let url else { return }
+    model.setModalOpen(false)
     let isGame = url.scheme == "https"
     if !isGame { applyPalette(.standard) }
     let path = DockTabs.path(url)
@@ -1055,6 +1120,10 @@ private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
       controller?.receivePalette(palette, from: host)
     } else if body == "page-alerts-changed", let host = url.host, NativeNavController.gameHosts.contains(host) {
       controller?.pageAlertsChanged()
+    } else if body == "modal-open" || body == "modal-closed" {
+      let allowed = (url.scheme == "tauri" && url.host == "localhost") ||
+        (url.scheme == "https" && (url.port == nil || url.port == 443) && url.host.map { NativeNavController.gameHosts.contains($0) } == true)
+      if allowed { controller?.setModalOpen(body == "modal-open") }
     } else if body == "turn-complete", let host = url.host, NativeNavController.gameHosts.contains(host) {
       controller?.turnCompleted()
     }

@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.11.8] - 2026-12-17
+
+### Player notes
+
+- Automatically hide the floating iOS Liquid Glass dock while a game modal or dialog (such as Build Sector) is open so modal action buttons at the bottom of the screen are never blocked.
+- Hide the duplicate web Ask Keir floating button directly in the iOS app shell regardless of game server version.
+
+### Developer notes
+
+- iOS `NativeNav.swift`, `NativeDockModel.swift`, `NativeDock.swift`, `NativeDockView.swift`: inject `[data-ask-fab],[data-ask-sheet]{display:none!important;}` and a lightweight `MutationObserver` that toggles `model.modalOpen` when an accessible modal (`[role="dialog"][aria-modal="true"]`, `[role="alertdialog"][aria-modal="true"]`, or `dialog[open]`) is visible, stepping the dock aside and letting touches pass straight through.
+
 ## [2.11.7] - 2026-12-17
 
 ### Player notes

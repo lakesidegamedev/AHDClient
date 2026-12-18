@@ -68,6 +68,10 @@ final class DockModel: ObservableObject {
   /// The soft keyboard is up: the dock steps aside, like Android, and the page
   /// gets the room.
   @Published private(set) var keyboardUp = false
+  /// A web modal or dialog is open: hide the floating dock so modal buttons at
+  /// the bottom of the screen stay visible and tappable.
+  @Published private(set) var modalOpen = false
+  var isHidden: Bool { keyboardUp || modalOpen }
   /// Space under the dock surface: the window's home indicator inset only.
   /// It never follows the keyboard.
   @Published private(set) var bottomPad: CGFloat = 8
@@ -129,6 +133,12 @@ final class DockModel: ObservableObject {
     if up { close(animated: false) }
     keyboardUp = up
     updateSlot()
+  }
+
+  func setModalOpen(_ open: Bool) {
+    guard open != modalOpen else { return }
+    if open { close(animated: false) }
+    modalOpen = open
   }
 
   /// What VoiceOver announces when a panel opens.
