@@ -292,7 +292,7 @@ final class DockContainerView: UIView {
   weak var model: DockModel?
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-    guard let model, !model.keyboardUp else { return nil }
+    guard let model, !model.keyboardUp, !model.modalOpen else { return nil }
     let open = model.expanded || model.progress > 0.001
     guard open || point.y >= bounds.height - model.slotHeight else { return nil }
     let hit = super.hitTest(point, with: event)

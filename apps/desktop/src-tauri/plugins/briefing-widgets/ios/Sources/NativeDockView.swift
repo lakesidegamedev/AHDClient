@@ -46,11 +46,12 @@ struct DockView: View {
           .frame(maxWidth: compact ? DockStyle.compactMaxWidth : DockStyle.maxWidth)
           .padding(.horizontal, 10)
           .padding(.bottom, pad)
-          // With the keyboard up the dock steps aside, like Android's.
-          .opacity(model.keyboardUp ? 0 : 1)
-          .allowsHitTesting(!model.keyboardUp)
-          .accessibilityHidden(model.keyboardUp)
-          .animation(model.reduceMotion ? .easeInOut(duration: 0.15) : .easeOut(duration: 0.18), value: model.keyboardUp)
+          // With the keyboard or a web modal up the dock steps aside so modal
+          // actions at the bottom of the screen stay visible and tappable.
+          .opacity(model.isHidden ? 0 : 1)
+          .allowsHitTesting(!model.isHidden)
+          .accessibilityHidden(model.isHidden)
+          .animation(model.reduceMotion ? .easeInOut(duration: 0.15) : .easeOut(duration: 0.18), value: model.isHidden)
       }
       .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
       .onAppear { model.setCap(cap) }
