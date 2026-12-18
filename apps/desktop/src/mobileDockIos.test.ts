@@ -194,16 +194,16 @@ describe("iOS dock fix round contract", () => {
     );
   });
 
-  it("hides the dock while the keyboard is up and pads from the window's home indicator only", () => {
+  it("hides the dock while the keyboard is up unless inline search is open, and pads from the home indicator", () => {
     expect(nav).toContain("UIResponder.keyboardWillChangeFrameNotification");
     expect(nav).toContain("UIResponder.keyboardWillHideNotification");
     expect(nav).toContain("host?.window?.safeAreaInsets.bottom");
     expect(model).toContain(
       "let height = keyboardUp ? 0 : baseHeight + bottomPad + DockStyle.pageGap",
     );
-    expect(view).toContain("let pad = model.bottomPad");
+    expect(model).toContain("var isHidden: Bool { (keyboardUp && !isSearchOpen) || modalOpen }");
     expect(view).not.toContain("geo.safeAreaInsets");
-    expect(dockFile).toContain("guard let model, !model.keyboardUp");
+    expect(dockFile).toContain("guard let model, !model.isHidden else { return nil }");
   });
 
   it("makes an open panel modal for VoiceOver and announces its title", () => {
@@ -457,11 +457,13 @@ describe("iOS dock preview fixture", () => {
     for (const file of [
       "NativeNav.swift",
       "NativeLoad.swift",
+      "NativeSupport.swift",
       "NativeDock.swift",
       "NativeDockCore.swift",
       "NativeDockModel.swift",
       "NativeDockView.swift",
       "NativeDockLayout.swift",
+      "NativeDockSearch.swift",
       "NativeDockStatus.swift",
     ]) {
       expect(read(file)).not.toMatch(/[–—]/);
@@ -489,11 +491,12 @@ describe("iOS load feedback contract", () => {
     expect(load).toContain("NativeNavController.gameHosts.contains");
   });
 
-  it("offers Retry and Back to launcher on the screen", () => {
+  it("offers Retry and Back to launcher on the screen and uses the Loading spinner", () => {
     expect(load).toContain('"Cannot reach the game"');
     expect(load).toContain('"Retry"');
     expect(load).toContain('"Back to launcher"');
-    expect(load).toContain("estimatedProgress");
+    expect(load).toContain('label.text = "Loading…"');
+    expect(load).not.toContain("estimatedProgress");
   });
 
   it("is installed by the nav host and has an offline preview state", () => {

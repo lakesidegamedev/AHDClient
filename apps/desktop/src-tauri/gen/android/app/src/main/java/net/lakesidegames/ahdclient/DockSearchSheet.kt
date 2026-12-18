@@ -2,7 +2,10 @@ package net.lakesidegames.ahdclient
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -51,9 +54,14 @@ class DockSearchSheet(
   fun dismiss() = dialog.dismiss()
 
   fun show() {
+    val cardBg = GradientDrawable().apply {
+      setColor(palette.card)
+      setStroke(dp(1).coerceAtLeast(1), palette.border)
+      cornerRadius = dp(24).toFloat()
+    }
     val column = LinearLayout(activity).apply {
       orientation = LinearLayout.VERTICAL
-      setBackgroundColor(palette.card)
+      background = cardBg
       setPadding(dp(16), dp(12), dp(16), dp(12))
     }
     input.apply {
@@ -70,8 +78,16 @@ class DockSearchSheet(
       }
     }
     column.addView(input)
-    column.addView(ScrollView(activity).apply { addView(rows) }, LinearLayout.LayoutParams(-1, dp(232)))
-    dialog.setContentView(column)
+    // Compact ~3-4 scrollable results inside the rounded card, never full page.
+    column.addView(ScrollView(activity).apply { addView(rows) }, LinearLayout.LayoutParams(-1, dp(216)))
+    val wrapper = LinearLayout(activity).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(10), 0, dp(10), dp(10))
+      addView(column, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT))
+    }
+    dialog.setContentView(wrapper)
+    dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+    dialog.findViewById<android.view.View>(com.google.android.material.R.id.design_bottom_sheet)?.setBackgroundColor(Color.TRANSPARENT)
     dialog.behavior.apply { state = BottomSheetBehavior.STATE_EXPANDED; skipCollapsed = true }
     dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     dialog.setOnDismissListener {

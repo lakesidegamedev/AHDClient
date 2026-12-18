@@ -22,7 +22,7 @@
     <string name="alerts_blocked_body">Allow notifications for this app in Android Settings to get alerts.</string>
     <string name="alerts_open_settings">Open Android Settings</string>
     <string name="load_title">Cannot reach the game</string>
-    <string name="load_opening">Opening game…</string>
+    <string name="load_opening">Loading…</string>
     <string name="load_detail">Check your connection and try again.</string>
     <string name="load_retry">Retry</string>
     <string name="load_back">Back to launcher</string>

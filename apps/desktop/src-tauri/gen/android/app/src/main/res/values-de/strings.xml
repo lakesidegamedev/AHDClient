@@ -24,7 +24,7 @@
     <string name="load_title">Das Spiel ist nicht erreichbar</string>
     <string name="load_detail">Prüfe deine Verbindung und versuche es noch einmal.</string>
     <string name="load_retry">Erneut versuchen</string>
-    <string name="load_opening">Spiel wird geöffnet…</string>
+    <string name="load_opening">Wird geladen…</string>
     <string name="load_back">Zurück zum Launcher</string>
     <string name="dock_briefing">Briefing</string>
     <string name="dock_inbox">Posteingang</string>

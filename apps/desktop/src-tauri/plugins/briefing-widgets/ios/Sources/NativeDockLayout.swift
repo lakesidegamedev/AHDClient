@@ -422,6 +422,7 @@ enum DockFixture {
           { "id": "nation:Politics", "title": "Politics", "links": [
             { "id": "elections", "label": "Elections", "href": "/elections" },
             { "id": "parties", "label": "Parties", "href": "/parties" },
+            { "id": "pacs", "label": "PACs & Lobbies", "href": "/pacs", "icon": { "name": "megaphone", "grid": ["00000001100","00000011100","00001110100","01111000101","11001000100","11001000101","01111000100","00101111100","00100001100","00110000000","00000000000"] } },
             { "id": "congress", "label": "Congress", "href": "/congress" } ] },
           { "id": "nation:Government", "title": "World", "links": [
             { "id": "countries", "label": "Countries", "href": "/countries" },

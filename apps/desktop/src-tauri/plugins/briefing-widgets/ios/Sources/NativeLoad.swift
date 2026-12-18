@@ -2,11 +2,11 @@ import ObjectiveC
 import UIKit
 import WebKit
 
-/// Load feedback for the one webview: a thin progress bar above the dock while
-/// a page loads, and a "cannot reach the game" screen when the page fails to
-/// load. wry installs a navigation delegate that enforces the host allowlist,
-/// so this one wraps it: everything is forwarded to the original delegate, and
-/// the load callbacks are only observed. It never decides a navigation.
+/// Load feedback for the one webview: a floating "Loading…" spinner pill above
+/// the dock while a page loads, and a "cannot reach the game" screen when the
+/// page fails to load. wry installs a navigation delegate that enforces the host
+/// allowlist, so this one wraps it: everything is forwarded to the original
+/// delegate, and the load callbacks are only observed. It never decides a navigation.
 final class NativeLoadDelegate: NSObject, WKNavigationDelegate {
   private static var key: UInt8 = 0
   private let inner: WKNavigationDelegate?
@@ -72,12 +72,11 @@ final class NativeLoadDelegate: NSObject, WKNavigationDelegate {
   }
 }
 
-/// The bar and the screen. Lives in the nav host, between the page and the dock.
+/// The floating spinner pill and the offline screen. Lives in the nav host, between the page and the dock.
 final class NativeLoadView: NSObject {
   private let globe = CAShapeLayer()
   private let label = UILabel()
   private weak var webView: WKWebView?
-  private let bar = UIView()
   private let title = UILabel()
   private let detail = UILabel()
   private let retry = UIButton(type: .system)
@@ -85,17 +84,14 @@ final class NativeLoadView: NSObject {
   private let screen = UIView()
   private let indicator = UIView()
   private let orbit = CAShapeLayer()
-  private var progressObservation: NSKeyValueObservation?
-  private var barWidth: NSLayoutConstraint?
-  private var hideWork: DispatchWorkItem?
   private var revealWork: DispatchWorkItem?
   private var failedURL: URL?
   var onSettled: (() -> Void)?
   private var onBack: (() -> Void)?
   private var previewing = false
 
-  /// `above` is the top of the dock slot; the bar sits on it and the screen
-  /// fills the page area up to it.
+  /// `above` is the top of the dock slot; the spinner floats above it and the
+  /// screen fills the page area up to it.
   func install(in host: UIView, webView: WKWebView, above: NSLayoutYAxisAnchor, onBack: @escaping () -> Void) {
     self.webView = webView
     self.onBack = onBack
@@ -107,29 +103,14 @@ final class NativeLoadView: NSObject {
     buildScreen()
 
     applyPalette(.standard)
-    bar.translatesAutoresizingMaskIntoConstraints = false
-    bar.isHidden = true
-    bar.isUserInteractionEnabled = false
-    bar.isAccessibilityElement = false
-    host.insertSubview(bar, aboveSubview: screen)
     installIndicator(in: host, above: above)
 
-    let width = bar.widthAnchor.constraint(equalToConstant: 0)
-    barWidth = width
     NSLayoutConstraint.activate([
       screen.topAnchor.constraint(equalTo: host.topAnchor),
       screen.leadingAnchor.constraint(equalTo: host.leadingAnchor),
       screen.trailingAnchor.constraint(equalTo: host.trailingAnchor),
       screen.bottomAnchor.constraint(equalTo: above),
-      bar.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-      bar.bottomAnchor.constraint(equalTo: above),
-      bar.heightAnchor.constraint(equalToConstant: 2),
-      width,
     ])
-
-    progressObservation = webView.observe(\.estimatedProgress, options: [.new]) { [weak self] view, _ in
-      DispatchQueue.main.async { self?.progress(view.estimatedProgress) }
-    }
 
     let load = NativeLoadDelegate.install(on: webView)
     load.onStart = { [weak self] _ in DispatchQueue.main.async { self?.started() } }
@@ -155,7 +136,7 @@ final class NativeLoadView: NSObject {
     orbit.path = UIBezierPath(ovalIn: CGRect(x: 10, y: 1, width: 4, height: 4)).cgPath
     glyph.layer.addSublayer(orbit)
 
-    label.text = "Opening game…"
+    label.text = "Loading…"
     label.font = UIFont.preferredFont(forTextStyle: .footnote)
     label.adjustsFontForContentSizeCategory = true
 
@@ -169,7 +150,7 @@ final class NativeLoadView: NSObject {
     indicator.isUserInteractionEnabled = false
     indicator.isHidden = true
     indicator.addSubview(stack)
-    host.insertSubview(indicator, aboveSubview: bar)
+    host.insertSubview(indicator, aboveSubview: screen)
     NSLayoutConstraint.activate([
       glyph.widthAnchor.constraint(equalToConstant: 24),
       glyph.heightAnchor.constraint(equalToConstant: 24),
@@ -206,7 +187,6 @@ final class NativeLoadView: NSObject {
     indicator.backgroundColor = colors.ui(colors.card)
     indicator.layer.borderColor = colors.ui(colors.border).cgColor
     screen.backgroundColor = colors.ui(colors.page)
-    bar.backgroundColor = colors.ui(colors.selected)
     title.textColor = colors.ui(colors.foreground)
     detail.textColor = colors.ui(colors.secondary)
     retry.setTitleColor(colors.ui(colors.onPrimary), for: .normal)
@@ -266,44 +246,30 @@ final class NativeLoadView: NSObject {
   func showLoadingPreview() {
     previewing = true
     showIndicator()
-    setProgress(0.55)
   }
 
   private func started() {
     if previewing { return }
-    // A new attempt clears the old failure so a retry can show progress.
+    // A new attempt clears the old failure so a retry can show the spinner.
     screen.isHidden = true
-    hideWork?.cancel()
     hideIndicator()
-    setProgress(0.08)
     let reveal = DispatchWorkItem { [weak self] in
       guard let self, self.webView?.isLoading == true else { return }
       self.showIndicator()
     }
     revealWork = reveal
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: reveal)
-  }
-
-  private func progress(_ value: Double) {
-    guard !previewing, webView?.isLoading == true else { return }
-    setProgress(max(value, 0.08))
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: reveal)
   }
 
   private func finished() {
     if previewing { return }
     hideIndicator()
-    setProgress(1)
     onSettled?()
-    let work = DispatchWorkItem { [weak self] in self?.bar.isHidden = true }
-    hideWork = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
   }
 
   private func failed(url: URL?, error: Error) {
     if previewing || NativeLoadDelegate.isIgnorable(error) { return }
-    hideWork?.cancel()
     hideIndicator()
-    bar.isHidden = true
     // The launcher is bundled, so only a game page can be unreachable. The
     // failing URL is on the error for a provisional failure; webView.url may
     // still be the previous page.
@@ -316,14 +282,6 @@ final class NativeLoadView: NSObject {
 
   static func isGamePage(_ url: URL) -> Bool {
     url.scheme == "https" && NativeNavController.gameHosts.contains((url.host ?? "").lowercased())
-  }
-
-  private func setProgress(_ value: Double) {
-    guard let host = bar.superview else { return }
-    bar.isHidden = false
-    barWidth?.constant = host.bounds.width * CGFloat(min(max(value, 0), 1))
-    if UIAccessibility.isReduceMotionEnabled { host.layoutIfNeeded() }
-    else { UIView.animate(withDuration: 0.2) { host.layoutIfNeeded() } }
   }
 
   @objc private func retryTapped() {

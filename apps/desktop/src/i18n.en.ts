@@ -254,6 +254,7 @@ export const EN = {
   "mobileHome.continue": "Continue",
   "mobileHome.signIn": "Sign in",
   "mobileHome.explore": "Explore",
+  "mobileHome.support": "Support the game",
   "briefing.welcomeTitle": "See your latest turn",
   "briefing.welcomeBody": "Sign in to track your character, elections, and companies.",
   "briefing.loading": "Loading your briefing…",

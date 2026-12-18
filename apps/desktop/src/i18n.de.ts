@@ -248,6 +248,7 @@ export const DE: Record<keyof typeof EN, string> = {
   "mobileHome.continue": "Weiterspielen",
   "mobileHome.signIn": "Anmelden",
   "mobileHome.explore": "Erkunden",
+  "mobileHome.support": "Das Spiel unterstützen",
   "briefing.welcomeTitle": "Dein letzter Zug",
   "briefing.welcomeBody": "Melde dich an, um deinen Charakter, deine Wahlen und deine Unternehmen zu verfolgen.",
   "briefing.loading": "Dein Briefing wird geladen…",

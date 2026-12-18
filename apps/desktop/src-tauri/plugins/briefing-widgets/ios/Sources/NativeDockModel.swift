@@ -1,20 +1,23 @@
 import Combine
 import SwiftUI
 import UIKit
+import WebKit
 
 // What the dock shows and how a tap is understood. The tab row comes from the
 // game (DockLayout) when there is one and from the app's own four tabs when
 // there is not; either way the views see the same DockTab values.
 
-/// What the grown panel shows: the full status, or one tab's sheet.
+/// What the grown panel shows: the full status, one tab's sheet, or inline glass search.
 enum DockPanel: Equatable {
   case status
   case sheet(String)
+  case search
 
   var key: String {
     switch self {
     case .status: return "status"
     case .sheet(let name): return "sheet:" + name
+    case .search: return "search"
     }
   }
 }
@@ -66,12 +69,21 @@ final class DockModel: ObservableObject {
   /// Height kept clear at the bottom of the page for the floating dock.
   @Published private(set) var slotHeight: CGFloat = 96
   /// The soft keyboard is up: the dock steps aside, like Android, and the page
-  /// gets the room.
+  /// gets the room, except when inline search is open inside the glass card.
   @Published private(set) var keyboardUp = false
+  @Published private(set) var keyboardHeight: CGFloat = 0
   /// A web modal or dialog is open: hide the floating dock so modal buttons at
   /// the bottom of the screen stay visible and tappable.
   @Published private(set) var modalOpen = false
-  var isHidden: Bool { keyboardUp || modalOpen }
+  var isSearchOpen: Bool { expanded && panel == .search }
+  var isHidden: Bool { (keyboardUp && !isSearchOpen) || modalOpen }
+  /// Inline search configuration, populated when search opens.
+  @Published var searchOrigin: URL?
+  weak var searchCookieStore: WKHTTPCookieStore?
+  @Published var searchInitialQuery = ""
+  @Published var searchSessionID = 0
+  var onSearchRemember: (String) -> Void = { _ in }
+  var onSearchAllResults: (String) -> Void = { _ in }
   /// Space under the dock surface: the window's home indicator inset only.
   /// It never follows the keyboard.
   @Published private(set) var bottomPad: CGFloat = 8
@@ -128,10 +140,13 @@ final class DockModel: ObservableObject {
     updateSlot()
   }
 
-  func setKeyboardUp(_ up: Bool) {
-    guard up != keyboardUp else { return }
-    if up { close(animated: false) }
+  func setKeyboardUp(_ up: Bool, height: CGFloat = 0) {
+    let nextHeight = up ? max(0, height) : 0
+    let changed = up != keyboardUp || abs(nextHeight - keyboardHeight) > 0.5
+    guard changed else { return }
+    if up && !isSearchOpen { close(animated: false) }
     keyboardUp = up
+    keyboardHeight = nextHeight
     updateSlot()
   }
 
@@ -145,6 +160,7 @@ final class DockModel: ObservableObject {
   func title(of panel: DockPanel) -> String {
     switch panel {
     case .status: return "Status"
+    case .search: return "Search"
     case .sheet(let key):
       if let name = sheet(key)?.title, !name.isEmpty { return name }
       return tabs.first { $0.kind == .sheet(key) }?.label ?? "Menu"
@@ -176,8 +192,17 @@ final class DockModel: ObservableObject {
     if expanded && panel == .sheet(key) { close() } else { open(.sheet(key)) }
   }
 
+  func toggleSearch() {
+    if expanded && panel == .search {
+      close()
+    } else {
+      searchSessionID += 1
+      open(.search)
+    }
+  }
+
   func open(_ target: DockPanel, velocity: CGFloat = 0, animated: Bool = true) {
-    if keyboardUp || (target == .status && !showsStrip) { return }
+    if (keyboardUp && target != .search) || (target == .status && !showsStrip) { return }
     if case .sheet(let key) = target, !tabs.contains(where: { $0.kind == .sheet(key) }) { return }
     if panel != target {
       // Swapping the content of a panel that is already open grows or
