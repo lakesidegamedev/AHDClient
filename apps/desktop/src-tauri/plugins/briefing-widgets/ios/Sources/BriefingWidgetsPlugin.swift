@@ -36,7 +36,7 @@ final class BriefingWidgetsPlugin: Plugin, WKHTTPCookieStoreObserver {
     let generation = syncGeneration
     store.getAllCookies { [weak self] cookies in
       guard let self = self, generation == self.syncGeneration else { return }
-      let selected = cookies.filter { cookie in
+      let filtered = cookies.filter { cookie in
         let rawDomain = cookie.domain.lowercased()
         let domain = rawDomain.hasPrefix(".") ? String(rawDomain.dropFirst()) : rawDomain
         let name = cookie.name
@@ -49,13 +49,35 @@ final class BriefingWidgetsPlugin: Plugin, WKHTTPCookieStoreObserver {
         return validHost && session &&
           (cookie.expiresDate == nil || cookie.expiresDate! > Date()) &&
           "/api/client-status".hasPrefix(cookie.path)
-      }.sorted { $0.name < $1.name }
+      }
+      var byName = [String: HTTPCookie]()
+      for cookie in filtered {
+        if let existing = byName[cookie.name] {
+          let newHost = cookie.domain.lowercased().hasPrefix(".") ? String(cookie.domain.lowercased().dropFirst()) : cookie.domain.lowercased()
+          let oldHost = existing.domain.lowercased().hasPrefix(".") ? String(existing.domain.lowercased().dropFirst()) : existing.domain.lowercased()
+          let newPrimary = newHost == "ahousedividedgame.com"
+          let oldPrimary = oldHost == "ahousedividedgame.com"
+          if newPrimary && !oldPrimary {
+            byName[cookie.name] = cookie
+          } else if newPrimary == oldPrimary {
+            let newExp = cookie.expiresDate ?? .distantFuture
+            let oldExp = existing.expiresDate ?? .distantFuture
+            if newExp > oldExp { byName[cookie.name] = cookie }
+          }
+        } else {
+          byName[cookie.name] = cookie
+        }
+      }
+      let selected = byName.values.sorted { $0.name < $1.name }
       let header = selected.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
       let changed = BriefingStore.session() != header
       guard changed || force else { return }
       BriefingStore.setSession(header)
       NativePush.shared.sync()
-      BriefingStore.refresh { _ in WidgetCenter.shared.reloadAllTimelines() }
+      if changed {
+        DispatchQueue.main.async { NativeNavController.shared.sessionChanged() }
+      }
+      BriefingStore.refresh(maxAge: changed ? 0 : 60) { _ in WidgetCenter.shared.reloadAllTimelines() }
     }
   }
 

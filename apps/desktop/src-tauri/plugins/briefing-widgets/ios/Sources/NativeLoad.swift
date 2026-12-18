@@ -250,10 +250,19 @@ final class NativeLoadView: NSObject {
     showIndicator()
   }
 
+  /// Shows the floating bottom glass globe pill immediately (used on pull-to-refresh).
+  func showLoadingNow() {
+    if previewing { return }
+    screen.isHidden = true
+    revealWork?.cancel()
+    showIndicator()
+  }
+
   private func started() {
     if previewing { return }
     // A new attempt clears the old failure so a retry can show the spinner.
     screen.isHidden = true
+    if !indicator.isHidden { return }
     hideIndicator()
     let reveal = DispatchWorkItem { [weak self] in
       guard let self, self.webView?.isLoading == true else { return }

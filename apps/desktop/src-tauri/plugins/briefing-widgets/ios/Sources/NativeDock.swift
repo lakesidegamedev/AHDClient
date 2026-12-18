@@ -159,6 +159,7 @@ struct DockStatus: Equatable {
   var nationalInfluence: Double?
   var nationalPerTurn: Double?
   var turn: Int?
+  var turnActive: Bool?
   var nextTurn: Date?
   var alerts = 0
   var mail = 0
@@ -185,6 +186,7 @@ struct DockStatus: Equatable {
     nationalInfluence = data.nationalInfluence
     nationalPerTurn = data.perTurn?.nationalInfluence
     if let current = data.turn?.current, current.isFinite { turn = Int(current) }
+    turnActive = data.turn?.active
     // A paused game has no next turn to count to.
     nextTurn = data.turn?.active == false ? nil : data.nextTurn
     if let inbox = data.inbox {

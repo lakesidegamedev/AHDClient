@@ -35,30 +35,10 @@
     }
     return false;
   }
-  function ensureIndicator() {
-    if (indicator && indicator.isConnected) return indicator;
-    indicator = document.createElement('div');
-    indicator.id = 'ahdclient-pull-refresh';
-    indicator.setAttribute('aria-hidden', 'true');
-    indicator.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 6px);z-index:2147483645;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:rgba(20,20,28,.88);color:#fff;font:700 18px/34px ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transform:translateY(-60px);will-change:transform,opacity;';
-    indicator.textContent = '↓';
-    (document.body || document.documentElement).appendChild(indicator);
-    return indicator;
-  }
   function show(distance) {
-    var el = ensureIndicator();
-    var progress = Math.min(1, distance / TRIGGER);
-    el.style.transition = 'none';
-    el.style.opacity = String(progress);
-    el.style.transform = 'translateY(' + (distance * 0.6 - 60) + 'px) rotate(' + (progress * 180) + 'deg)';
     armed = distance >= TRIGGER;
   }
-  function hide() {
-    if (!indicator) return;
-    indicator.style.transition = 'opacity .15s,transform .15s';
-    indicator.style.opacity = '0';
-    indicator.style.transform = 'translateY(-60px)';
-  }
+  function hide() {}
   function reset() {
     tracking = false;
     pulling = false;

@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.12.1] - 2026-12-18
+
+### Player notes
+
+- Fixed the Android adaptive app icon so it uses the dark `#14141c` background with proper safe-zone inset padding instead of a cropped logo on white, plus monochrome themed icon support.
+- Fixed the Company tab linking to a 404 page on iOS and Android, and improved multi-account session switching so the dock immediately detects your active account and corporation.
+- Pull-to-refresh now uses the translucent bottom glass globe "Loading..." pill instead of the top pull spinner.
+- Fixed the turn timer intermittently disappearing from the dock status strip (preserving status across transient refreshes and showing Paused or the current turn number when no countdown is active).
+- Improved navigation and search responsiveness by reusing persistent HTTP sessions and skipping redundant dock-inset updates.
+- Added French (Français) and Portuguese (Português) language support across the app shell, Settings, iOS dock, and Android resources.
+
+### Developer notes
+
+- Android `ic_launcher_background.xml`, `ic_launcher_foreground_inset.xml`, `mipmap-anydpi-v26/ic_launcher.xml`: dark `#14141c` adaptive background, 16% foreground inset, and `<monochrome>` layer.
+- iOS `NativeNav.swift`, `BriefingWidgetsPlugin.swift`, `NativeLoad.swift`, `NativeDock.swift`, `NativeDockStatus.swift`, `NativeDockLayout.swift`, `NativeDockSearch.swift`: bypass `window.__ahdNavigate` for `/api/*` redirect routes; deduplicate session cookies by name and notify `NativeNavController.sessionChanged()` on cookie updates; trigger `loadView.showLoadingNow()` with a clear `UIRefreshControl` on pull-to-refresh; retain `model.status` across transient `nil` refreshes while signed in and always render a clock chip; reuse shared ephemeral `URLSession`s and skip unchanged dock inset updates.
+- Android `NativeNav.kt`, `pull_refresh.js`, `values-fr/strings.xml`, `values-pt/strings.xml`, `locales_config.xml`: bypass `window.__ahdNavigate` for `/api/*` routes, preserve status on transient null snapshots, skip unchanged dock inset JS calls, remove the top pull arrow overlay in favor of `LoadChrome`'s bottom globe pill, and add French and Portuguese string resources.
+- Client i18n `i18n.fr.ts`, `i18n.pt.ts`, `i18n.ts`, `settings.ts`, `SettingsMenu.tsx`, `DesktopControls.tsx`, `SavesDialog.tsx`, `i18n.test.ts`: full French and Portuguese translations with placeholder parity tests.
+
 ## [2.12.0] - 2026-12-18
 
 ### Player notes

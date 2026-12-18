@@ -245,10 +245,19 @@ struct DockSearchView: View {
     open(safe)
   }
 
+  private static let searchSession: URLSession = {
+    let config = URLSessionConfiguration.ephemeral
+    config.timeoutIntervalForRequest = 8
+    config.timeoutIntervalForResource = 10
+    config.httpCookieStorage = nil
+    config.urlCache = nil
+    return URLSession(configuration: config, delegate: SearchRedirectPolicy(), delegateQueue: nil)
+  }()
+
   @MainActor private func search(_ term: String) async {
     guard term.count >= 2 else { return }
     do {
-      try await Task.sleep(nanoseconds: 320_000_000)
+      try await Task.sleep(nanoseconds: 220_000_000)
       status = "Searching…"
       guard let url = Self.url(origin: origin, path: "api/search/universal", query: term) else { return }
       var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
@@ -256,12 +265,18 @@ struct DockSearchView: View {
         cookieStore.getAllCookies { continuation.resume(returning: $0) }
       }
       try Task.checkCancellation()
-      let jar = URLSessionConfiguration.ephemeral
-      jar.httpCookieStorage?.setCookies(cookies, for: url, mainDocumentURL: origin)
-      let client = URLSession(configuration: jar, delegate: SearchRedirectPolicy(), delegateQueue: nil)
-      defer { client.invalidateAndCancel() }
+      let host = (url.host ?? "").lowercased()
+      let matching = cookies.filter { cookie in
+        let d = cookie.domain.lowercased()
+        let normalized = d.hasPrefix(".") ? String(d.dropFirst()) : d
+        return host == normalized || host.hasSuffix("." + normalized)
+      }
+      let cookieHeader = HTTPCookie.requestHeaderFields(with: matching)["Cookie"]
+      if let cookieHeader, !cookieHeader.isEmpty {
+        request.setValue(cookieHeader, forHTTPHeaderField: "Cookie")
+      }
       request.setValue("application/json", forHTTPHeaderField: "Accept")
-      let (bytes, response) = try await client.data(for: request)
+      let (bytes, response) = try await Self.searchSession.data(for: request)
       try Task.checkCancellation()
       guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
       let results = try JSONDecoder().decode(DockSearchResponse.self, from: bytes).results

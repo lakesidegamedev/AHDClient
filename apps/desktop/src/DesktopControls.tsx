@@ -32,8 +32,8 @@ export function AutostartControl(): JSX.Element {
 interface FolderInfo { worldsBytes: number; totalBytes: number }
 
 /** Sizes as a player reads them: KB under a megabyte, then MB, then GB. */
-export function formatDiskSize(bytes: number, language: "en" | "de" | "es" = "en"): string {
-  const locale = language === "de" ? "de-DE" : language === "es" ? "es-ES" : "en-US";
+export function formatDiskSize(bytes: number, language: "en" | "de" | "es" | "fr" | "pt" = "en"): string {
+  const locale = language === "de" ? "de-DE" : language === "es" ? "es-ES" : language === "fr" ? "fr-FR" : language === "pt" ? "pt-PT" : "en-US";
   const number = (value: number, digits: number) =>
     value.toLocaleString(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits });
   if (bytes < 1024 * 1024) return `${number(Math.max(1, Math.round(bytes / 1024)), 0)} KB`;

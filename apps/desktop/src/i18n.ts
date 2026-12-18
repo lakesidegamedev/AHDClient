@@ -2,10 +2,12 @@ import { createContext, createElement, useContext, useMemo, type ReactNode } fro
 import { DE } from "./i18n.de.js";
 import { EN } from "./i18n.en.js";
 import { ES } from "./i18n.es.js";
+import { FR } from "./i18n.fr.js";
+import { PT } from "./i18n.pt.js";
 
-export type ClientLanguage = "en" | "de" | "es";
+export type ClientLanguage = "en" | "de" | "es" | "fr" | "pt";
 
-const COPY = { en: EN, de: DE, es: ES } as const;
+const COPY = { en: EN, de: DE, es: ES, fr: FR, pt: PT } as const;
 
 export type TranslationKey = keyof typeof EN;
 export type TranslationVars = Record<string, string | number>;
@@ -15,6 +17,8 @@ export function defaultLanguage(locales: readonly string[] = navigator.languages
     const lower = locale.toLowerCase();
     if (lower.startsWith("de")) return "de";
     if (lower.startsWith("es")) return "es";
+    if (lower.startsWith("fr")) return "fr";
+    if (lower.startsWith("pt")) return "pt";
     if (lower.startsWith("en")) return "en";
   }
   return "en";

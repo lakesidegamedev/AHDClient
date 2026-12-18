@@ -3,40 +3,56 @@ import { defaultLanguage, translate } from "./i18n.js";
 import { DE } from "./i18n.de.js";
 import { EN } from "./i18n.en.js";
 import { ES } from "./i18n.es.js";
+import { FR } from "./i18n.fr.js";
+import { PT } from "./i18n.pt.js";
 
 describe("client language", () => {
-  it("follows German and Spanish operating-system locales and falls back to English", () => {
+  it("follows German, Spanish, French and Portuguese operating-system locales and falls back to English", () => {
     expect(defaultLanguage(["de-DE"])).toBe("de");
     expect(defaultLanguage(["de-CH", "en"])).toBe("de");
     expect(defaultLanguage(["es-ES"])).toBe("es");
     expect(defaultLanguage(["es-MX", "en"])).toBe("es");
-    expect(defaultLanguage(["fr-FR"])).toBe("en");
+    expect(defaultLanguage(["fr-FR"])).toBe("fr");
+    expect(defaultLanguage(["fr-CA", "en"])).toBe("fr");
+    expect(defaultLanguage(["pt-BR"])).toBe("pt");
+    expect(defaultLanguage(["pt-PT", "en"])).toBe("pt");
+    expect(defaultLanguage(["ja-JP"])).toBe("en");
   });
 
-  it("has German and Spanish client-shell copy", () => {
+  it("has German, Spanish, French and Portuguese client-shell copy", () => {
     expect(translate("de", "settings.title")).toBe("Einstellungen");
     expect(translate("de", "launcher.newGame")).toBe("Neues Spiel");
     expect(translate("de", "runtime.label")).toBe("Spielversion");
     expect(translate("es", "settings.title")).toBe("Ajustes");
     expect(translate("es", "launcher.newGame")).toBe("Nueva partida");
     expect(translate("es", "mobileHome.support")).toBe("Apoyar el juego");
+    expect(translate("fr", "settings.title")).toBe("Paramètres");
+    expect(translate("fr", "launcher.newGame")).toBe("Nouvelle partie");
+    expect(translate("fr", "mobileHome.support")).toBe("Soutenir le jeu");
+    expect(translate("pt", "settings.title")).toBe("Definições");
+    expect(translate("pt", "launcher.newGame")).toBe("Novo jogo");
+    expect(translate("pt", "mobileHome.support")).toBe("Apoiar o jogo");
   });
 
   it("fills placeholders and keeps them identical across all languages", () => {
     expect(translate("en", "settings.autosaveEveryN", { n: 5 })).toBe("Every 5 turns");
     expect(translate("de", "settings.autosaveEveryN", { n: 5 })).toBe("Alle 5 Züge");
     expect(translate("es", "settings.autosaveEveryN", { n: 5 })).toBe("Cada 5 turnos");
+    expect(translate("fr", "settings.autosaveEveryN", { n: 5 })).toBe("Tous les 5 tours");
+    expect(translate("pt", "settings.autosaveEveryN", { n: 5 })).toBe("A cada 5 turnos");
     const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join(",");
     for (const key of Object.keys(EN) as (keyof typeof EN)[]) {
-      expect(DE[key], key).toBeTruthy();
-      expect(holes(DE[key]), key).toBe(holes(EN[key]));
-      expect(ES[key], key).toBeTruthy();
-      expect(holes(ES[key]), key).toBe(holes(EN[key]));
+      for (const pack of [DE, ES, FR, PT]) {
+        expect(pack[key], key).toBeTruthy();
+        expect(holes(pack[key]), key).toBe(holes(EN[key]));
+      }
     }
   });
 
   it("uses no dashes in player copy", () => {
-    for (const text of [...Object.values(EN), ...Object.values(DE), ...Object.values(ES)]) expect(text).not.toMatch(/[\u2013\u2014]/);
+    for (const text of [...Object.values(EN), ...Object.values(DE), ...Object.values(ES), ...Object.values(FR), ...Object.values(PT)]) {
+      expect(text).not.toMatch(/[\u2013\u2014]/);
+    }
   });
 });
 
