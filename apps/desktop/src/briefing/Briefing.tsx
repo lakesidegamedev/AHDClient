@@ -208,7 +208,10 @@ export function Briefing({ floating = false, mobile = false, onBack, onGetStarte
                   ...(corp.marketCap == null ? [] : [["Market cap", money(corp.marketCap, corp.liquidCurrencyCode)]] as [string, string][]),
                   ["Liquid capital", money(corp.liquidCapital, corp.liquidCurrencyCode)],
                   ["Marketing", number(corp.marketingStrength)],
-                ]} /><Sparkline values={(corp.history ?? []).map((point) => point.sharePrice)} label="Share price over recent turns" /></> : <><h2>Your corporation</h2><p>Your active character does not lead a corporation.</p></>}
+                ]} /><Sparkline values={(() => {
+                  const prices = (corp.history ?? []).map((point) => point.sharePrice).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+                  return prices.length >= 2 ? prices : (corp.history ?? []).map((point) => point.liquidCapital).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+                })()} label="Corporation trend over recent turns" /></> : <><h2>Your corporation</h2><p>Your active character does not lead a corporation.</p></>}
               </> : section === "stocks" ? <>
                 <h2>Market watch</h2>
                 {snapshot.marketWatch?.length ? <ul className="briefing-watchlist">{snapshot.marketWatch.map((item) =>

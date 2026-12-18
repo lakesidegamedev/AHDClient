@@ -358,16 +358,18 @@ enum DockLayoutClient {
     return request
   }
 
-  /// Never blocks the UI; the completion arrives on the main queue.
-  static func fetch(cookie: String, locale: String?, country: String?, completion: @escaping (Outcome) -> Void) {
+  private static let sharedSession: URLSession = {
     let config = URLSessionConfiguration.ephemeral
     config.timeoutIntervalForRequest = 10
     config.timeoutIntervalForResource = 12
     config.httpCookieStorage = nil
     config.urlCache = nil
-    let client = URLSession(configuration: config, delegate: NoDockRedirect(), delegateQueue: nil)
-    client.dataTask(with: request(cookie: cookie, locale: locale, country: country)) { bytes, response, _ in
-      defer { client.finishTasksAndInvalidate() }
+    return URLSession(configuration: config, delegate: NoDockRedirect(), delegateQueue: nil)
+  }()
+
+  /// Never blocks the UI; the completion arrives on the main queue.
+  static func fetch(cookie: String, locale: String?, country: String?, completion: @escaping (Outcome) -> Void) {
+    sharedSession.dataTask(with: request(cookie: cookie, locale: locale, country: country)) { bytes, response, _ in
       let outcome: Outcome
       switch (response as? HTTPURLResponse)?.statusCode {
       case 200:

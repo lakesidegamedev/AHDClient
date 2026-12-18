@@ -378,7 +378,7 @@ struct BriefingWidgetView: View {
   private var corpHistory: [BriefingStatus.CorporationPoint] { data?.corpNav?.history ?? [] }
 
   private var sharePriceChange: Double? {
-    data?.perTurn?.sharePrice ?? latestChange(corpHistory.map(\.sharePrice))
+    data?.perTurn?.sharePrice ?? latestChange(corpHistory.compactMap(\.sharePrice))
   }
 
   private var marketCapChange: Double? {
@@ -386,7 +386,7 @@ struct BriefingWidgetView: View {
   }
 
   private var capitalChange: Double? {
-    data?.perTurn?.liquidCapital ?? latestChange(corpHistory.map(\.liquidCapital))
+    data?.perTurn?.liquidCapital ?? latestChange(corpHistory.compactMap(\.liquidCapital))
   }
 
   /// Share price change as a percentage of the previous turn's price.
@@ -512,11 +512,11 @@ struct BriefingWidgetView: View {
       }
       result.append(figure("Liquid capital", short: "Capital", Format.number(corp.liquidCapital, suffix: money), change: capitalChange))
       result.append(figure("Marketing", Format.number(corp.marketingStrength),
-        change: latestChange(corpHistory.map(\.marketingStrength))))
+        change: latestChange(corpHistory.compactMap(\.marketingStrength))))
       if let hour = corp.priceChange1h, hour.isFinite {
         result.append(Figure("Last hour", Format.signed(hour, suffix: "%"), positive: hour >= 0))
       }
-      let prices = corpHistory.map(\.sharePrice)
+      let prices = corpHistory.compactMap(\.sharePrice)
       if prices.count >= 3, let first = prices.first, let last = prices.last, first > 0 {
         let trend = (last - first) / first * 100
         result.append(Figure("Over \(prices.count) turns", short: "\(prices.count) turns",
@@ -528,7 +528,10 @@ struct BriefingWidgetView: View {
 
   private var chartValues: [Double] {
     if section == "election" { return data?.electionStats?.history?.map(\.pct) ?? [] }
-    if section == "corporation" { return corpHistory.map(\.sharePrice) }
+    if section == "corporation" {
+      let prices = corpHistory.compactMap(\.sharePrice)
+      return prices.count >= 2 ? prices : corpHistory.compactMap(\.liquidCapital)
+    }
     return []
   }
 

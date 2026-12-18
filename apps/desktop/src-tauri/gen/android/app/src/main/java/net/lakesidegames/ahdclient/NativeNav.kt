@@ -122,13 +122,20 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     webView.loadUrl(LAUNCHER)
   }
 
+  private var lastInsetPx = -1
+  private var lastInsetUrl: String? = null
+
   /**
    * Sends the page's bottom inset to the game so content clears the floating
    * dock while still showing behind and around it.
    */
   private fun syncPageInset() {
-    if (pageOf(webView.url) != Page.SITE) return
+    val currentUrl = webView.url
+    if (pageOf(currentUrl) != Page.SITE) return
     val px = dock.pageInset()
+    if (px == lastInsetPx && currentUrl == lastInsetUrl) return
+    lastInsetPx = px
+    lastInsetUrl = currentUrl
     val js = "(function(){var d=window.devicePixelRatio||1;document.documentElement.style.setProperty('--native-dock-height',($px/d)+'px')})()"
     webView.evaluateJavascript(js, null)
   }
@@ -141,8 +148,9 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   private fun openGame(url: String) {
     val target = Uri.parse(url)
     val current = webView.url?.let { Uri.parse(it) }
-    if (current != null && pageOf(webView.url) == Page.SITE && current.host == target.host) {
-      val path = (target.encodedPath ?: "/") +
+    val encodedPath = target.encodedPath ?: "/"
+    if (current != null && pageOf(webView.url) == Page.SITE && current.host == target.host && !encodedPath.startsWith("/api/")) {
+      val path = encodedPath +
         (target.encodedQuery?.takeIf { it.isNotEmpty() }?.let { "?$it" } ?: "") +
         (target.encodedFragment?.takeIf { it.isNotEmpty() }?.let { "#$it" } ?: "")
       val script = "(function(){try{return !!(window.__ahdNavigate&&window.__ahdNavigate(${JSONObject.quote(path)}))}catch(e){return false}})()"
@@ -706,7 +714,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       handler.post {
         if (identity != forIdentity) return@post
         for ((key, model) in saved) models.putIfAbsent(key, model)
-        if (snapshot != null) { statusNow = snapshot.first; inboxNow = snapshot.second }
+        if (snapshot != null) {
+        if (snapshot.first != null || identity == null) statusNow = snapshot.first
+        if (snapshot.second != null || identity == null) inboxNow = snapshot.second
+      }
         CompanionSafety.run("dock cache show") { applyModel(); showStatus() }
       }
     }.start()
@@ -783,7 +794,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         // Offline or a server error keeps the last good model on screen.
         DockModelStore.Outcome.FAILED, null -> Unit
       }
-      if (snapshot != null) { statusNow = snapshot.first; inboxNow = snapshot.second }
+      if (snapshot != null) {
+        if (snapshot.first != null || identity == null) statusNow = snapshot.first
+        if (snapshot.second != null || identity == null) inboxNow = snapshot.second
+      }
       applyModel()
       showStatus()
       CompanionSafety.run("alerts offer") { offerAlerts() }

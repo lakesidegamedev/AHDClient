@@ -85,8 +85,8 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
               <span><strong>{t("settings.language")}</strong><small>{t("settings.languageDetail")}</small></span>
               <select aria-label={t("settings.language")} value={settings.language} onChange={(event) => {
                 const next = event.target.value;
-                set({ language: next === "de" || next === "es" ? next : "en" });
-              }}><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option></select>
+                set({ language: next === "de" || next === "es" || next === "fr" || next === "pt" ? next : "en" });
+              }}><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="pt">Português</option></select>
             </label>
             {!mobile && <Toggle
               title={t("settings.animation")}

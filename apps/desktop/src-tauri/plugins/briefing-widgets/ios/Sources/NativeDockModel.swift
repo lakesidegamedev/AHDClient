@@ -56,8 +56,8 @@ final class DockMotion: ObservableObject {
 
 final class DockModel: ObservableObject {
   @Published var palette = DockPalette.standard
-  @Published var menuGerman = false
-  @Published var menuSpanish = false
+  @Published var menuLocale = "en"
+  var menuGerman: Bool { menuLocale == "de" }
   @Published private(set) var layout: DockLayout?
   @Published private(set) var tabs: [DockTab] = DockTabs.fallback
   @Published var signedIn = false

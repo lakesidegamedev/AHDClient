@@ -393,18 +393,46 @@ struct DockSheetContent: View {
     DockSheetRow(label: label, icon: icon, count: count, external: false) { model.openApp(app) }
   }
 
+  private func localizedAppLabel(_ key: String) -> String {
+    switch (model.menuLocale, key) {
+    case ("es", "briefing"): return "Informe"
+    case ("pt", "briefing"): return "Resumo"
+    case (_, "briefing"): return "Briefing"
+    case ("es", "ask"): return "Preguntar"
+    case ("fr", "ask"): return "Demander"
+    case ("pt", "ask"): return "Perguntar"
+    case (_, "ask"): return "Ask"
+    case ("de", "alerts"): return "Handy-Benachrichtigungen"
+    case ("es", "alerts"): return "Alertas del teléfono"
+    case ("fr", "alerts"): return "Alertes du téléphone"
+    case ("pt", "alerts"): return "Alertas do telefone"
+    case (_, "alerts"): return "Phone alerts"
+    case ("de", "appSettings"): return "App-Einstellungen"
+    case ("es", "appSettings"): return "Ajustes de la app"
+    case ("fr", "appSettings"): return "Paramètres de l'app"
+    case ("pt", "appSettings"): return "Definições da app"
+    case (_, "appSettings"): return "App settings"
+    case ("de", "settings"): return "Einstellungen"
+    case ("es", "settings"): return "Ajustes"
+    case ("fr", "settings"): return "Paramètres"
+    case ("pt", "settings"): return "Definições"
+    case (_, "settings"): return "Settings"
+    case ("de", "home"): return "Spielstartseite"
+    case ("es", "home"): return "Inicio del juego"
+    case ("fr", "home"): return "Accueil du jeu"
+    case ("pt", "home"): return "Início do jogo"
+    default: return "Game home"
+    }
+  }
+
   @ViewBuilder private var appSection: some View {
-    let german = model.menuGerman
-    let spanish = model.menuSpanish
     let showBriefing = !model.tabs.contains { $0.id == "briefing" }
     let showAsk = !model.tabs.contains { $0.id == "ask" }
     if model.usingGameTabs { sectionHeader("App") }
-    if showBriefing { appRow(.briefing, DockAppIcons.briefing, spanish ? "Informe" : "Briefing") }
-    if showAsk { appRow(.ask, DockAppIcons.ask, spanish ? "Preguntar" : "Ask") }
-    if model.signedIn { appRow(.alerts, DockAppIcons.alerts, german ? "Handy-Benachrichtigungen" : spanish ? "Alertas del teléfono" : "Phone alerts") }
-    let label = model.usingGameTabs
-      ? (german ? "App-Einstellungen" : spanish ? "Ajustes de la app" : "App settings")
-      : (german ? "Einstellungen" : spanish ? "Ajustes" : "Settings")
+    if showBriefing { appRow(.briefing, DockAppIcons.briefing, localizedAppLabel("briefing")) }
+    if showAsk { appRow(.ask, DockAppIcons.ask, localizedAppLabel("ask")) }
+    if model.signedIn { appRow(.alerts, DockAppIcons.alerts, localizedAppLabel("alerts")) }
+    let label = model.usingGameTabs ? localizedAppLabel("appSettings") : localizedAppLabel("settings")
     appRow(.settings, DockAppIcons.settings, label)
   }
 
@@ -432,8 +460,7 @@ struct DockSheetContent: View {
       }
       if isMore && (model.signedIn || model.usingGameTabs) {
         divider
-        let homeLabel = model.menuGerman ? "Spielstartseite" : model.menuSpanish ? "Inicio del juego" : "Game home"
-        appRow(.launcher, DockAppIcons.launcher, homeLabel)
+        appRow(.launcher, DockAppIcons.launcher, localizedAppLabel("home"))
       }
     }
     .padding(.bottom, 6)

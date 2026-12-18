@@ -296,22 +296,32 @@ final class NativeNavController: NSObject {
   }
 
   /// Keeps the page's bottom padding in step with the floating dock height.
+  private var lastInsetApplied: (height: CGFloat, place: String)?
+
   private func applyDockInset() {
     guard let webView else { return }
     let height = max(0, model.slotHeight)
+    if let last = lastInsetApplied, abs(last.height - height) < 0.5, last.place == lastPlace {
+      return
+    }
+    lastInsetApplied = (height, lastPlace)
     let script = "document.documentElement.style.setProperty('--native-dock-height','\(String(format: "%.1f", height))px')"
     webView.evaluateJavaScript(script, completionHandler: nil)
   }
 
   /// Opens a game page in place through the page's router when the bridge is
   /// ready, so the game does not reload and flash its loading screen. A full
-  /// load is the fallback on first entry or an older page.
+  /// load is the fallback on first entry, /api/* redirects, or an older page.
   private func navigate(_ url: URL) {
     guard let webView else { return }
     if let current = webView.url, current.scheme == "https", url.scheme == "https",
        current.host == url.host, let components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
       var path = components.percentEncodedPath
       if path.isEmpty { path = "/" }
+      if path.hasPrefix("/api/") {
+        webView.load(URLRequest(url: url))
+        return
+      }
       if let query = components.percentEncodedQuery, !query.isEmpty { path += "?" + query }
       if let fragment = components.percentEncodedFragment, !fragment.isEmpty { path += "#" + fragment }
       let quoted: String
@@ -467,12 +477,12 @@ final class NativeNavController: NSObject {
   }
 
   private var refreshTimeout: DispatchWorkItem?
+  private var pullRefreshing = false
 
-  /// Pull down at the top of a game page to reload it, with the system
-  /// spinner. The launcher never gets one, and the control is only attached
-  /// while a game page is showing.
+  /// Pull down at the top of a game page to reload it, using the floating
+  /// bottom glass globe pill instead of the top system spinner.
   private func installPullToRefresh(on webView: WKWebView) {
-    refreshControl.tintColor = model.palette.ui(model.palette.selected)
+    refreshControl.tintColor = .clear
     refreshControl.addTarget(self, action: #selector(pulledToRefresh), for: .valueChanged)
     loadingObservation = webView.observe(\.isLoading, options: [.new]) { [weak self] view, _ in
       guard !view.isLoading else { return }
@@ -486,6 +496,9 @@ final class NativeNavController: NSObject {
       return
     }
     openHaptic.impactOccurred()
+    refreshControl.endRefreshing()
+    pullRefreshing = true
+    loadView.showLoadingNow()
     refreshTimeout?.cancel()
     let timeout = DispatchWorkItem { [weak self] in self?.endRefreshing() }
     refreshTimeout = timeout
@@ -496,8 +509,9 @@ final class NativeNavController: NSObject {
   private func endRefreshing() {
     refreshTimeout?.cancel()
     refreshTimeout = nil
-    guard refreshControl.isRefreshing else { return }
-    refreshControl.endRefreshing()
+    if refreshControl.isRefreshing { refreshControl.endRefreshing() }
+    guard pullRefreshing else { return }
+    pullRefreshing = false
     turnHaptic.notificationOccurred(.success)
   }
 
@@ -771,7 +785,7 @@ final class NativeNavController: NSObject {
     }
     host?.backgroundColor = next.ui(next.page)
     webView?.scrollView.backgroundColor = next.ui(next.page)
-    refreshControl.tintColor = next.ui(next.selected)
+    refreshControl.tintColor = .clear
     loadView.applyPalette(next)
   }
 
@@ -915,10 +929,21 @@ final class NativeNavController: NSObject {
     BriefingStore.refresh(maxAge: maxAge) { [weak self] saved in self?.apply(saved) }
   }
 
+  /// Called when the webview's session cookies change (e.g. multi-account switch).
+  func sessionChanged() {
+    guard preview == nil else { return }
+    syncAccount()
+    refreshStatus(maxAge: 0)
+  }
+
   private func apply(_ saved: SavedBriefing?) {
     guard preview == nil else { return }
-    let next = saved.map { DockStatus($0.data) }
-    if model.status != next { model.status = next }
+    if let saved {
+      let next = DockStatus(saved.data)
+      if model.status != next { model.status = next }
+    } else if BriefingStore.session() == nil {
+      if model.status != nil { model.status = nil }
+    }
     syncAccount()
     refreshBadge(saved)
     reloadWidgetsIfChanged(saved)
@@ -1033,8 +1058,7 @@ final class NativeNavController: NSObject {
         let changed = first || locale != self.layoutLocale
         self.localeKnown = true
         self.layoutLocale = locale
-        self.model.menuGerman = locale == "de"
-        self.model.menuSpanish = locale == "es"
+        self.model.menuLocale = locale ?? "en"
         if changed && self.layoutAccount != nil {
           self.reapplyLayout(strict: first)
           self.refreshLayout(maxAge: 0)

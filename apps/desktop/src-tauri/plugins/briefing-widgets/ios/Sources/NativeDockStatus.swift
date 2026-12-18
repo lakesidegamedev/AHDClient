@@ -66,6 +66,18 @@ struct DockStripContent: View {
           .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
           .foregroundColor(palette.text)
       }
+    } else if status.turnActive == false {
+      DockChip(icon: "clock") {
+        Text("Paused")
+          .font(.system(.footnote, design: .rounded).weight(.semibold))
+          .foregroundColor(palette.muted)
+      }
+    } else if let turn = status.turn {
+      DockChip(icon: "clock") {
+        Text("Turn \(turn)")
+          .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
+          .foregroundColor(palette.text)
+      }
     }
     if let funds = status.funds {
       DockChip(icon: "dollarsign.circle") {
@@ -269,6 +281,13 @@ enum DockStatusRows {
       list.append(DockRow(id: "turn", icon: "clock", title: "Next turn", value: DockFormat.clock(next),
         detail: status.turn.map { "Turn \($0)" }, tone: .none, spoken: DockFormat.clock(next),
         spokenDetail: status.turn.map { "turn \($0)" }, path: nil))
+    } else if status.turnActive == false {
+      list.append(DockRow(id: "turn", icon: "clock", title: "Next turn", value: "Paused",
+        detail: status.turn.map { "Turn \($0)" }, tone: .none, spoken: "paused",
+        spokenDetail: status.turn.map { "turn \($0)" }, path: nil))
+    } else if let turn = status.turn {
+      list.append(DockRow(id: "turn", icon: "clock", title: "Current turn", value: "Turn \(turn)",
+        detail: nil, tone: .none, spoken: "turn \(turn)", spokenDetail: nil, path: nil))
     }
     if status.hasInbox {
       if status.alerts > 0 {
