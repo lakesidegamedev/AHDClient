@@ -81,9 +81,12 @@ pub(crate) struct Corporation {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CorporationPoint {
   pub turn: f64,
-  pub share_price: f64,
-  pub marketing_strength: f64,
-  pub liquid_capital: f64,
+  #[serde(default)]
+  pub share_price: Option<f64>,
+  #[serde(default)]
+  pub marketing_strength: Option<f64>,
+  #[serde(default)]
+  pub liquid_capital: Option<f64>,
   #[serde(default)]
   pub market_cap: Option<f64>,
 }
@@ -221,8 +224,10 @@ pub(crate) fn parse_status(value: serde_json::Value) -> Result<Briefing, String>
     corp.ticker_symbol = corp.ticker_symbol.map(|value| value.chars().take(8).collect());
     corp.market_cap = corp.market_cap.filter(|v| v.is_finite() && *v >= 0.0);
     corp.history.truncate(12);
-    corp.history.retain(|point| point.turn.is_finite() && point.share_price.is_finite()
-      && point.marketing_strength.is_finite() && point.liquid_capital.is_finite());
+    corp.history.retain(|point| point.turn.is_finite()
+      && point.share_price.map_or(true, |v| v.is_finite())
+      && point.marketing_strength.map_or(true, |v| v.is_finite())
+      && point.liquid_capital.map_or(true, |v| v.is_finite()));
     for point in &mut corp.history {
       point.market_cap = point.market_cap.filter(|v| v.is_finite());
     }

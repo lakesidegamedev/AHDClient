@@ -86,9 +86,9 @@ struct BriefingStatus: Codable {
   }
   struct CorporationPoint: Codable {
     var turn: Double
-    var sharePrice: Double
-    var marketingStrength: Double
-    var liquidCapital: Double
+    var sharePrice: Double?
+    var marketingStrength: Double?
+    var liquidCapital: Double?
     var marketCap: Double?
   }
   struct MarketWatchItem: Codable {
@@ -413,11 +413,12 @@ enum BriefingStore {
   }
 
   private static func trustedImageURL(_ value: String?) -> String? {
-    guard let value = value, value.utf8.count <= 2048, let url = URL(string: value),
-      url.scheme == "https", let host = url.host?.lowercased() else { return nil }
+    guard let raw = value?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty, raw.utf8.count <= 2048 else { return nil }
+    let normalized = (raw.hasPrefix("/") && !raw.hasPrefix("//")) ? "https://ahousedividedgame.com" + raw : raw
+    guard let url = URL(string: normalized), url.scheme == "https", let host = url.host?.lowercased() else { return nil }
     let trusted = host == "ahousedividedgame.com" || host.hasSuffix(".ahousedividedgame.com")
       || host == "cdn.discordapp.com" || host.hasSuffix(".public.blob.vercel-storage.com")
-    return trusted ? value : nil
+    return trusted ? normalized : nil
   }
 }
 

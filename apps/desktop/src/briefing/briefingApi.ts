@@ -48,7 +48,7 @@ export interface Snapshot {
     liquidCurrencyCode: string | null;
     marketingStrength: number | null;
     marketCap?: number | null;
-    history?: { turn: number; sharePrice: number; marketingStrength: number; liquidCapital: number; marketCap?: number | null }[];
+    history?: { turn: number; sharePrice?: number | null; marketingStrength?: number | null; liquidCapital?: number | null; marketCap?: number | null }[];
   };
   turnBriefing?: {
     category: string;
