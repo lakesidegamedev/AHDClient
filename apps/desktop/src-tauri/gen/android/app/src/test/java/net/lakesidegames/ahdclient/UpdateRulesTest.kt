@@ -8,15 +8,57 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateRulesTest {
-  private val page = "https://ops.lakesidegames.net/downloads/"
-  private fun body(code: Any = 2011000, name: String = "2.11.0", url: String = page) =
-    """{"versionCode":$code,"versionName":"$name","pageUrl":"$url"}"""
+  private val page = "https://lakesidegames.net/download/a-house-divided/"
+  private val opsPage = "https://ops.lakesidegames.net/downloads/"
+  private val apk = "https://ops.lakesidegames.net/downloads/AHDClient_2.12.2_universal.apk"
+  private val sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+  private fun body(
+    code: Any = 2011000,
+    name: String = "2.11.0",
+    url: String = page,
+    apkUrl: String? = null,
+    sha256: String? = null,
+  ): String {
+    val extra = buildString {
+      if (apkUrl != null) append(""","apkUrl":"$apkUrl"""")
+      if (sha256 != null) append(""","sha256":"$sha256"""")
+    }
+    return """{"versionCode":$code,"versionName":"$name","pageUrl":"$url"$extra}"""
+  }
 
   @Test fun readsAGoodManifest() {
     val release = UpdateRules.parse(body())!!
     assertEquals(2011000L, release.versionCode)
     assertEquals("2.11.0", release.versionName)
     assertEquals(page, release.pageUrl)
+    assertFalse(release.canInstallInApp)
+
+    val opsRelease = UpdateRules.parse(body(url = opsPage))!!
+    assertEquals(opsPage, opsRelease.pageUrl)
+  }
+
+  @Test fun readsVerifiedApkManifest() {
+    val release = UpdateRules.parse(body(code = 2012002, name = "2.12.2", apkUrl = apk, sha256 = sha.uppercase()))!!
+    assertTrue(release.canInstallInApp)
+    assertEquals(apk, release.apkUrl)
+    assertEquals(sha, release.sha256)
+
+    // Missing or invalid digest drops in-app install but keeps the page fallback.
+    val missingSha = UpdateRules.parse(body(apkUrl = apk))!!
+    assertFalse(missingSha.canInstallInApp)
+    assertNull(missingSha.apkUrl)
+    assertNull(missingSha.sha256)
+
+    val badHostApk = UpdateRules.parse(body(apkUrl = "https://evil.example/app.apk", sha256 = sha))!!
+    assertFalse(badHostApk.canInstallInApp)
+  }
+
+  @Test fun checksDownloadRedirectHosts() {
+    assertNotNull(UpdateRules.safeDownloadUrl("https://objects.githubusercontent.com/github-production-release-asset/123?sig=abc"))
+    assertNotNull(UpdateRules.safeDownloadUrl("https://release-assets.githubusercontent.com/github-production-release-asset/123"))
+    assertNull(UpdateRules.safeDownloadUrl("http://objects.githubusercontent.com/file.apk"))
+    assertNull(UpdateRules.safeDownloadUrl("https://evil.example/file.apk"))
   }
 
   @Test fun rejectsBrokenOrUnsafeManifests() {
@@ -44,11 +86,11 @@ class UpdateRulesTest {
     assertTrue(UpdateRules.directInstall("com.android.shell"))
   }
 
-  @Test fun checksAtMostOnceADay() {
-    val day = UpdateRules.CHECK_INTERVAL_MS
+  @Test fun checksPeriodically() {
+    val interval = UpdateRules.CHECK_INTERVAL_MS
     assertTrue(UpdateRules.due(1000, 0))
-    assertFalse(UpdateRules.due(day - 1 + 5, 5))
-    assertTrue(UpdateRules.due(day + 5, 5))
+    assertFalse(UpdateRules.due(interval - 1 + 5, 5))
+    assertTrue(UpdateRules.due(interval + 5, 5))
     // A clock that went backwards must not stop checks for good.
     assertTrue(UpdateRules.due(5, 1000))
   }
