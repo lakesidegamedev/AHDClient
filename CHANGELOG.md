@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.12.2] - 2026-12-20
+
+### Player notes
+
+- Direct Android installs now download, verify, and launch updates right inside the app instead of sending you to a stale download page.
+- Android update checks run more frequently and fall back to the main Lakeside Games download page when needed.
+
+### Developer notes
+
+- Android `UpdateRules.kt`, `AppUpdate.kt`, `AndroidManifest.xml`, `NativeNav.kt`, `UpdateRulesTest.kt`: added `REQUEST_INSTALL_PACKAGES`, optional `apkUrl` + `sha256` verification in `AHDClient-android-latest.json`, in-app APK download via `FileProvider`, `lakesidegames.net` page-host allowlist, and 6-hour check cadence.
+- `scripts/generate-android-manifest.mjs`, `.github/workflows/release-mobile.yml`, `.github/scripts/android-shared-pages.sh`: default `pageUrl` to `https://lakesidegames.net/download/a-house-divided/`, embed APK SHA-256 and URL in the manifest artifact, and run shared-page emulator checks before the sign-in walk with an emulator disconnect guard.
+
 ## [2.12.1] - 2026-12-18
 
 ### Player notes

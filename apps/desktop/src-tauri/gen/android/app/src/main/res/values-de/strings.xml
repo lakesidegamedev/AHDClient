@@ -216,7 +216,13 @@
     <string name="dock_update">Update verfügbar (%1$s)</string>
     <string name="update_title">Version %1$s ist verfügbar</string>
     <string name="update_body">Eine neuere Version der App liegt auf der Download-Seite bereit. Es wird nichts installiert, bevor du es willst.</string>
+    <string name="update_body_install">Eine neuere Version der App ist bereit. Tippe auf Jetzt aktualisieren, um sie herunterzuladen und zu installieren.</string>
     <string name="update_download">Download-Seite öffnen</string>
+    <string name="update_install_now">Jetzt aktualisieren</string>
+    <string name="update_downloading">Update wird heruntergeladen…</string>
+    <string name="update_download_failed">Das Update konnte nicht heruntergeladen werden. Die Download-Seite wird stattdessen geöffnet.</string>
+    <string name="update_permission_title">App-Updates erlauben</string>
+    <string name="update_permission_body">Erlaube A House Divided in den Android-Einstellungen, Updates zu installieren, und tippe dann erneut auf Aktualisieren.</string>
     <string name="update_later">Später</string>
     <string name="dock_search">Suche</string>
     <string name="dock_search_hint">Spiel durchsuchen</string>

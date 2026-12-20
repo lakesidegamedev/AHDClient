@@ -35,6 +35,11 @@ check_shared_page() {
   echo "::warning::Could not confirm $mode shared page $path. Review shared-$mode.png."
 }
 
+if [ "$(device_call get-state 2>/dev/null || true)" != "device" ]; then
+  echo "::warning::Emulator is no longer connected before shared-page checks; skipping."
+  exit 0
+fi
+
 device_call shell am force-stop "$pkg"
 check_shared_page cold ahousedividedgame.com /elections
 check_shared_page warm www.ahousedividedgame.com /country/us/legislature

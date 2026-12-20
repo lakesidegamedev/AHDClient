@@ -5,6 +5,8 @@ import {
   buildAndroidManifest,
 } from "./generate-android-manifest.mjs";
 
+const SAMPLE_SHA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
 describe("android update manifest", () => {
   it("derives versionCode the way Tauri does", () => {
     expect(androidVersionCode("2.11.0")).toBe(2011000);
@@ -24,5 +26,32 @@ describe("android update manifest", () => {
       pageUrl: DOWNLOAD_PAGE,
     });
     expect(() => buildAndroidManifest("2.11.0", "http://example.test/")).toThrow();
+  });
+
+  it("includes verified APK download metadata when provided", () => {
+    expect(
+      buildAndroidManifest("2.12.2", DOWNLOAD_PAGE, {
+        apkUrl: "https://ops.lakesidegames.net/downloads/AHDClient_2.12.2_universal.apk",
+        sha256: SAMPLE_SHA.toUpperCase(),
+      }),
+    ).toEqual({
+      versionCode: 2012002,
+      versionName: "2.12.2",
+      pageUrl: DOWNLOAD_PAGE,
+      apkUrl: "https://ops.lakesidegames.net/downloads/AHDClient_2.12.2_universal.apk",
+      sha256: SAMPLE_SHA,
+    });
+    expect(() =>
+      buildAndroidManifest("2.12.2", DOWNLOAD_PAGE, {
+        apkUrl: "http://ops.lakesidegames.net/downloads/AHDClient_2.12.2_universal.apk",
+        sha256: SAMPLE_SHA,
+      }),
+    ).toThrow();
+    expect(() =>
+      buildAndroidManifest("2.12.2", DOWNLOAD_PAGE, {
+        apkUrl: "https://ops.lakesidegames.net/downloads/AHDClient_2.12.2_universal.apk",
+        sha256: "not-a-sha",
+      }),
+    ).toThrow();
   });
 });

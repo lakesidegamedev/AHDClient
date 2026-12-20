@@ -478,7 +478,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         link.app == AppAction.BRIEFING -> { webView.loadUrl("$LAUNCHER?screen=briefing") }
         link.app == AppAction.INBOX -> openGame("$site/notifications")
         link.app == AppAction.ALERTS -> NativeAlerts.showManager(activity)
-        link.app == AppAction.UPDATE -> AppUpdate.available(activity)?.let { AppUpdate.openPage(activity, it) }
+        link.app == AppAction.UPDATE -> AppUpdate.available(activity)?.let { AppUpdate.installOrOpen(activity, it) }
         link.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
         link.app == AppAction.LAUNCHER -> { webView.loadUrl(LAUNCHER) }
         link.app == AppAction.SETTINGS -> { webView.loadUrl("$LAUNCHER?screen=settings") }
