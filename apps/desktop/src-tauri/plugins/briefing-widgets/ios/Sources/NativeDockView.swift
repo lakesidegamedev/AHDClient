@@ -75,6 +75,11 @@ struct DockView: View {
     .onPreferenceChange(DockPanelHeightKey.self) { heights in
       DispatchQueue.main.async { model.measured(heights) }
     }
+    .sheet(isPresented: $model.customizing) {
+      DockCustomizeView(model: model)
+        .environment(\.dockPalette, palette)
+        .environment(\.colorScheme, palette.scheme)
+    }
   }
 
   // MARK: Surface
@@ -88,10 +93,20 @@ struct DockView: View {
         extent: extent,
         onClose: { model.close() }
       ) {
-        if scrollable {
-          ScrollView(.vertical, showsIndicators: false) { panelContent(model.panel) }
-        } else {
-          panelContent(model.panel).simultaneousGesture(dragGesture)
+        VStack(spacing: 0) {
+          if !compact && model.expanded {
+            Capsule()
+              .fill(palette.text.opacity(0.25))
+              .frame(width: 34, height: 4)
+              .padding(.top, 6)
+              .padding(.bottom, 2)
+              .accessibilityHidden(true)
+          }
+          if scrollable {
+            ScrollView(.vertical, showsIndicators: false) { panelContent(model.panel) }
+          } else {
+            panelContent(model.panel).simultaneousGesture(dragGesture)
+          }
         }
       }
       Group {
@@ -223,7 +238,7 @@ struct DockView: View {
     return VStack(spacing: 0) {
       Button { model.toggleStatus() } label: {
         VStack(spacing: 0) {
-          if !compact { Capsule().fill(palette.text.opacity(0.25)).frame(width: 34, height: 4).padding(.top, 6) }
+          if !compact && !model.expanded { Capsule().fill(palette.text.opacity(0.25)).frame(width: 34, height: 4).padding(.top, 6) }
           DockStripContent(
             status: model.status ?? DockStatus(),
             motion: model.motion,
@@ -268,18 +283,20 @@ struct DockView: View {
           badge: tab.id == "more" ? max(model.badge, tab.badge) : tab.badge,
           reduce: model.reduceMotion, compact: compact, namespace: pill) { model.onTab(tab) }
       }
-      Button {
-        model.onSearch()
-      } label: {
-        Image(systemName: "magnifyingglass")
-          .font(.system(size: 19, weight: .semibold))
-          .foregroundColor(model.isSearchOpen ? palette.selection : palette.text)
-          .frame(width: 44, height: 44)
-          .contentShape(Rectangle())
+      if !model.showsTopBar {
+        Button {
+          model.onSearch()
+        } label: {
+          Image(systemName: "magnifyingglass")
+            .font(.system(size: 19, weight: .semibold))
+            .foregroundColor(model.isSearchOpen ? palette.selection : palette.text)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(DockPressStyle(scale: 0.94))
+        .accessibilityLabel("Search")
+        .accessibilityIdentifier("ahdclient-dock-search")
       }
-      .buttonStyle(DockPressStyle(scale: 0.94))
-      .accessibilityLabel("Search")
-      .accessibilityIdentifier("ahdclient-dock-search")
     }
     .padding(.horizontal, 4)
     .padding(.top, compact ? 0 : 2)
@@ -456,6 +473,13 @@ struct DockSheetContent: View {
         ForEach(Array(section.links.enumerated()), id: \.element.id) { index, link in
           DockSheetRow(label: link.label, icon: link.icon, count: link.badge, external: link.external) { model.openLink(link) }
           if index < section.links.count - 1 { divider }
+        }
+      }
+      if isMore && model.usingGameTabs {
+        divider
+        DockSheetRow(label: "Customize bottom bar", icon: nil, count: 0, external: false) {
+          model.close()
+          model.beginCustomization()
         }
       }
       if isMore && (model.signedIn || model.usingGameTabs) {

@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.13.0] - 2026-12-22
+
+### Player notes
+
+- New native glass top bar on iOS: page title, in-game week/month/year under the title, a turn clock that becomes a depleting circular countdown while a turn runs, search and notifications. Server-gated seasonal snow, lights and ornament appear only while a real-world season is active.
+- Turn estimates now come from the server and power both the iOS countdown ring and the site's circular turn progress ring.
+- Campaign is renamed Actions across the dock and sheet, with Campaign Manager below it, and a Profile link now sits in the bottom bar.
+- Bottom strip shows campaign cash, actions and a plain cycling Liquid cash / Net worth item; the turn timer moved to the top bar. One drag pill travels with the panel and the duplicate chevron is gone.
+- Bottom bar can be customized on iOS: reorder, remove, add links (Briefing, Ask, Inbox, World, Market, Help) or reset to default.
+
+### Developer notes
+
+- iOS `NativeDockTopBar.swift`, `NativeNav.swift`, `NativeDock.swift`, `NativeDockModel.swift`, `NativeDockView.swift`, `NativeDockStatus.swift`: native top-bar host with safe-area layout and webview inset, page-title and `ahd:turn-status` bridge events, server season/winter Canvas effects, standalone countdown ring, `DockPersonalCycleChip`, single moving handle, tab customization sheet persisted in UserDefaults, removal of strip chevron and duplicate search button.
+- AHDGame `/api/game/turn/status` now returns `estimatedTurnDurationMs` (median of recent successful turn logs, cached 30s), `gameDate` and server `season`; `TurnProgressToast` uses a circular depleting ring and runs for multiplayer too; site dispatches `ahd:turn-status`; `mobileDockBuilder` renames Campaign to Actions and adds Profile tab.
+
 ## [2.12.2] - 2026-12-20
 
 ### Player notes

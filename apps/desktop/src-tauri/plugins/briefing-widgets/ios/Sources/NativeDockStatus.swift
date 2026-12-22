@@ -13,21 +13,6 @@ private struct DockCountdownText: View {
   }
 }
 
-private struct DockStripChevron: View {
-  @Environment(\.dockPalette) private var palette
-  @ObservedObject var motion: DockMotion
-  let active: Bool
-
-  var body: some View {
-    let progress = active ? min(max(motion.progress, 0), 1) : 0
-    Image(systemName: "chevron.up")
-      .font(.system(size: 11, weight: .bold))
-      .foregroundColor(palette.muted)
-      .rotationEffect(.degrees(Double(progress) * 180))
-      .accessibilityHidden(true)
-  }
-}
-
 struct DockStripContent: View {
   @Environment(\.dockPalette) private var palette
   let status: DockStatus
@@ -39,8 +24,6 @@ struct DockStripContent: View {
   var body: some View {
     Group {
       if sizeCategory.isAccessibilityCategory {
-        // Large text stacks the figures; give the stack room so the last
-        // line is not cut by the rule above the tab row.
         VStack(alignment: .leading, spacing: 4) { chips }
           .fixedSize(horizontal: false, vertical: true)
           .padding(.vertical, 8)
@@ -52,33 +35,10 @@ struct DockStripContent: View {
         }
       }
     }
-    .padding(.trailing, 20)
-    .overlay(
-      DockStripChevron(motion: motion, active: active),
-      alignment: .trailing
-    )
+    .padding(.trailing, 4)
   }
 
   @ViewBuilder private var chips: some View {
-    if let next = status.nextTurn {
-      DockChip(icon: "clock") {
-        DockCountdownText(target: next)
-          .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
-          .foregroundColor(palette.text)
-      }
-    } else if status.turnActive == false {
-      DockChip(icon: "clock") {
-        Text("Paused")
-          .font(.system(.footnote, design: .rounded).weight(.semibold))
-          .foregroundColor(palette.muted)
-      }
-    } else if let turn = status.turn {
-      DockChip(icon: "clock") {
-        Text("Turn \(turn)")
-          .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
-          .foregroundColor(palette.text)
-      }
-    }
     if let funds = status.funds {
       DockChip(icon: "dollarsign.circle") {
         HStack(spacing: 4) {
@@ -98,6 +58,32 @@ struct DockStripContent: View {
         DockRollingText(text: String(Int(actions)) + (status.actionCap.map { "/" + String(Int($0)) } ?? ""), reduce: reduce)
           .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
           .foregroundColor(palette.text)
+      }
+    }
+    if status.personalLiquid != nil || status.netWorth != nil {
+      DockPersonalCycleChip(status: status, reduce: reduce)
+    }
+  }
+}
+
+/// Personal liquid capital and total net worth, alternating in the same plain
+/// strip chip as cash and actions; no card, border or separate control.
+struct DockPersonalCycleChip: View {
+  @Environment(\.dockPalette) private var palette
+  let status: DockStatus
+  let reduce: Bool
+
+  var body: some View {
+    TimelineView(.periodic(from: Date(), by: 4)) { context in
+      let showNetWorth = Int(context.date.timeIntervalSinceReferenceDate / 4) % 2 == 1
+      let value = showNetWorth ? status.netWorth : status.personalLiquid
+      if let value {
+        DockChip(icon: showNetWorth ? "chart.pie.fill" : "banknote") {
+          DockRollingText(text: DockFormat.compact(value), reduce: reduce)
+            .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
+            .foregroundColor(palette.text)
+        }
+        .accessibilityLabel(Text((showNetWorth ? "Net worth " : "Liquid cash ") + DockFormat.spoken(value)))
       }
     }
   }
@@ -251,7 +237,7 @@ enum DockStatusRows {
     var list = [DockRow]()
     let rate = " per turn"
     if let funds = status.funds {
-      list.append(DockRow(id: "funds", icon: "dollarsign.circle", title: "Funds",
+      list.append(DockRow(id: "funds", icon: "dollarsign.circle", title: "Campaign cash",
         value: DockFormat.money(funds, code: status.currency), detail: DockFormat.change(status.fundsPerTurn).map { $0 + rate },
         tone: tone(status.fundsPerTurn), spoken: DockFormat.spoken(funds) + " " + (status.currency ?? ""),
         spokenDetail: DockFormat.spokenChange(status.fundsPerTurn), path: "/portfolio"))

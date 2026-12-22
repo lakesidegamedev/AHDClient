@@ -161,6 +161,10 @@ struct DockStatus: Equatable {
   var turn: Int?
   var turnActive: Bool?
   var nextTurn: Date?
+  var turnDate: String?
+  var personalLiquid: Double?
+  var netWorth: Double?
+  var homeCurrency: String?
   var alerts = 0
   var mail = 0
   var hasInbox = false
@@ -187,6 +191,12 @@ struct DockStatus: Equatable {
     nationalPerTurn = data.perTurn?.nationalInfluence
     if let current = data.turn?.current, current.isFinite { turn = Int(current) }
     turnActive = data.turn?.active
+    turnDate = data.turn?.date
+    personalLiquid = data.personalHomeLiquid
+    homeCurrency = data.homeCurrency
+    if let liquid = data.personalHomeLiquid {
+      netWorth = liquid + (data.funds ?? 0) + (data.corpNav?.liquidCapital ?? 0)
+    }
     // A paused game has no next turn to count to.
     nextTurn = data.turn?.active == false ? nil : data.nextTurn
     if let inbox = data.inbox {
@@ -214,6 +224,10 @@ struct DockStatus: Equatable {
     status.nationalInfluence = 12.4
     status.nationalPerTurn = 0.3
     status.turn = 412
+    status.turnDate = "March, Week 2, 1953"
+    status.personalLiquid = 404_400
+    status.netWorth = 1_240_000
+    status.homeCurrency = "USD"
     status.nextTurn = now.addingTimeInterval(2 * 3600 + 14 * 60 + 5)
     status.alerts = 3
     status.mail = 1
