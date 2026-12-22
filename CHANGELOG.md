@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.13.1] - 2026-12-22
+
+### Player notes
+
+- Limited the customizable bottom bar to six links so added links stay on screen; if you already saved more, the first six stay and the rest are available to add after removing one.
+- Page content now clears the native top bar correctly through site padding, without double top spacing on iOS.
+
+### Developer notes
+
+- iOS `NativeDockTopBar.swift`: caps customizable order at six tabs, blocks adding past the cap, trims old oversized saved orders, and explains the limit in the customize sheet.
+- iOS `NativeNav.swift`: removes the webview content inset for the native top bar and lets the site's `data-native-topbar` main padding own the clearance.
+
 ## [2.13.0] - 2026-12-22
 
 ### Player notes

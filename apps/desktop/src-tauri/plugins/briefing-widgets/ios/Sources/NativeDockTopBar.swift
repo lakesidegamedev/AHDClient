@@ -17,6 +17,9 @@ extension DockTabs {
 }
 
 extension DockModel {
+  /// Six tabs fit the phone width without crowding or spilling past the dock.
+  static let maxCustomTabs = 6
+
   private var allCustomizableTabs: [DockTab] {
     let base = DockTabs.tabs(for: layout)
     var list = base
@@ -27,7 +30,11 @@ extension DockModel {
   }
 
   private var activeOrder: [String] {
-    customOrder ?? tabs.map(\.id)
+    Array((customOrder ?? tabs.map(\.id)).prefix(Self.maxCustomTabs))
+  }
+
+  var canAddCustomTab: Bool {
+    activeOrder.count < Self.maxCustomTabs
   }
 
   var customizableTabs: [DockTab] {
@@ -51,7 +58,7 @@ extension DockModel {
       return
     }
     let all = allCustomizableTabs
-    let selected = order.compactMap { id in all.first { $0.id == id } }
+    let selected = Array(order.compactMap { id in all.first { $0.id == id } }.prefix(Self.maxCustomTabs))
     tabs = selected.count >= 2 ? selected : base
   }
 
@@ -61,7 +68,8 @@ extension DockModel {
   }
 
   func moveCustomTab(_ id: String, by delta: Int) {
-    guard var order = customOrder, let index = order.firstIndex(of: id) else { return }
+    var order = activeOrder
+    guard let index = order.firstIndex(of: id) else { return }
     let target = index + delta
     guard order.indices.contains(target) else { return }
     order.swapAt(index, target)
@@ -70,16 +78,18 @@ extension DockModel {
   }
 
   func removeCustomTab(_ id: String) {
-    guard var order = customOrder, order.count > 2, let index = order.firstIndex(of: id) else { return }
+    var order = activeOrder
+    guard order.count > 2, let index = order.firstIndex(of: id) else { return }
     order.remove(at: index)
     customOrder = order
     persistCustomization()
   }
 
   func addCustomTab(_ id: String) {
-    if customOrder == nil { customOrder = tabs.map(\.id) }
-    guard customOrder?.contains(id) == false else { return }
-    customOrder?.append(id)
+    guard canAddCustomTab, !activeOrder.contains(id) else { return }
+    var order = activeOrder
+    order.append(id)
+    customOrder = order
     persistCustomization()
   }
 
@@ -133,11 +143,14 @@ struct DockCustomizeView: View {
           }
         }
         Section("Add links") {
-          if model.addableTabs.isEmpty {
+          if !model.canAddCustomTab {
+            Text("The bottom bar holds up to 6 links. Remove one to add another.")
+              .foregroundColor(palette.muted)
+          } else if model.addableTabs.isEmpty {
             Text("Every available link is already in the bottom bar.")
               .foregroundColor(palette.muted)
           }
-          ForEach(model.addableTabs) { tab in
+          ForEach(model.canAddCustomTab ? model.addableTabs : []) { tab in
             Button {
               model.addCustomTab(tab.id)
             } label: {
