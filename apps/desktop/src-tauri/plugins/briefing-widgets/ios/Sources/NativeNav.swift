@@ -991,9 +991,10 @@ final class NativeNavController: NSObject {
     topBarVisible = visible
     model.showsTopBar = visible
     topHosting?.view.isHidden = !visible
-    let inset: CGFloat = visible ? 64 : 0
-    webView?.scrollView.contentInset.top = inset
-    webView?.scrollView.verticalScrollIndicatorInsets.top = inset
+    // The site reserves the top space for the native bar with CSS padding
+    // (data-native-topbar), so the webview itself needs no top inset here.
+    webView?.scrollView.contentInset.top = 0
+    webView?.scrollView.verticalScrollIndicatorInsets.top = 0
   }
 
   fileprivate func pageTitleChanged(_ title: String) {
