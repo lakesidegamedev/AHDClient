@@ -26,6 +26,10 @@ export const DE: Record<keyof typeof EN, string> = {
   "settings.autostart": "Beim Anmelden starten",
   "settings.autostartDetail": "Öffnet AHDClient, sobald du dich an deinem Computer anmeldest. Standardmäßig aus.",
   "settings.autostartError": "Die Einstellung konnte nicht geändert werden. Versuch es bitte noch einmal.",
+  "settings.autoHide": "Leisten automatisch ausblenden",
+  "settings.autoHideDetail": "Blendet obere Leiste und unteres Dock auf Spielseiten nach Inaktivität aus.",
+  "settings.autoHideDelay": "Ausblenden nach (Sekunden)",
+  "settings.autoHideDelayDetail": "Leisten erscheinen beim Scrollen nach oben oder unten und verschwinden nach dieser Anzahl Sekunden wieder.",
   "settings.openGame": "Direkt ins Spiel starten",
   "settings.openGameDetail": "Öffnet das Spiel beim Start, wenn du angemeldet bist. Aus: du siehst zuerst den Launcher.",
   "settings.separateWindow": "Separates Spielfenster",
@@ -518,4 +522,5 @@ export const DE: Record<keyof typeof EN, string> = {
   "update.noticeInstalling": "Update wird installiert",
   "update.noticeDownloading": "AHDClient {version} wird geladen",
   "update.noticeReady": "AHDClient {version} ist bereit",
+  "dock.customizeBars": "Untere Leiste anpassen",
 };

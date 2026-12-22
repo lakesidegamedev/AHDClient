@@ -27,6 +27,10 @@ export const FR: Record<keyof typeof EN, string> = {
   "settings.autostart": "Lancer au démarrage",
   "settings.autostartDetail": "Ouvre AHDClient lorsque vous vous connectez à votre ordinateur. Désactivé par défaut.",
   "settings.autostartError": "Impossible de modifier ce paramètre. Veuillez réessayer.",
+  "settings.autoHide": "Masquer les barres automatiquement",
+  "settings.autoHideDetail": "Masque la barre supérieure et le dock inférieur après inactivité sur les pages de jeu.",
+  "settings.autoHideDelay": "Masquer après (secondes)",
+  "settings.autoHideDelayDetail": "Les barres réapparaissent en faisant défiler vers le haut ou le bas, puis s'effacent après ce nombre de secondes.",
   "settings.openGame": "Ouvrir directement le jeu",
   "settings.openGameDetail": "Ignore le lanceur lorsque vous êtes connecté. Désactivé : le lanceur s'ouvre d'abord.",
   "settings.separateWindow": "Fenêtre de jeu séparée",
@@ -526,4 +530,5 @@ export const FR: Record<keyof typeof EN, string> = {
   "update.noticeInstalling": "Installation de la mise à jour",
   "update.noticeDownloading": "Téléchargement d'AHDClient {version}",
   "update.noticeReady": "AHDClient {version} est prêt",
+  "dock.customizeBars": "Personnaliser la barre inférieure",
 };
