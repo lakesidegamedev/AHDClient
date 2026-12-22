@@ -194,7 +194,7 @@ struct DockStatus: Equatable {
     turnDate = data.turn?.date
     personalLiquid = data.personalHomeLiquid
     homeCurrency = data.homeCurrency
-    if let liquid = data.personalHomeLiquid ?? data.cashOnHand {
+    if let liquid = data.personalHomeLiquid {
       netWorth = liquid + (data.funds ?? 0) + (data.corpNav?.liquidCapital ?? 0)
     }
     // A paused game has no next turn to count to.
