@@ -34,6 +34,19 @@ describe("client preferences", () => {
     localStorage.setItem("ahdclient.settings.v1", '{"openGameOnStart":"no"}');
     expect(readSettings().openGameOnStart).toBe(true);
   });
+  it("keeps auto-hide bars off by default and validates the delay range", () => {
+    expect(readSettings().autoHideBars).toBe(false);
+    expect(readSettings().autoHideDelaySeconds).toBe(4);
+    localStorage.setItem("ahdclient.settings.v1", '{"autoHideBars":true,"autoHideDelaySeconds":12}');
+    expect(readSettings().autoHideBars).toBe(true);
+    expect(readSettings().autoHideDelaySeconds).toBe(12);
+    for (const [stored, expected] of [[0, 4], [1, 1], [60, 60], [61, 4], [3.6, 4], ["10", 4]] as const) {
+      localStorage.setItem("ahdclient.settings.v1", JSON.stringify({ autoHideDelaySeconds: stored }));
+      expect(readSettings().autoHideDelaySeconds).toBe(expected);
+    }
+    localStorage.setItem("ahdclient.settings.v1", '{"autoHideBars":"yes"}');
+    expect(readSettings().autoHideBars).toBe(false);
+  });
   it("turns animations off when the OS asks for reduced motion, unless the player chose", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     expect(readSettings().animations).toBe(false);

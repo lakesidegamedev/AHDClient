@@ -40,6 +40,13 @@ class DockStatus(
   val updatedAt: Long,
   /** The turn that is running now, when the server said. */
   val turnNumber: Int? = null,
+  /** The player's personal liquid cash in the home currency, when the server sent it. */
+  val personalLiquid: Double? = null,
+  /** Personal cash plus campaign funds and corporation cash, for the strip cycle chip. */
+  val netWorth: Double? = null,
+  val homeCurrency: String? = null,
+  /** The server's raw turn date, e.g. "March, Week 2, 1953". */
+  val turnDate: String? = null,
 ) {
   /** True when there is anything worth a strip. */
   val hasStrip: Boolean get() = funds != null || actions != null || nextTurnAt != null || !turnActive
@@ -59,6 +66,10 @@ class DockStatus(
       mail = 2,
       updatedAt = now,
       turnNumber = 214,
+      personalLiquid = 404_400.0,
+      netWorth = 1_240_000.0,
+      homeCurrency = "USD",
+      turnDate = "March, Week 2, 1976",
     )
 
     /** Null for a signed-out player, a player with no character, or no cache. */
@@ -94,9 +105,15 @@ class DockStatus(
       }
 
       val current = double(turn, "current")?.toLong()
-      val title = listOfNotNull(current?.let { Texts.s(R.string.dock_turn_title, it.toInt()) }, turn?.optString("date")?.takeIf { it.isNotBlank() && it != "null" })
+      val turnDate = turn?.optString("date")?.takeIf { it.isNotBlank() && it != "null" }
+      val title = listOfNotNull(current?.let { Texts.s(R.string.dock_turn_title, it.toInt()) }, turnDate)
         .joinToString(" · ").ifEmpty { null }
       val inbox = data.optJSONObject("inbox")
+      val homeCurrency = data.optString("homeCurrency").takeIf { it.isNotBlank() && it != "null" }
+      val personalLiquid = double(data, "personalHomeLiquid")
+      val netWorth = personalLiquid?.let { liquid ->
+        (liquid + (double(data, "funds") ?: 0.0) + (double(corp, "liquidCapital") ?: 0.0)).takeIf { it.isFinite() }
+      }
       return DockStatus(
         nextTurnAt = parseTime(turn?.optString("nextAt")),
         turnActive = turn?.optBoolean("active", true) ?: true,
@@ -110,6 +127,10 @@ class DockStatus(
         mail = (double(inbox, "mail") ?: 0.0).coerceIn(0.0, 99_999.0).toInt(),
         updatedAt = data.optLong("updatedAt", 0L),
         turnNumber = current?.takeIf { it in 1..99_999 }?.toInt(),
+        personalLiquid = personalLiquid,
+        netWorth = netWorth,
+        homeCurrency = homeCurrency,
+        turnDate = turnDate,
       )
     }
 

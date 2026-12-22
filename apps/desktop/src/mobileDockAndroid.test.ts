@@ -207,13 +207,135 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(nav).toContain('onGamePage = mode != "launcher"');
   });
 
-  it("draws the status strip as one line: clock, funds, actions and a chevron", () => {
-    for (const icon of ["CLOCK_ICON", "FUNDS_ICON", "ACTIONS_ICON", "CHEVRON_ICON"]) expect(dock).toContain(`DockModel.${icon}`);
-    expect(dock).toContain("DockFormat.clock(remaining, current.turnActive)");
+  it("draws the Material 3 strip as one line: campaign cash, actions and a cycling liquidity chip", () => {
+    for (const icon of ["FUNDS_ICON", "ACTIONS_ICON", "MARKET_ICON"]) expect(dock).toContain(`DockModel.${icon}`);
+    // The turn clock lives in the top bar, never the bottom strip.
+    expect(dock).not.toContain("DockModel.CLOCK_ICON");
+    expect(dock).not.toContain("DockModel.CHEVRON_ICON");
+    expect(dock).not.toContain("chevron.rotation");
+    expect(dock).not.toContain("strip.setCountdown");
+    expect(dock).toContain("strip.setCycle(current,");
+    expect(dock).toContain("setCycle(next: DockStatus?, showNetWorth: Boolean");
+    expect(dock).toContain("R.string.dock_spoken_liquid");
+    expect(dock).toContain("R.string.dock_spoken_net_worth");
     expect(dock).toContain('it.value.replace(" / ", "/")');
-    expect(dock).toContain("chevron.rotation = value * 180f");
     // No second row any more.
     expect(dock).not.toContain("flowed");
+  });
+
+  it("uses Material 3 tonal surfaces, a pill indicator and one drag pill with no duplicate chevron", () => {
+    expect(dock).toContain("DockM3.dockTop(palette)");
+    expect(dock).toContain("DockM3.dockBottom(palette)");
+    expect(dock).toContain("DockM3.activePill(palette)");
+    expect(dock).not.toContain("GLASS_ALPHA");
+    expect(dock).toContain("class HandleView");
+    expect(dock).toContain("panel.addView(handle");
+    expect(dock).not.toContain("private val chevron = glyph");
+    expect(dock).not.toContain("strip.setProgress");
+    expect(dock).toContain("fun setAutoHidden(hidden: Boolean, animate: Boolean = true)");
+    expect(dock).toContain("if (autoHidden) false else super.dispatchTouchEvent(ev)");
+    expect(dock).toContain("DockM3.withAlpha(palette.text, 0.34f)");
+  });
+
+  it("draws the native Material 3 top bar with title, date, turn ring, search, bell and winter effects", () => {
+    const topbar = android("NativeTopBar.kt");
+    const model = android("DockTopBar.kt");
+    expect(nav).toContain("NativeTopBar(activity, topBarListener, palette)");
+    expect(nav).toContain("var topBar = NativeTopBar");
+    expect(topbar).toContain("DockM3.topBarTop(palette)");
+    expect(topbar).toContain("DockM3.topBarBottom(palette)");
+    expect(topbar).toContain("TurnRingView");
+    expect(topbar).toContain("WinterView");
+    expect(topbar).toContain("SeasonOrbView");
+    expect(topbar).toContain("nextTurn?.seasonActive == true");
+    expect(topbar).toContain("minimumWidth = dp(48)");
+    expect(topbar).toContain("setOnClickListener { listener.onSearch() }");
+    expect(topbar).toContain("setOnClickListener { listener.onNotifications() }");
+    expect(topbar).toContain("ViewCompat.setAccessibilityHeading(title, true)");
+    expect(topbar).toContain("setAutoHidden");
+    expect(model).toContain("season?.optBoolean(\"active\", false)");
+    expect(model).toContain("estimatedTurnDurationMs");
+    expect(model).toContain("processingStartedAt");
+    expect(model).toContain("fun runningClock");
+    expect(model).toContain("fun formatGameDate");
+    expect(model).toContain("fun idleClock");
+    expect(model).toContain("fun withAlpha");
+    expect(nav).toContain("TITLE_BRIDGE");
+    expect(nav).toContain("page-title:");
+    expect(nav).toContain("turn-status:");
+    expect(nav).toContain("ahd:turn-status");
+    expect(nav).toContain("scroll-activity");
+    expect(nav).toContain("CHROME_BRIDGE");
+    expect(nav).toContain("[data-site-navbar]");
+    expect(nav).toContain("data-ahd-native-android-topbar");
+    expect(nav).toContain("function bare(p)");
+    expect(nav).toContain("p==='/login'");
+    expect(nav).not.toContain("AHDClientNativeTopBar");
+  });
+
+  it("customizes the bottom bar with accessible move, remove, add and reset, capped at six", () => {
+    const sheet = android("DockCustomizeSheet.kt");
+    const model = android("DockTopBar.kt");
+    const dockModelSource = android("DockModel.kt");
+    expect(model).toContain("const val MAX_VISIBLE = 6");
+    expect(model).toContain("const val MIN_VISIBLE = 2");
+    expect(model).toContain("fun optionalTabs()");
+    for (const id of ["briefing", "ask", "inbox", "world", "market", "help"]) expect(model).toContain(`DockTab("${id}"`);
+    expect(sheet).toContain("R.string.dock_customize_move_up");
+    expect(sheet).toContain("R.string.dock_customize_move_down");
+    expect(sheet).toContain("R.string.dock_customize_remove");
+    expect(sheet).toContain("R.string.dock_customize_add_link");
+    expect(sheet).toContain("R.string.dock_customize_reset");
+    expect(sheet).toContain("DockCustomize.MIN_VISIBLE");
+    expect(sheet).toContain("DockCustomize.canAdd");
+    expect(sheet).toContain("minimumHeight = dp(52)");
+    expect(dockModelSource).toContain("CUSTOMIZE");
+    expect(dockModelSource).toContain('DockLink("app-customize"');
+    expect(nav).toContain("link.app == AppAction.CUSTOMIZE -> openCustomize()");
+    expect(nav).toContain('tab.app == AppAction.INBOX -> openGame("$site/notifications")');
+    expect(nav).toContain("DockCustomizeSheet(");
+    expect(nav).toContain("prefs.setCustomOrder(clean)");
+    expect(nav).toContain("DockCustomize.visibleTabs(base.tabs, customOrder)");
+    expect(string("dock_customize_bottom")).toBe("Customize bottom bar");
+    for (const name of ["dock_customize_in_bar", "dock_customize_add", "dock_customize_done", "dock_customize_reset", "dock_customize_move_up", "dock_world", "dock_market", "dock_help"]) {
+      expect(string(name).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("honors the shared auto-hide setting from launcher storage and reveals on scroll", () => {
+    const settings = read("settings.ts");
+    const menu = read("SettingsMenu.tsx");
+    const model = android("DockTopBar.kt");
+    expect(settings).toContain("autoHideBars: boolean");
+    expect(settings).toContain("autoHideDelaySeconds: number");
+    expect(settings).toContain("autoHideBars: false");
+    expect(settings).toContain("autoHideDelaySeconds: 4");
+    expect(settings).toContain("AUTO_HIDE_DELAY_MIN");
+    expect(settings).toContain("autoHideDelaySeconds = Math.round(value)");
+    expect(menu).toContain("auto-hide:${settings.autoHideBars ? 1 : 0}:${settings.autoHideDelaySeconds}");
+    expect(menu).toContain("app.ahdDock ?? app.webkit?.messageHandlers?.ahdDock");
+    expect(menu).toContain('t("settings.autoHide")');
+    expect(menu).toContain("AUTO_HIDE_DELAY_MAX");
+    for (const lang of ["en", "de", "es", "fr", "pt"]) {
+      expect(read(`i18n.${lang}.ts`)).toContain('"settings.autoHide":');
+      expect(read(`i18n.${lang}.ts`)).toContain('"settings.autoHideDelay":');
+    }
+    expect(nav).toContain("ahdclient.settings.v1");
+    expect(nav).toContain("AUTO_HIDE_BRIDGE");
+    expect(nav).toContain("auto-hide:");
+    expect(nav).toContain("scroll-activity");
+    expect(nav).toContain("LAUNCHER_ORIGIN");
+    expect(nav).toContain("AutoHideRules.parseMessage(data)");
+    expect(nav).toContain("fun scheduleAutoHide()");
+    expect(nav).toContain("fun showBarsNow()");
+    expect(nav).toContain("topBar.setAutoHidden(true, animate = true)");
+    expect(nav).toContain("dock.setAutoHidden(true, animate = true)");
+    expect(nav).toContain("AutoHideRules.shouldSchedule(autoHideBars, autoHidePageActive, dock.expanded)");
+    expect(nav).toContain("DockPrefs(activity)");
+    expect(model).toContain("object AutoHideRules");
+    expect(model).toContain("fun parseMessage(message: String): Pair<Boolean, Int>?");
+    expect(model).toContain("DEFAULT_DELAY_SECONDS = 4");
+    expect(model).toContain("MAX_DELAY_SECONDS = 60");
   });
 
   it("sends the session and the game's language cookie, and caches per account, language and country", () => {

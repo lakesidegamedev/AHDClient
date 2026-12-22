@@ -38,9 +38,10 @@ describe("mobile native companion safety", () => {
     expect(dock).toContain("reportedHeight = total");
     expect(dock).toContain("DOCK_SIDE_GAP_DP");
     expect(dock).toContain("DOCK_BOTTOM_GAP_DP");
-    expect(dock).toContain("GLASS_ALPHA");
+    expect(dock).toContain("DockM3.dockTop(palette)");
+    expect(dock).toContain("DockM3.dockBottom(palette)");
     expect(dock).toContain("LinearGradient");
-    expect(dock).toContain("elevation = dp(12).toFloat()");
+    expect(dock).toContain("elevation = dp(10).toFloat()");
     expect(dock).toContain("return 0");
     expect(nav).toContain("document.documentElement.style.setProperty('--native-dock-height'");
     expect(nav).toContain("if (dock.parent == null) return 0");

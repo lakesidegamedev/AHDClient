@@ -6,7 +6,6 @@ import { AutostartControl, StorageControls } from "./DesktopControls.js";
 import { defaultLanguage, LanguageProvider, useT } from "./i18n.js";
 import { invoke } from "@tauri-apps/api/core";
 import { AUTOSAVE_CHOICES, AUTO_HIDE_DELAY_MAX, AUTO_HIDE_DELAY_MIN, UI_SCALE_CHOICES, defaultSettingsFor } from "./settings.js";
-import { platform } from "./platform.js";
 import type { ClientSettings } from "./settings.js";
 import { TrayControl } from "./TrayControl.js";
 import { TurnReminderControl } from "./TurnReminderControl.js";
@@ -59,13 +58,16 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
   const set = (patch: Partial<ClientSettings>) => onChange({ ...settings, ...patch });
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetError, setResetError] = useState(false);
-  const isIosApp = mobile && platform === "ios";
   useEffect(() => {
-    if (platform !== "ios") return;
+    if (!mobile) return;
     type DockBridge = { postMessage?: (body: string) => void };
-    const bridge = (window as Window & { webkit?: { messageHandlers?: { ahdDock?: DockBridge } } }).webkit?.messageHandlers?.ahdDock;
+    const app = window as Window & {
+      ahdDock?: DockBridge;
+      webkit?: { messageHandlers?: { ahdDock?: DockBridge } };
+    };
+    const bridge = app.ahdDock ?? app.webkit?.messageHandlers?.ahdDock;
     bridge?.postMessage?.(`auto-hide:${settings.autoHideBars ? 1 : 0}:${settings.autoHideDelaySeconds}`);
-  }, [settings.autoHideBars, settings.autoHideDelaySeconds]);
+  }, [mobile, settings.autoHideBars, settings.autoHideDelaySeconds]);
   // Bumped by a reset so rows that read the system (tray, start on sign-in) read it again.
   const [generation, setGeneration] = useState(0);
   async function reset() {
@@ -118,7 +120,7 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
                 onChange={(openGameOnStart) => set({ openGameOnStart })}
               />
             )}
-            {isIosApp && (
+            {mobile && (
               <>
                 <Toggle
                   title={t("settings.autoHide")}

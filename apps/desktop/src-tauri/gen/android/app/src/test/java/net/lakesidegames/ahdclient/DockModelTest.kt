@@ -35,8 +35,8 @@ class DockModelTest {
   @Test fun moreSheetStartsWithTheAppSection() {
     val sections = DockModel.fixture().sheets.getValue("more").sections
     assertEquals("app", sections[0].id)
-    assertEquals(listOf("Briefing", "Ask", "Phone alerts", "App settings", "Game home"), sections[0].links.map { it.label })
-    assertEquals(listOf(AppAction.BRIEFING, AppAction.ASK, AppAction.ALERTS, AppAction.SETTINGS, AppAction.LAUNCHER), sections[0].links.map { it.app })
+    assertEquals(listOf("Briefing", "Ask", "Phone alerts", "App settings", "Customize bottom bar", "Game home"), sections[0].links.map { it.label })
+    assertEquals(listOf(AppAction.BRIEFING, AppAction.ASK, AppAction.ALERTS, AppAction.SETTINGS, AppAction.CUSTOMIZE, AppAction.LAUNCHER), sections[0].links.map { it.app })
     assertEquals("help:community", sections[1].id)
   }
 

@@ -58,7 +58,7 @@ data class DockPalette(
 }
 
 /** Things only the app can do, so only app-built menu rows carry one. */
-enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE }
+enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE }
 
 data class DockLink(
   val id: String,
@@ -279,6 +279,9 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
     val ACTIONS_ICON = grid("00000111000", "00001110000", "00011100000", "00111000000", "01111111100", "00000111000", "00001110000", "00011100000", "00111000000", "01110000000", "00000000000")
     val UPDATE_ICON = grid("00000100000", "00001110000", "00011111000", "00111111100", "00001110000", "00001110000", "00001110000", "00000000000", "01111111110", "00000000000", "00000000000")
     val CHEVRON_ICON = grid("00000000000", "00000000000", "00000000000", "00000100000", "00001010000", "00010001000", "00100000100", "01000000010", "00000000000", "00000000000", "00000000000")
+    val WORLD_ICON = grid("00011111000", "00100000100", "01001100110", "01001000010", "11111111111", "01001000010", "01001100110", "01000000010", "00100000100", "00011111000", "00000000000")
+    val MARKET_ICON = grid("00000000000", "00000000110", "00000001110", "00000011010", "00000110010", "00001100010", "00011000010", "01110000010", "01100000000", "11111111110", "00000000000")
+    val HELP_ICON = grid("00011111000", "00100000100", "01001110010", "01010001010", "01000001010", "01000010010", "01000110010", "01000000010", "00100000100", "00011111000", "00000000000")
 
     private fun grid(vararg rows: String) = PixelIcon(rows.toList())
 
@@ -289,6 +292,7 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
       if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_phone_alerts), null, ALERTS_ICON, AppAction.ALERTS))
       val settingsLabel = if (fromGame) R.string.dock_app_settings else R.string.dock_settings
       links.add(DockLink("app-settings", Texts.s(settingsLabel), null, SETTINGS_ICON, AppAction.SETTINGS))
+      if (fromGame) links.add(DockLink("app-customize", Texts.s(R.string.dock_customize_bottom), null, MORE_ICON, AppAction.CUSTOMIZE))
       if (update != null) links.add(DockLink("app-update", Texts.s(R.string.dock_update, update), null, UPDATE_ICON, AppAction.UPDATE))
       if (fromGame || signedIn) links.add(DockLink("app-launcher", Texts.s(R.string.dock_launcher), null, LAUNCHER_ICON, AppAction.LAUNCHER))
       return DockSection(APP_SECTION_ID, if (fromGame) APP_SECTION_TITLE else "", links)
