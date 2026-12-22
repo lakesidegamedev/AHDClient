@@ -48,8 +48,10 @@ data class TopBarTurnStatus(
 ) {
   companion object {
     fun parse(json: String, now: Long = System.currentTimeMillis()): TopBarTurnStatus? =
-      CompanionSafety.get("top bar turn status", null as TopBarTurnStatus?) {
+      try {
         parse(JSONObject(json), now)
+      } catch (_: Exception) {
+        null
       }
 
     fun parse(raw: JSONObject, now: Long = System.currentTimeMillis()): TopBarTurnStatus {
@@ -279,9 +281,11 @@ object DockCustomOrderCodec {
 
   fun decode(raw: String?): List<String>? {
     if (raw.isNullOrBlank()) return null
-    val array = CompanionSafety.get("dock custom order read", null as org.json.JSONArray?) {
+    val array = try {
       org.json.JSONArray(raw)
-    } ?: return null
+    } catch (_: Exception) {
+      return null
+    }
     val out = ArrayList<String>()
     for (index in 0 until array.length()) {
       val id = DockModel.id(array.optString(index)) ?: continue
