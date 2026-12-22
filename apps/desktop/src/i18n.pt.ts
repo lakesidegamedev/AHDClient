@@ -27,6 +27,10 @@ export const PT: Record<keyof typeof EN, string> = {
   "settings.autostart": "Iniciar ao iniciar sessão",
   "settings.autostartDetail": "Abre o AHDClient quando inicia sessão no computador. Desativado por predefinição.",
   "settings.autostartError": "Não foi possível alterar esta definição. Tente novamente.",
+  "settings.autoHide": "Ocultar barras automaticamente",
+  "settings.autoHideDetail": "Oculta a barra superior e a dock inferior após inatividade nas páginas do jogo.",
+  "settings.autoHideDelay": "Ocultar após (segundos)",
+  "settings.autoHideDelayDetail": "As barras reaparecem ao deslizar para cima ou para baixo e voltam a ocultar-se após estes segundos.",
   "settings.openGame": "Abrir diretamente no jogo",
   "settings.openGameDetail": "Ignora o iniciador quando tem sessão iniciada. Desativado: abre primeiro o iniciador.",
   "settings.separateWindow": "Janela de jogo separada",
@@ -526,4 +530,5 @@ export const PT: Record<keyof typeof EN, string> = {
   "update.noticeInstalling": "A instalar atualização",
   "update.noticeDownloading": "A transferir o AHDClient {version}",
   "update.noticeReady": "O AHDClient {version} está pronto",
+  "dock.customizeBars": "Personalizar barra inferior",
 };

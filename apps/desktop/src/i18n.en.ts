@@ -25,6 +25,10 @@ export const EN = {
   "settings.autostart": "Start when I sign in",
   "settings.autostartDetail": "Opens AHDClient when you sign in to your computer. Off by default.",
   "settings.autostartError": "Could not change this setting. Please try again.",
+  "settings.autoHide": "Auto-hide bars",
+  "settings.autoHideDetail": "Hide the top bar and bottom dock after inactivity on game pages.",
+  "settings.autoHideDelay": "Hide after (seconds)",
+  "settings.autoHideDelayDetail": "Bars reappear when you scroll up or down, then fade away again after this many seconds.",
   "settings.openGame": "Open straight into the game",
   "settings.openGameDetail": "Skips the launcher when you are signed in. Off: the launcher opens first.",
   "settings.separateWindow": "Separate gameplay window",
@@ -524,4 +528,6 @@ export const EN = {
   "update.noticeInstalling": "Installing update",
   "update.noticeDownloading": "Downloading AHDClient {version}",
   "update.noticeReady": "AHDClient {version} is ready",
+  "dock.customizeBars": "Customize bottom bar",
 } as const;
+

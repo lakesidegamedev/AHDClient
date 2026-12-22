@@ -15,6 +15,10 @@ export interface ClientSettings {
   uiScale: number;
   /** Phones: skip the launcher and open the game when signed in. */
   openGameOnStart: boolean;
+  /** iOS phones: let the top bar and bottom dock hide after inactivity. */
+  autoHideBars: boolean;
+  /** Seconds the bars stay visible after a scroll before hiding again (1-60). */
+  autoHideDelaySeconds: number;
 }
 
 /** What Settings offers; the game accepts any whole number up to 100. */
@@ -30,7 +34,11 @@ export const DEFAULT_SETTINGS: ClientSettings = {
   autoInstallUpdates: false,
   uiScale: 100,
   openGameOnStart: true,
+  autoHideBars: false,
+  autoHideDelaySeconds: 4,
 };
+export const AUTO_HIDE_DELAY_MIN = 1;
+export const AUTO_HIDE_DELAY_MAX = 60;
 const KEY = "ahdclient.settings.v1";
 /** The OS "reduce motion" choice; a player who never touched the toggle gets it. */
 function prefersReducedMotion(): boolean {
@@ -53,6 +61,9 @@ export function readSettings(): ClientSettings {
           result.autosaveEvery = value;
       } else if (key === "uiScale") {
         if (UI_SCALE_CHOICES.some((n) => n === value)) result.uiScale = value as number;
+      } else if (key === "autoHideDelaySeconds") {
+        if (typeof value === "number" && Number.isFinite(value) && value >= AUTO_HIDE_DELAY_MIN && value <= AUTO_HIDE_DELAY_MAX)
+          result.autoHideDelaySeconds = Math.round(value);
       } else if (typeof value === "boolean") result[key] = value as never;
     }
     return result;

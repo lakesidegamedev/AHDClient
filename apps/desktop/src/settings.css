@@ -186,6 +186,7 @@ html[data-animations="off"] .client-toolbar-spinner { animation: none; }
 .client-settings-row strong { font-size: 14px; font-weight: 600; }
 .client-settings-row small { font-size: 12px; }
 .client-settings-row select { flex: none; min-width: 120px; }
+.client-settings-row input.client-auto-hide-delay { flex: none; width: 72px; height: 36px; padding: 6px 8px; border: 1px solid #505466; border-radius: 8px; background: #171925; color: #f5f5fa; font: inherit; text-align: center; }
 .client-settings-section .client-push-control { display: grid; gap: 8px; }
 .client-settings-section .client-push-control .client-support-control { margin: 0; }
 .client-settings-section .client-push-status { margin: 0 4px; }
