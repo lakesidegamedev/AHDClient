@@ -59,7 +59,7 @@ final class DockModel: ObservableObject {
   @Published var menuLocale = "en"
   var menuGerman: Bool { menuLocale == "de" }
   @Published private(set) var layout: DockLayout?
-  @Published private(set) var tabs: [DockTab] = DockTabs.fallback
+  @Published var tabs: [DockTab] = DockTabs.fallback
   @Published var signedIn = false
   @Published var customizing = false
   @Published var showsTopBar = false
