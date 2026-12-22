@@ -61,6 +61,16 @@ final class DockModel: ObservableObject {
   @Published private(set) var layout: DockLayout?
   @Published private(set) var tabs: [DockTab] = DockTabs.fallback
   @Published var signedIn = false
+  @Published var customizing = false
+  @Published var showsTopBar = false
+  @Published var pageTitle = "A House Divided"
+  @Published var gameDateLabel: String?
+  @Published var seasonActive = false
+  @Published var turnProcessing = false
+  @Published var turnEstimateMs: Double?
+  @Published var processingStartedAt: Date?
+  @Published var processingProgress: Double?
+  var customOrder: [String]? = UserDefaults.standard.stringArray(forKey: "ahdDockCustomOrderV1")
   /// The tab the current page belongs to.
   @Published var selectedID: String?
   /// Unread inbox count; zero hides it. Shown on More.
@@ -126,7 +136,7 @@ final class DockModel: ObservableObject {
   func setLayout(_ value: DockLayout?) {
     guard value != layout else { return }
     layout = value
-    tabs = DockTabs.tabs(for: value)
+    applyCustomTabs()
     // A sheet that no longer exists must not stay open.
     if expanded, case .sheet(let key) = panel, !tabs.contains(where: { $0.kind == .sheet(key) }) { close(animated: false) }
   }

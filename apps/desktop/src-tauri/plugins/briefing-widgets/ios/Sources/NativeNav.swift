@@ -49,6 +49,8 @@ final class NativeNavController: NSObject {
   private let messages = DockMessageHandler()
   private var slotConstraint: NSLayoutConstraint?
   private var hosting: UIHostingController<DockView>?
+  private var topHosting: UIHostingController<DockTopBar>?
+  private var topBarVisible = false
   private var cancellables = Set<AnyCancellable>()
   private var onInboxPage = false
   /// The signed-in session's fingerprint; nil signed out. Keys the layout cache.
@@ -133,6 +135,24 @@ final class NativeNavController: NSObject {
     container.addSubview(hosting.view)
     if let owner { hosting.didMove(toParent: owner) }
     self.hosting = hosting
+
+    // Native glass top bar: page title, in-game week/month/year, turn clock or
+    // depleting countdown ring, search and notifications.
+    let top = UIHostingController(rootView: DockTopBar(model: model))
+    top.view.backgroundColor = .clear
+    top.view.translatesAutoresizingMaskIntoConstraints = false
+    top.overrideUserInterfaceStyle = model.palette.appearance
+    top.view.isHidden = true
+    if let owner { owner.addChild(top) }
+    host.addSubview(top.view)
+    if let owner { top.didMove(toParent: owner) }
+    self.topHosting = top
+    NSLayoutConstraint.activate([
+      top.view.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 6),
+      top.view.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 10),
+      top.view.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -10),
+      top.view.heightAnchor.constraint(equalToConstant: 56),
+    ])
 
     // The page fills the host behind the floating dock.
     NSLayoutConstraint.activate([
@@ -361,10 +381,47 @@ final class NativeNavController: NSObject {
         window.addEventListener('ahd:turn-complete', function () {
           try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage('turn-complete'); } catch (e) {}
         });
+        window.addEventListener('ahd:turn-status', function (event) {
+          try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage('turn-status:' + JSON.stringify(event.detail || {})); } catch (e) {}
+        });
       })();
       """
     controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     webView.evaluateJavaScript(script + "window.dispatchEvent(new Event('ahd:dock-ready'));", completionHandler: nil)
+    let titleScript = """
+      (function () {
+        if (window.__ahdDockTitle) return;
+        window.__ahdDockTitle = true;
+        var last = "";
+        var scheduled = false;
+        function report() {
+          scheduled = false;
+          var title = (document.title || "").split("|")[0].trim();
+          var heading = document.querySelector("h1");
+          if (heading && heading.textContent && heading.textContent.trim()) title = heading.textContent.trim();
+          if (!title || title === last) return;
+          last = title;
+          try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage("page-title:" + title); } catch (e) {}
+        }
+        function queue() {
+          if (scheduled) return;
+          scheduled = true;
+          requestAnimationFrame(report);
+        }
+        report();
+        window.addEventListener("popstate", queue);
+        window.addEventListener("hashchange", queue);
+        setTimeout(report, 300);
+        setTimeout(report, 1200);
+        if (document.body) {
+          new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, characterData: true });
+        } else {
+          document.addEventListener("DOMContentLoaded", queue, { once: true });
+        }
+      })();
+      """
+    controller.addUserScript(WKUserScript(source: titleScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+    webView.evaluateJavaScript(titleScript, completionHandler: nil)
   }
 
   /// Hides the duplicate web Ask Keir floating button inside the mobile shell
@@ -556,6 +613,9 @@ final class NativeNavController: NSObject {
   fileprivate func turnCompleted() {
     guard Date().timeIntervalSince(lastTurnSignal) > 4 else { return }
     lastTurnSignal = Date()
+    model.turnProcessing = false
+    model.processingStartedAt = nil
+    model.processingProgress = nil
     turnHaptic.notificationOccurred(.success)
     refreshStatus(maxAge: 3)
     // The clock can lag the turn by a moment; look once more.
@@ -778,6 +838,7 @@ final class NativeNavController: NSObject {
     guard next != model.palette else { return }
     model.palette = next
     hosting?.overrideUserInterfaceStyle = next.appearance
+    topHosting?.overrideUserInterfaceStyle = next.appearance
     host?.overrideUserInterfaceStyle = next.appearance
     if let webView {
       webView.overrideUserInterfaceStyle = next.appearance
@@ -795,6 +856,7 @@ final class NativeNavController: NSObject {
     let isGame = url.scheme == "https"
     if !isGame { applyPalette(.standard) }
     let path = DockTabs.path(url)
+    setTopBarVisible(isGame && !Self.bareGamePaths.contains(path))
     let inbox = isGame && path == "/notifications"
     if isGame && !inbox {
       lastGameURL = url
@@ -924,6 +986,59 @@ final class NativeNavController: NSObject {
 
   /// Never blocks the UI: BriefingStore answers from its saved copy when the
   /// network is slow or down, and nothing here waits on it.
+  private func setTopBarVisible(_ visible: Bool) {
+    guard visible != topBarVisible || model.showsTopBar != visible else { return }
+    topBarVisible = visible
+    model.showsTopBar = visible
+    topHosting?.view.isHidden = !visible
+    let inset: CGFloat = visible ? 64 : 0
+    webView?.scrollView.contentInset.top = inset
+    webView?.scrollView.verticalScrollIndicatorInsets.top = inset
+  }
+
+  fileprivate func pageTitleChanged(_ title: String) {
+    let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !clean.isEmpty else { return }
+    let bounded = String(clean.prefix(64))
+    DispatchQueue.main.async { [weak self] in self?.model.pageTitle = bounded }
+  }
+
+  fileprivate func turnStatusChanged(_ payload: String) {
+    guard let data = payload.data(using: .utf8),
+      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+    let processing = object["isProcessing"] as? Bool ?? false
+    let estimate = (object["estimatedTurnDurationMs"] as? NSNumber)?.doubleValue
+    let progress = (object["processingProgress"] as? NSNumber)?.doubleValue
+    let startedText = object["processingStartedAt"] as? String
+    var started = Date()
+    if let startedText {
+      let precise = ISO8601DateFormatter()
+      precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+      started = precise.date(from: startedText) ?? ISO8601DateFormatter().date(from: startedText) ?? Date()
+    }
+    let season = object["season"] as? [String: Any]
+    let seasonActive = season?["active"] as? Bool ?? false
+    let gameDate = object["gameDate"] as? [String: Any]
+    let gameDateLabel = gameDate?["label"] as? String
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      self.model.seasonActive = seasonActive
+      if let gameDateLabel, !gameDateLabel.isEmpty { self.model.gameDateLabel = gameDateLabel }
+      self.model.turnEstimateMs = estimate
+      self.model.processingProgress = progress
+      if processing {
+        if !self.model.turnProcessing || self.model.processingStartedAt == nil {
+          self.model.processingStartedAt = started
+        }
+        self.model.turnProcessing = true
+      } else {
+        self.model.turnProcessing = false
+        self.model.processingStartedAt = nil
+        self.model.processingProgress = nil
+      }
+    }
+  }
+
   private func refreshStatus(maxAge: TimeInterval = 60) {
     guard preview == nil else { return }
     BriefingStore.refresh(maxAge: maxAge) { [weak self] saved in self?.apply(saved) }
@@ -1194,6 +1309,10 @@ private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
       if allowed { controller?.openSupport() }
     } else if body == "turn-complete", let host = url.host, NativeNavController.gameHosts.contains(host) {
       controller?.turnCompleted()
+    } else if body.hasPrefix("page-title:"), let host = url.host, NativeNavController.gameHosts.contains(host) {
+      controller?.pageTitleChanged(String(body.dropFirst("page-title:".count)))
+    } else if body.hasPrefix("turn-status:"), let host = url.host, NativeNavController.gameHosts.contains(host) {
+      controller?.turnStatusChanged(String(body.dropFirst("turn-status:".count)))
     }
   }
 }
