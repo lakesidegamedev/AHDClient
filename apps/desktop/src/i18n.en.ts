@@ -528,4 +528,6 @@ export const EN = {
   "update.noticeInstalling": "Installing update",
   "update.noticeDownloading": "Downloading AHDClient {version}",
   "update.noticeReady": "AHDClient {version} is ready",
+  "dock.customizeBars": "Customize bottom bar",
 } as const;
+

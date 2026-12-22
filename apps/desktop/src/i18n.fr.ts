@@ -530,4 +530,5 @@ export const FR: Record<keyof typeof EN, string> = {
   "update.noticeInstalling": "Installation de la mise à jour",
   "update.noticeDownloading": "Téléchargement d'AHDClient {version}",
   "update.noticeReady": "AHDClient {version} est prêt",
+  "dock.customizeBars": "Personnaliser la barre inférieure",
 };

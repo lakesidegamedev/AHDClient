@@ -206,11 +206,15 @@ final class NativeNavController: NSObject {
     // reach, and the panel's title is announced as it opens.
     model.$expanded.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] open in
       guard let self else { return }
+      if open { self.model.showBarsNow() } else { self.model.scheduleAutoHide() }
       if open { self.openHaptic.impactOccurred() } else { self.closeHaptic.impactOccurred() }
       self.openHaptic.prepare()
       self.closeHaptic.prepare()
       self.container?.accessibilityViewIsModal = open
       if open { UIAccessibility.post(notification: .screenChanged, argument: self.model.title(of: self.model.panel)) }
+    }.store(in: &cancellables)
+    model.$barsHidden.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] hidden in
+      self?.applyBarsHidden(hidden)
     }.store(in: &cancellables)
     model.$panel.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] panel in
       guard let self, self.model.expanded else { return }
@@ -384,6 +388,12 @@ final class NativeNavController: NSObject {
         window.addEventListener('ahd:turn-status', function (event) {
           try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage('turn-status:' + JSON.stringify(event.detail || {})); } catch (e) {}
         });
+        window.addEventListener('scroll', function () {
+          var now = Date.now();
+          if (now - (window.__ahdLastScrollPost || 0) < 80) return;
+          window.__ahdLastScrollPost = now;
+          try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage('scroll-activity'); } catch (e) {}
+        }, true);
       })();
       """
     controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -987,14 +997,43 @@ final class NativeNavController: NSObject {
   /// Never blocks the UI: BriefingStore answers from its saved copy when the
   /// network is slow or down, and nothing here waits on it.
   private func setTopBarVisible(_ visible: Bool) {
+    model.setAutoHidePageActive(visible)
     guard visible != topBarVisible || model.showsTopBar != visible else { return }
     topBarVisible = visible
     model.showsTopBar = visible
     topHosting?.view.isHidden = !visible
+    applyBarsHidden(model.barsHidden, animated: false)
     // The site reserves the top space for the native bar with CSS padding
     // (data-native-topbar), so the webview itself needs no top inset here.
     webView?.scrollView.contentInset.top = 0
     webView?.scrollView.verticalScrollIndicatorInsets.top = 0
+  }
+
+  private func applyBarsHidden(_ hidden: Bool, animated: Bool = true) {
+    guard let view = topHosting?.view else { return }
+    let offset: CGFloat = hidden ? -((host?.safeAreaInsets.top ?? 0) + 92) : 0
+    let changes = {
+      view.transform = CGAffineTransform(translationX: 0, y: offset)
+      view.alpha = hidden ? 0 : 1
+      view.isUserInteractionEnabled = !hidden
+    }
+    if animated && !model.reduceMotion {
+      UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .curveEaseOut], animations: changes)
+    } else {
+      changes()
+    }
+  }
+
+  fileprivate func autoHideChanged(enabled: Bool, seconds: Double) {
+    DispatchQueue.main.async { [weak self] in
+      self?.model.configureAutoHide(enabled: enabled, seconds: seconds)
+    }
+  }
+
+  fileprivate func scrollActivity() {
+    DispatchQueue.main.async { [weak self] in
+      self?.model.noteScrollActivity()
+    }
   }
 
   fileprivate func pageTitleChanged(_ title: String) {
@@ -1294,6 +1333,15 @@ private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
       let url = message.frameInfo.request.url else { return }
     if body == "launcher-moved", url.scheme == "tauri", url.host == "localhost" {
       controller?.launcherMoved()
+    } else if body.hasPrefix("auto-hide:") {
+      let allowed = (url.scheme == "tauri" && url.host == "localhost") ||
+        (url.scheme == "https" && (url.port == nil || url.port == 443) && url.host.map { NativeNavController.gameHosts.contains($0) } == true)
+      let parts = body.split(separator: ":")
+      if allowed, parts.count >= 3 {
+        controller?.autoHideChanged(enabled: parts[1] == "1", seconds: Double(parts[2]) ?? 4)
+      }
+    } else if body == "scroll-activity", let host = url.host, NativeNavController.gameHosts.contains(host) {
+      controller?.scrollActivity()
     } else if url.scheme == "https", url.port == nil || url.port == 443,
               let host = url.host, NativeNavController.gameHosts.contains(host),
               let palette = DockPalette(body) {

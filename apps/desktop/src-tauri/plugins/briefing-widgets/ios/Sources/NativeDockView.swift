@@ -56,10 +56,12 @@ struct DockView: View {
           .padding(.bottom, pad)
           // With the keyboard or a web modal up the dock steps aside so modal
           // actions at the bottom of the screen stay visible and tappable.
-          .opacity(model.isHidden ? 0 : 1)
-          .allowsHitTesting(!model.isHidden)
-          .accessibilityHidden(model.isHidden)
+          .opacity(model.isHidden || model.barsHidden ? 0 : 1)
+          .allowsHitTesting(!model.isHidden && !model.barsHidden)
+          .accessibilityHidden(model.isHidden || model.barsHidden)
+          .offset(y: model.barsHidden ? 140 : 0)
           .animation(model.reduceMotion ? .easeInOut(duration: 0.15) : .easeOut(duration: 0.18), value: model.isHidden)
+          .animation(model.reduceMotion ? .easeInOut(duration: 0.2) : .easeOut(duration: 0.25), value: model.barsHidden)
           .animation(model.reduceMotion ? .easeInOut(duration: 0.15) : .easeOut(duration: 0.22), value: pad)
       }
       .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
@@ -424,6 +426,11 @@ struct DockSheetContent: View {
     case ("fr", "alerts"): return "Alertes du téléphone"
     case ("pt", "alerts"): return "Alertas do telefone"
     case (_, "alerts"): return "Phone alerts"
+    case ("de", "customizeBars"): return "Untere Leiste anpassen"
+    case ("es", "customizeBars"): return "Personalizar barra inferior"
+    case ("fr", "customizeBars"): return "Personnaliser la barre inférieure"
+    case ("pt", "customizeBars"): return "Personalizar barra inferior"
+    case (_, "customizeBars"): return "Customize bottom bar"
     case ("de", "appSettings"): return "App-Einstellungen"
     case ("es", "appSettings"): return "Ajustes de la app"
     case ("fr", "appSettings"): return "Paramètres de l'app"
@@ -451,6 +458,12 @@ struct DockSheetContent: View {
     if model.signedIn { appRow(.alerts, DockAppIcons.alerts, localizedAppLabel("alerts")) }
     let label = model.usingGameTabs ? localizedAppLabel("appSettings") : localizedAppLabel("settings")
     appRow(.settings, DockAppIcons.settings, label)
+    if model.usingGameTabs {
+      DockSheetRow(label: localizedAppLabel("customizeBars"), icon: DockAppIcons.more, count: 0, external: false) {
+        model.close()
+        model.beginCustomization()
+      }
+    }
   }
 
   var body: some View {
@@ -473,13 +486,6 @@ struct DockSheetContent: View {
         ForEach(Array(section.links.enumerated()), id: \.element.id) { index, link in
           DockSheetRow(label: link.label, icon: link.icon, count: link.badge, external: link.external) { model.openLink(link) }
           if index < section.links.count - 1 { divider }
-        }
-      }
-      if isMore && model.usingGameTabs {
-        divider
-        DockSheetRow(label: "Customize bottom bar", icon: nil, count: 0, external: false) {
-          model.close()
-          model.beginCustomization()
         }
       }
       if isMore && (model.signedIn || model.usingGameTabs) {

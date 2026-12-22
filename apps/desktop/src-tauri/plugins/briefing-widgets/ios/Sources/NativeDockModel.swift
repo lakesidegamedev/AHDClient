@@ -71,6 +71,15 @@ final class DockModel: ObservableObject {
   @Published var processingStartedAt: Date?
   @Published var processingProgress: Double?
   var customOrder: [String]? = UserDefaults.standard.stringArray(forKey: "ahdDockCustomOrderV1")
+  /// Auto-hide keeps the page clear; bars return on scroll and leave after a delay.
+  @Published var barsHidden = false
+  @Published var autoHideBars = UserDefaults.standard.bool(forKey: "ahdDockAutoHideBars")
+  var autoHideDelay: TimeInterval = {
+    let stored = UserDefaults.standard.double(forKey: "ahdDockAutoHideDelaySeconds")
+    return stored > 0 ? min(60, max(1, stored)) : 4
+  }()
+  var autoHidePageActive = false
+  var autoHideWork: DispatchWorkItem?
   /// The tab the current page belongs to.
   @Published var selectedID: String?
   /// Unread inbox count; zero hides it. Shown on More.

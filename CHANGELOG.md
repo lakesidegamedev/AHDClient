@@ -4,13 +4,17 @@
 
 ### Player notes
 
-- Limited the customizable bottom bar to six links so added links stay on screen; if you already saved more, the first six stay and the rest are available to add after removing one.
-- Page content now clears the native top bar correctly through site padding, without double top spacing on iOS.
+- Android now has the Material 3 native shell: tonal top bar with page title, in-game date, turn clock / depleting countdown ring, search, notifications, and server-gated seasonal effects, plus the Material 3 bottom dock, cash / actions / Liquid cash ↔ Net worth strip, inline customization (up to 6 links) and auto-hide support.
+- New **Auto-hide bars** setting for phones (1–60 second custom delay): scrolling up or down brings the top bar and bottom dock back, then they slide/fade away after the timeout.
+- Bottom bar customization now lives in More → App settings section on both platforms; iOS caps the bar at six links so added links cannot spill off screen.
+- Website turn processing no longer shows a blocking popup: the StatusBar Processing pill shows the depleting ring and estimate inline. The page content also clears the native top bar.
 
 ### Developer notes
 
-- iOS `NativeDockTopBar.swift`: caps customizable order at six tabs, blocks adding past the cap, trims old oversized saved orders, and explains the limit in the customize sheet.
-- iOS `NativeNav.swift`: removes the webview content inset for the native top bar and lets the site's `data-native-topbar` main padding own the clearance.
+- Android `NativeTopBar.kt`, `DockTopBar.kt`, `NativeDock.kt`, `NativeNav.kt`, `DockCustomizeSheet.kt`, `DockModel.kt`, `DockStatus.kt` and Android string resources: Material 3 top bar/dock, server season/turn estimate ring, customization sheet capped at 6, scroll auto-hide, page-title/turn-status/scroll bridge messages.
+- iOS `NativeDockAutoHide.swift`, `NativeDockModel.swift`, `NativeDockView.swift`, `NativeNav.swift`: persisted auto-hide + delay, scroll activity reveal, slide/fade hide, customization entry moved into More App section.
+- Shared `settings.ts`, `SettingsMenu.tsx`, `settings.css`, client i18n: `autoHideBars` / `autoHideDelaySeconds` with mobile bridge; test updates.
+- AHDGame site: inline StatusBar processing ring and removal of blocking TurnProgressToast; iOS 2.13+ navbar gate and main top padding from previous promotion.
 
 ## [2.13.0] - 2026-12-22
 

@@ -522,4 +522,5 @@ export const DE: Record<keyof typeof EN, string> = {
   "update.noticeInstalling": "Update wird installiert",
   "update.noticeDownloading": "AHDClient {version} wird geladen",
   "update.noticeReady": "AHDClient {version} ist bereit",
+  "dock.customizeBars": "Untere Leiste anpassen",
 };
