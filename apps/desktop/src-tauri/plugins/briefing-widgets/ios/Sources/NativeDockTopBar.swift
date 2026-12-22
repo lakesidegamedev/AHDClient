@@ -105,7 +105,7 @@ struct DockCustomizeView: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    NavigationStack {
+    NavigationView {
       List {
         Section("Bottom bar") {
           ForEach(Array(model.customizableTabs.enumerated()), id: \.element.id) { index, tab in
