@@ -23,7 +23,7 @@ on:
         required: false
         default: macos-latest
         type: choice
-        options: [macos-latest, macos-15-intel]
+        options: [macos-latest, macos-15-intel, macos-26]
       expedited:
         description: Skip redundant pre-checks on a TestFlight dispatch (goes straight to build and upload)
         required: false
