@@ -92,8 +92,24 @@ class DockStatusTest {
 
   @Test fun spokenFundsSayWhichWayTheyMoved() {
     val status = DockStatus.from(snapshot())!!
-    assertEquals("Campaign funds 1.3 million USD, up 41.5 thousand USD", status.funds?.spoken)
+    assertEquals("Campaign cash 1.3 million USD, up 41.5 thousand USD", status.funds?.spoken)
     assertEquals("Corporate cash 8.4 million EUR, down 120 thousand EUR", status.corpCash?.spoken)
+  }
+
+  @Test fun liquidAndNetWorthFeedTheStripCycle() {
+    val status = DockStatus.from(JSONObject("""{"status":"ready","name":"A","funds":1284000,"personalHomeLiquid":404400,"homeCurrency":"USD",
+      "corpNav":{"sequentialId":9,"liquidCapital":8420000,"liquidCurrencyCode":"EUR"}}"""))!!
+    assertEquals(404_400.0, status.personalLiquid!!, 0.001)
+    assertEquals(10_108_400.0, status.netWorth!!, 0.001)
+    assertEquals("USD", status.homeCurrency)
+    val withoutNet = DockStatus.from(snapshot())!!
+    assertNull(withoutNet.personalLiquid)
+    assertNull(withoutNet.netWorth)
+  }
+
+  @Test fun turnDateIsKeptQuietForTheTopBar() {
+    val status = DockStatus.from(snapshot())!!
+    assertEquals("March 1976", status.turnDate)
   }
 
   @Test fun signedOutAndNoCharacterShowNothing() {

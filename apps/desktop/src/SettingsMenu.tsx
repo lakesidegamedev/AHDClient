@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import desktopPackage from "../package.json";
 import { GameVersionSetting } from "./GameVersionBar.js";
 import { PushControl } from "./PushControl.js";
 import { AutostartControl, StorageControls } from "./DesktopControls.js";
 import { defaultLanguage, LanguageProvider, useT } from "./i18n.js";
 import { invoke } from "@tauri-apps/api/core";
-import { AUTOSAVE_CHOICES, UI_SCALE_CHOICES, defaultSettingsFor } from "./settings.js";
+import { AUTOSAVE_CHOICES, AUTO_HIDE_DELAY_MAX, AUTO_HIDE_DELAY_MIN, UI_SCALE_CHOICES, defaultSettingsFor } from "./settings.js";
 import type { ClientSettings } from "./settings.js";
 import { TrayControl } from "./TrayControl.js";
 import { TurnReminderControl } from "./TurnReminderControl.js";
@@ -58,6 +58,16 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
   const set = (patch: Partial<ClientSettings>) => onChange({ ...settings, ...patch });
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetError, setResetError] = useState(false);
+  useEffect(() => {
+    if (!mobile) return;
+    type DockBridge = { postMessage?: (body: string) => void };
+    const app = window as Window & {
+      ahdDock?: DockBridge;
+      webkit?: { messageHandlers?: { ahdDock?: DockBridge } };
+    };
+    const bridge = app.ahdDock ?? app.webkit?.messageHandlers?.ahdDock;
+    bridge?.postMessage?.(`auto-hide:${settings.autoHideBars ? 1 : 0}:${settings.autoHideDelaySeconds}`);
+  }, [mobile, settings.autoHideBars, settings.autoHideDelaySeconds]);
   // Bumped by a reset so rows that read the system (tray, start on sign-in) read it again.
   const [generation, setGeneration] = useState(0);
   async function reset() {
@@ -109,6 +119,41 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
                 checked={settings.openGameOnStart}
                 onChange={(openGameOnStart) => set({ openGameOnStart })}
               />
+            )}
+            {mobile && (
+              <>
+                <Toggle
+                  title={t("settings.autoHide")}
+                  detail={t("settings.autoHideDetail")}
+                  checked={settings.autoHideBars}
+                  onChange={(autoHideBars) => set({ autoHideBars })}
+                />
+                {settings.autoHideBars && (
+                  <label className="client-settings-row">
+                    <span>
+                      <strong>{t("settings.autoHideDelay")}</strong>
+                      <small>{t("settings.autoHideDelayDetail")}</small>
+                    </span>
+                    <input
+                      className="client-auto-hide-delay"
+                      type="number"
+                      min={AUTO_HIDE_DELAY_MIN}
+                      max={AUTO_HIDE_DELAY_MAX}
+                      step={1}
+                      inputMode="numeric"
+                      aria-label={t("settings.autoHideDelay")}
+                      value={settings.autoHideDelaySeconds}
+                      onChange={(event) => {
+                        const raw = Number(event.target.value);
+                        const next = Number.isFinite(raw)
+                          ? Math.min(AUTO_HIDE_DELAY_MAX, Math.max(AUTO_HIDE_DELAY_MIN, Math.round(raw)))
+                          : 4;
+                        set({ autoHideDelaySeconds: next });
+                      }}
+                    />
+                  </label>
+                )}
+              </>
             )}
             {!mobile && (
               <Toggle

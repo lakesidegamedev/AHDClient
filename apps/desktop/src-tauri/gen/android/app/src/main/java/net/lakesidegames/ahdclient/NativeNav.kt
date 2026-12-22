@@ -17,17 +17,19 @@ import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 
 /**
- * The phone dock, in place of the floating AHD button the site pages used to
- * carry: the game's own tabs (Company, State, Nation, Actions, More) as the
- * game describes them at /api/mobile-dock, plus the status strip (see
- * NativeDock). Signed out, offline or against an older game it falls back to
- * Game, Briefing, Ask and More. One WebView still shows everything; a tab is a
- * page in it, a menu sheet, or the native Ask sheet, and the dock follows
- * whatever page the WebView is on, however the player got there.
+ * The phone dock and Material 3 top bar, in place of the floating AHD button
+ * the site pages used to carry: the game's own tabs (Company, State, Nation,
+ * Actions, More) as the game describes them at /api/mobile-dock, plus the
+ * status strip (see NativeDock) and the top bar (see NativeTopBar). Signed
+ * out, offline or against an older game it falls back to Game, Briefing, Ask
+ * and More. One WebView still shows everything; a tab is a page in it, a menu
+ * sheet, or the native Ask sheet, and the dock follows whatever page the
+ * WebView is on, however the player got there.
  *
- * This class owns what the dock shows (the model, which tab, the unread badge,
- * the status figures and when they refresh) and what a tap does. NativeDock
- * only draws and animates.
+ * This class owns what the dock and top bar show (the model, which tab, the
+ * unread badge, the status figures, turn status, page title and when they
+ * refresh) and what a tap does. NativeDock and NativeTopBar only draw and
+ * animate.
  */
 class NativeNav(private val activity: MainActivity, private val webView: WebView) : NativeDock.Listener {
 
@@ -43,6 +45,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
 
     /** Tells the game this build draws its own status and menu dock, so the page hides both. Added once the dock is on screen. */
     const val NATIVE_MARKER = "AHDClientNativeStatus/1"
+    private const val LAUNCHER_ORIGIN = "http://tauri.localhost"
 
     /** The timer, in ms. Foreground, tab return and turn events ask sooner (see FORCED_GAP_MS). */
     private const val STATUS_INTERVAL_MS = 120_000L
@@ -60,8 +63,53 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
      */
     private const val TURN_BRIDGE =
       "(function(){if(window.__ahdDockBridge)return;window.__ahdDockBridge=1;" +
-        "window.addEventListener('ahd:page-alerts-changed',function(){try{ahdDock.postMessage('page-alerts-changed')}catch(e){}});" +
-        "window.addEventListener('ahd:turn-complete',function(){try{ahdDock.postMessage('turn-complete')}catch(e){}});})();"
+        "function post(m){try{ahdDock.postMessage(m)}catch(e){}}" +
+        "window.addEventListener('ahd:page-alerts-changed',function(){post('page-alerts-changed')});" +
+        "window.addEventListener('ahd:turn-complete',function(){post('turn-complete')});" +
+        "window.addEventListener('ahd:turn-status',function(e){try{post('turn-status:'+JSON.stringify((e&&e.detail)||{}))}catch(err){}});" +
+        "var lastScroll=0;window.addEventListener('scroll',function(){var now=Date.now();" +
+        "if(now-lastScroll<80)return;lastScroll=now;post('scroll-activity');},true);})();"
+
+    /** Reports the current page heading and document title for the native top bar. */
+    private const val TITLE_BRIDGE =
+      "(function(){if(window.__ahdDockTitle)return;window.__ahdDockTitle=1;var last='';var scheduled=false;" +
+        "function report(){scheduled=false;var title=(document.title||'').split('|')[0].trim();" +
+        "var heading=document.querySelector('h1');if(heading&&heading.textContent&&heading.textContent.trim())title=heading.textContent.trim();" +
+        "if(!title||title===last)return;last=title;" +
+        "if(window.__ahdSyncChrome)window.__ahdSyncChrome();try{ahdDock.postMessage('page-title:'+title)}catch(e){}}" +
+        "function queue(){if(scheduled)return;scheduled=true;requestAnimationFrame(report);}" +
+        "report();window.addEventListener('popstate',queue);window.addEventListener('hashchange',queue);" +
+        "setTimeout(report,300);setTimeout(report,1200);" +
+        "if(document.body){new MutationObserver(queue).observe(document.body,{childList:true,subtree:true,characterData:true});}" +
+        "else{document.addEventListener('DOMContentLoaded',queue,{once:true});}})();"
+
+    /** Reserves room for the native top bar and hides the site navbar on game pages, never on sign-in pages. */
+    private const val CHROME_BRIDGE =
+      "(function(){if(window.__ahdNativeChrome)return;window.__ahdNativeChrome=1;" +
+        "function bare(p){return p==='/login'||p==='/register'||p==='/logout'||p==='/banned'||" +
+        "p==='/login/'||p==='/register/'||p==='/logout/'||p==='/banned/';}" +
+        "function sync(){try{var root=document.documentElement;if(!root)return;var p=location.pathname||'/';" +
+        "if(bare(p)){root.removeAttribute('data-ahd-native-android-topbar');return;}" +
+        "if(root.getAttribute('data-native-topbar')==='true'){root.removeAttribute('data-ahd-native-android-topbar');return;}" +
+        "if(!document.getElementById('ahd-native-android-topbar-style')){var s=document.createElement('style');" +
+        "s.id='ahd-native-android-topbar-style';" +
+        "s.textContent='html[data-ahd-native-android-topbar=\"true\"] [data-site-navbar],html[data-ahd-native-android-topbar=\"true\"] .ahd-navbar-enter{display:none!important;}html[data-ahd-native-android-topbar=\"true\"] main{padding-top:72px!important;}';" +
+        "(document.head||root).appendChild(s);}root.setAttribute('data-ahd-native-android-topbar','true');}catch(e){}}" +
+        "window.__ahdSyncChrome=sync;sync();document.addEventListener('DOMContentLoaded',sync);window.addEventListener('popstate',sync);" +
+        "window.addEventListener('hashchange',sync);window.addEventListener('pageshow',sync);" +
+        "setTimeout(sync,400);setTimeout(sync,1200);})();"
+
+    /** Launcher side of the shared auto-hide setting; the game pages never read this origin's storage. */
+    private const val AUTO_HIDE_BRIDGE =
+      "(function(){if(window.__ahdAutoHideBridge)return;" +
+        "if(location.hostname!=='tauri.localhost'&&location.protocol!=='tauri:')return;" +
+        "window.__ahdAutoHideBridge=1;function sync(){try{var raw=localStorage.getItem('ahdclient.settings.v1');" +
+        "var s=raw?JSON.parse(raw):null;var enabled=!!(s&&s.autoHideBars===true);" +
+        "var delay=s&&Number(s.autoHideDelaySeconds);if(!isFinite(delay)||delay<1)delay=4;if(delay>60)delay=60;" +
+        "if(window.ahdDock&&window.ahdDock.postMessage)window.ahdDock.postMessage('auto-hide:'+(enabled?'1':'0')+':'+Math.round(delay));" +
+        "}catch(e){}}sync();window.addEventListener('ahdclient:settings',sync);window.addEventListener('storage',sync);" +
+        "window.addEventListener('pageshow',sync);document.addEventListener('DOMContentLoaded',sync);" +
+        "setTimeout(sync,60);setTimeout(sync,600);})();"
 
     /** What the WebView is showing. Ask never is: it is a sheet. */
     enum class Page { LAUNCHER, BRIEFING, SITE }
@@ -85,8 +133,30 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   private var palette = DockPalette.DEFAULT
   var dock = NativeDock(activity, this)
     private set
+  private val topBarListener = object : NativeTopBar.Listener {
+    override fun onSearch() = this@NativeNav.onSearch()
+    override fun onNotifications() = onOpenPath("/notifications")
+  }
+  var topBar = NativeTopBar(activity, topBarListener, palette)
+    private set
   private val handler = Handler(Looper.getMainLooper())
   private var lastGameUrl: String? = null
+  private val prefs = DockPrefs(activity)
+  private var customOrder: List<String>? = prefs.customOrder()
+  private var customizeSheet: DockCustomizeSheet? = null
+  private var pageTitle = "A House Divided"
+  private var turnStatus: TopBarTurnStatus? = null
+  private var topBarVisible = false
+  private var autoHideBars = prefs.autoHideBars
+  private var autoHideDelaySeconds = prefs.autoHideDelaySeconds
+  private var autoHidePageActive = false
+  private var barsHidden = false
+  private var autoHideRunnable: Runnable? = null
+  private var lastKeyboard = false
+  private var lastLeft = 0
+  private var lastTop = 0
+  private var lastRight = 0
+  private var lastBottom = 0
 
   private val searchReturn = SearchReturn()
   private var searchSheet: DockSearchSheet? = null
@@ -228,6 +298,9 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       // A transparent overlay: only the dock surface takes touches.
       content.addView(dock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM))
+      topBar.visibility = View.GONE
+      content.addView(topBar, FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
       // Silences the floating AHD button mobile.rs keeps as a fallback for a
       // bar that never attached. A WebView too old for document-start scripts
       // shows both, which still leaves every action reachable.
@@ -237,8 +310,9 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         // The launcher reads the flag too, to drop its own Briefing and Ask
         // buttons while the dock shows them.
         WebViewCompat.addDocumentStartJavaScript(
-          webView, flag, SITE_HOSTS.split('|').map { "https://$it" }.toSet() + "http://tauri.localhost"
+          webView, flag, SITE_HOSTS.split('|').map { "https://$it" }.toSet() + LAUNCHER_ORIGIN
         )
+        WebViewCompat.addDocumentStartJavaScript(webView, AUTO_HIDE_BRIDGE, setOf(LAUNCHER_ORIGIN))
       }
       webView.evaluateJavascript(flag, null)
       CompanionSafety.run("dock turn bridge") { installTurnBridge(supportsScripts) }
@@ -279,23 +353,49 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
    */
   private fun installTurnBridge(supportsScripts: Boolean) {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
-    val origins = SITE_HOSTS.split('|').map { "https://$it" }.toSet()
-    WebViewCompat.addWebMessageListener(webView, "ahdDock", origins) { _, message, _, isMainFrame, _ ->
-      if (isMainFrame && pageOf(webView.url) == Page.SITE) {
+    val gameOrigins = SITE_HOSTS.split('|').map { "https://$it" }.toSet()
+    val origins = gameOrigins + LAUNCHER_ORIGIN
+    WebViewCompat.addWebMessageListener(webView, "ahdDock", origins) { _, message, sourceOrigin, isMainFrame, _ ->
+      val origin = sourceOrigin.toString()
+      val fromGame = isMainFrame && gameOrigins.contains(origin)
+      val fromLauncher = isMainFrame && (origin == LAUNCHER_ORIGIN || origin == "$LAUNCHER_ORIGIN/")
+      val data = message.data
+      if (fromGame) {
         DockPalette.parse(message.data)?.let { next ->
           CompanionSafety.run("dock theme") { applyPalette(next) }
         }
+        when {
+          data == "page-alerts-changed" -> {
+            currentKey()?.let { lastFetch.remove(it) }
+            if (fetching != null) refreshAgain = true else requestRefresh(force = false)
+          }
+          data == "turn-complete" -> {
+            turnStatus = turnStatus?.copy(processing = false, processingStartedAt = null)
+            syncTopBarData()
+            handler.postDelayed({ CompanionSafety.run("dock turn refresh") { requestRefresh(force = true) } }, TURN_SETTLE_MS)
+          }
+          data.startsWith("page-title:") -> {
+            CompanionSafety.run("top bar title") { updatePageTitle(data.removePrefix("page-title:")) }
+          }
+          data.startsWith("turn-status:") -> {
+            CompanionSafety.run("top bar status") { updateTurnStatus(data.removePrefix("turn-status:")) }
+          }
+          data == "scroll-activity" -> CompanionSafety.run("dock scroll") { noteScrollActivity() }
+        }
       }
-      if (isMainFrame && message.data == "page-alerts-changed") {
-        currentKey()?.let { lastFetch.remove(it) }
-        if (fetching != null) refreshAgain = true else requestRefresh(force = false)
-      }
-      if (isMainFrame && message.data == "turn-complete") {
-        handler.postDelayed({ CompanionSafety.run("dock turn refresh") { requestRefresh(force = true) } }, TURN_SETTLE_MS)
+      if ((fromGame || fromLauncher) && data.startsWith("auto-hide:")) {
+        AutoHideRules.parseMessage(data)?.let { parsed ->
+          handler.post { CompanionSafety.run("dock auto hide setting") { configureAutoHide(parsed.first, parsed.second) } }
+        }
       }
     }
-    if (supportsScripts) WebViewCompat.addDocumentStartJavaScript(webView, TURN_BRIDGE, origins)
-    webView.evaluateJavascript(TURN_BRIDGE + "window.dispatchEvent(new Event('ahd:dock-ready'));", null)
+    if (supportsScripts) {
+      WebViewCompat.addDocumentStartJavaScript(webView, TURN_BRIDGE, gameOrigins)
+      WebViewCompat.addDocumentStartJavaScript(webView, TITLE_BRIDGE, gameOrigins)
+      WebViewCompat.addDocumentStartJavaScript(webView, CHROME_BRIDGE, gameOrigins)
+    }
+    webView.evaluateJavascript(AUTO_HIDE_BRIDGE + TURN_BRIDGE + TITLE_BRIDGE + CHROME_BRIDGE +
+      "window.dispatchEvent(new Event('ahd:dock-ready'));", null)
   }
 
   fun resume() {
@@ -314,13 +414,17 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     handler.post { CompanionSafety.run("dock foreground refresh") { requestRefresh(force = true) } }
     handler.postDelayed(fetch, STATUS_INTERVAL_MS)
     dock.resume()
+    topBar.resume()
+    if (autoHideBars && autoHidePageActive) scheduleAutoHide() else if (!autoHideBars) showBarsNow()
   }
 
   fun pause() {
     viewingPath = null
     handler.removeCallbacks(follow)
     handler.removeCallbacks(fetch)
+    cancelAutoHide()
     dock.pause()
+    topBar.pause()
     CompanionSafety.run("last page save") { saveLastPage() }
   }
 
@@ -363,13 +467,24 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val content = activity.findViewById<FrameLayout>(android.R.id.content) ?: return
     val old = dock
     if (old.parent == null) return
+    customizeSheet?.dismiss()
+    customizeSheet = null
     old.closeSheet(animate = false)
     old.pause()
     content.removeView(old)
+    val oldTop = topBar
+    oldTop.pause()
+    content.removeView(oldTop)
     dock = NativeDock(activity, this, palette)
     content.addView(dock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
       ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM))
+    topBar = NativeTopBar(activity, topBarListener, palette)
+    topBar.visibility = if (topBarVisible) View.VISIBLE else View.GONE
+    content.addView(topBar, FrameLayout.LayoutParams(
+      ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
     dock.resume()
+    topBar.resume()
+    topBar.setAutoHidden(barsHidden, animate = false)
     applyModel()
     showStatus()
     if (!previewing) dock.showSelected(tabId, animate = false)
@@ -377,7 +492,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   }
 
   /** The window changed size: rotation, split screen, folding. */
-  fun windowChanged() { dock.onWindowChanged() }
+  fun windowChanged() {
+    dock.onWindowChanged()
+    topBar.fit(lastLeft, lastTop, lastRight, lastBottom, lastKeyboard)
+  }
 
   /** A hardware keyboard shortcut. Returns whether it was handled. */
   fun shortcut(action: DockShortcuts.Action): Boolean {
@@ -393,7 +511,13 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   /** Called from the WebView's insets listener; returns the dock's collapsed height. */
   fun layout(left: Int, top: Int, right: Int, bottom: Int, keyboard: Boolean): Int {
     if (dock.parent == null) return 0
-    return dock.fit(left, top, right, bottom, keyboard)
+    val keyboardChanged = lastKeyboard != keyboard
+    lastLeft = left; lastTop = top; lastRight = right; lastBottom = bottom; lastKeyboard = keyboard
+    val height = dock.fit(left, top, right, bottom, keyboard)
+    topBar.fit(left, top, right, bottom, keyboard)
+    if (keyboard) cancelAutoHide()
+    else if (keyboardChanged && autoHideBars && autoHidePageActive && !barsHidden) scheduleAutoHide()
+    return height
   }
 
   /**
@@ -413,6 +537,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       dock.closeSheet(animate = false)
       applyModel()
       showStatus()
+      syncTopBarForPage()
       return
     }
     previewing = true
@@ -424,6 +549,31 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       val base = "${BriefingWidgets.ORIGIN}/preview"
       val html = if (showLight) PREVIEW_PAGE.replace("#0f1016", "#f8fafc").replace("#71717a", "#475569") else PREVIEW_PAGE
       webView.loadDataWithBaseURL(base, html, "text/html", "UTF-8", base)
+    }
+    val showTop = mode != "launcher" && mode != "signedout"
+    showBarsNow()
+    if (showTop) {
+      val now = System.currentTimeMillis()
+      val sampleStatus = DockStatus.preview(now)
+      val title = when (mode) {
+        "state" -> "New York"
+        "more", "light" -> "Settings"
+        else -> "Portfolio"
+      }
+      val sampleTurn = TopBarTurnStatus(
+        processing = false,
+        seasonActive = !showLight,
+        gameDateLabel = "Week 2 · March 1953",
+        currentTurn = 214,
+        receivedAt = now,
+      )
+      setTopBarVisible(true)
+      cancelAutoHide()
+      setAutoHidePageActive(false)
+      topBar.setData(title, sampleStatus, sampleTurn)
+      topBar.fit(lastLeft, lastTop, lastRight, lastBottom, lastKeyboard)
+    } else {
+      setTopBarVisible(false)
     }
     if (mode == "signedout") {
       dock.setModel(DockModel.fallback(false))
@@ -460,6 +610,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       when {
         tab.app == AppAction.BRIEFING -> if (!again) { webView.loadUrl("$LAUNCHER?screen=briefing") }
         tab.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
+        tab.app == AppAction.INBOX -> openGame("$site/notifications")
         tab.id == "app-game" && BriefingWidgets.identity() == null -> {
           if (pageOf(webView.url) != Page.LAUNCHER) webView.loadUrl(LAUNCHER)
         }
@@ -482,6 +633,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         link.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
         link.app == AppAction.LAUNCHER -> { webView.loadUrl(LAUNCHER) }
         link.app == AppAction.SETTINGS -> { webView.loadUrl("$LAUNCHER?screen=settings") }
+        link.app == AppAction.CUSTOMIZE -> openCustomize()
         // Wiki, Discord, Patreon, support mail: outside the game WebView, never loaded in it.
         link.external -> openExternal(link.href)
         else -> DockModel.safePath(link.href)?.let { openGame(site + it) }
@@ -510,6 +662,8 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
 
   override fun onSearch() {
     endPreview()
+    showBarsNow()
+    cancelAutoHide()
     val origin = siteOrigin()
     val account = identity
     searchSheet?.dismiss()
@@ -521,7 +675,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         }
       },
       open = ::onOpenPath,
-      onClose = { searchSheet = null },
+      onClose = {
+        searchSheet = null
+        if (autoHideBars && autoHidePageActive && !previewing) scheduleAutoHide()
+      },
       allResults = { query ->
         val uri = Uri.parse(origin).buildUpon().path("/search").appendQueryParameter("q", query).build()
         openGame(uri.toString())
@@ -547,7 +704,13 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     webView.importantForAccessibility =
       if (expanded) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     activity.onDockExpanded(expanded)
-    if (expanded) requestRefresh(force = true)
+    if (expanded) {
+      showBarsNow()
+      cancelAutoHide()
+      requestRefresh(force = true)
+    } else if (!previewing && autoHideBars && autoHidePageActive) {
+      scheduleAutoHide()
+    }
   }
 
   override fun onTurnDue() {
@@ -579,8 +742,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       Page.BRIEFING -> briefing ?: more
       Page.SITE -> {
         val claimed = model.activeTab(path)
-        // The Inbox moved into More; keep More lit there unless the game claims the page.
-        if (path?.trimEnd('/') == "/notifications" && (claimed == null || claimed.id == "app-game")) more else claimed?.id
+        // The Inbox lives in More unless the player added it to the bottom bar.
+        if (path?.trimEnd('/') == "/notifications" && (claimed == null || claimed.id == "app-game")) {
+          model.tabs.firstOrNull { it.id == "inbox" }?.id ?: more
+        } else claimed?.id
       }
     }
   }
@@ -607,6 +772,12 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val tab = tabFor(now, path)
     val inbox = now == Page.SITE && path?.trimEnd('/') == "/notifications"
     val moved = now != page || tab != tabId || inbox != onInbox || authChanged || sandboxChanged || countryChanged
+    val showTopBar = now == Page.SITE && !nextAuth && path?.trimEnd('/') != "/banned"
+    setTopBarVisible(showTopBar)
+    if (now == Page.SITE && !nextAuth) {
+      val fallback = webView.title?.trim().orEmpty()
+      if (fallback.isNotEmpty() && fallback != "A House Divided" && fallback != "AHDClient") updatePageTitle(fallback)
+    }
     if (!moved) return
     val leftInbox = onInbox && !inbox
     val returned = now == Page.SITE && page != null && page != Page.SITE
@@ -636,6 +807,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     if (inbox && !leftInbox) inboxVisitedAt = System.currentTimeMillis()
     if (!previewing) dock.showSelected(tabId)
     showStatus()
+    if (moved && showTopBar && autoHideBars && autoHidePageActive) {
+      showBarsNow()
+      scheduleAutoHide()
+    }
   }
 
   // ---- the model ---------------------------------------------------------------
@@ -731,9 +906,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
 
   private fun applyModel() {
     if (previewing) return
-    val live = accountLive()
-    val update = AppUpdate.available(activity)?.versionName
-    val next = (if (live) gameModelNow() else null)?.withApp(live, update) ?: DockModel.fallback(live, update)
+    val base = currentBaseModel()
+    val next = if (base.fromGame && customOrder != null) {
+      DockModel(DockCustomize.visibleTabs(base.tabs, customOrder), base.sheets, base.fromGame)
+    } else base
     appliedModel = next
     dock.setModel(next)
     // The tab list can change under the page: pick the matching tab again.
@@ -845,5 +1021,150 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val unread = inboxNow?.first ?: 0
     val fresh = (inboxNow?.second ?: 0L) > inboxVisitedAt
     dock.setInboxBadge(if (accountLive() && unread > 0 && fresh && !onInbox && page != Page.SITE) unread else 0)
+    syncTopBarData()
+  }
+
+  // ---- top bar and auto-hide -------------------------------------------------
+
+  private fun currentBaseModel(): DockModel {
+    val live = accountLive()
+    val update = AppUpdate.available(activity)?.versionName
+    return (if (live) gameModelNow() else null)?.withApp(live, update) ?: DockModel.fallback(live, update)
+  }
+
+  private fun updatePageTitle(raw: String) {
+    val clean = raw.trim().take(64)
+    if (clean.isEmpty() || clean == pageTitle) return
+    pageTitle = clean
+    syncTopBarData()
+  }
+
+  private fun updateTurnStatus(payload: String) {
+    val parsed = TopBarTurnStatus.parse(payload) ?: return
+    val previous = turnStatus
+    val started = if (parsed.processing) {
+      parsed.processingStartedAt
+        ?: previous?.processingStartedAt?.takeIf { previous.processing }
+        ?: System.currentTimeMillis()
+    } else null
+    turnStatus = parsed.copy(processingStartedAt = started)
+    syncTopBarData()
+  }
+
+  private fun syncTopBarData() {
+    if (previewing) return
+    topBar.setData(pageTitle, statusNow, turnStatus)
+  }
+
+  private fun setTopBarVisible(visible: Boolean) {
+    if (visible != topBarVisible) {
+      topBarVisible = visible
+      topBar.visibility = if (visible) View.VISIBLE else View.GONE
+      if (!visible) {
+        barsHidden = false
+        topBar.setAutoHidden(false, animate = false)
+        dock.setAutoHidden(false, animate = false)
+      } else {
+        topBar.fit(lastLeft, lastTop, lastRight, lastBottom, lastKeyboard)
+        topBar.setAutoHidden(barsHidden, animate = false)
+        dock.setAutoHidden(barsHidden, animate = false)
+      }
+    }
+    setAutoHidePageActive(visible)
+  }
+
+  private fun syncTopBarForPage() {
+    val url = webView.url
+    val pageNow = pageOf(url)
+    val path = if (pageNow == Page.SITE) runCatching { Uri.parse(url).path }.getOrNull() else null
+    setTopBarVisible(pageNow == Page.SITE && !authPage && path?.trimEnd('/') != "/banned")
+  }
+
+  private fun setAutoHidePageActive(active: Boolean) {
+    if (autoHidePageActive == active) return
+    autoHidePageActive = active
+    if (active && autoHideBars) scheduleAutoHide() else showBarsNow()
+  }
+
+  private fun configureAutoHide(enabled: Boolean, seconds: Int) {
+    val delay = AutoHideRules.clamp(seconds)
+    if (autoHideBars != enabled) {
+      autoHideBars = enabled
+      prefs.autoHideBars = enabled
+    }
+    if (autoHideDelaySeconds != delay) {
+      autoHideDelaySeconds = delay
+      prefs.autoHideDelaySeconds = delay
+    }
+    if (enabled && autoHidePageActive) scheduleAutoHide() else showBarsNow()
+  }
+
+  private fun noteScrollActivity() {
+    if (!autoHideBars || !autoHidePageActive) return
+    showBarsNow()
+    scheduleAutoHide()
+  }
+
+  private fun cancelAutoHide() {
+    autoHideRunnable?.let { handler.removeCallbacks(it) }
+    autoHideRunnable = null
+  }
+
+  private fun scheduleAutoHide() {
+    cancelAutoHide()
+    if (!AutoHideRules.shouldSchedule(autoHideBars, autoHidePageActive, dock.expanded) || lastKeyboard) return
+    val delayMs = autoHideDelaySeconds * 1000L
+    val runnable = Runnable {
+      autoHideRunnable = null
+      CompanionSafety.run("dock auto hide") {
+        if (AutoHideRules.shouldHide(autoHideBars, autoHidePageActive, dock.expanded, barsHidden)) {
+          barsHidden = true
+          topBar.setAutoHidden(true, animate = true)
+          dock.setAutoHidden(true, animate = true)
+        }
+      }
+    }
+    autoHideRunnable = runnable
+    handler.postDelayed(runnable, delayMs)
+  }
+
+  private fun showBarsNow() {
+    cancelAutoHide()
+    if (!barsHidden) return
+    barsHidden = false
+    topBar.setAutoHidden(false, animate = true)
+    dock.setAutoHidden(false, animate = true)
+  }
+
+  private fun openCustomize() {
+    endPreview()
+    if (customizeSheet != null || previewing) return
+    val base = currentBaseModel()
+    if (!base.fromGame) return
+    val start = DockCustomize.startOrder(base.tabs, appliedModel.tabs, customOrder)
+    showBarsNow()
+    cancelAutoHide()
+    customizeSheet = DockCustomizeSheet(
+      activity = activity,
+      palette = palette,
+      baseTabs = base.tabs,
+      startOrder = start,
+      inboxUnread = statusNow?.notifications ?: inboxNow?.first ?: 0,
+      onChange = { ids ->
+        val clean = DockCustomize.activeIds(base.tabs, ids)
+        customOrder = clean
+        prefs.setCustomOrder(clean)
+        applyModel()
+      },
+      onReset = {
+        customOrder = null
+        prefs.setCustomOrder(null)
+        applyModel()
+      },
+      onDismiss = {
+        customizeSheet = null
+        if (autoHideBars && autoHidePageActive) scheduleAutoHide()
+      },
+    ).also { it.show() }
   }
 }

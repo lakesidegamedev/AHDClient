@@ -51,13 +51,13 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The phone dock: one rounded surface that carries the game's tab row (from
- * the DockModel) and, above it, a slim status strip with the turn countdown,
- * funds and actions. Drag the dock up or tap the strip and a sheet grows out
- * of it with the full status; tap a menu tab (State, Nation, More) and the
- * same sheet grows with that menu instead. Tapping a row opens that game page
- * or runs an app action. Drawn with plain views and spring animations so it
- * needs no extra toolkit.
+ * The phone dock: one Material 3 tonal surface that carries the game's tab
+ * row (from the DockModel) and, above it, a slim status strip with campaign
+ * cash, actions and a cycling liquid cash / net worth chip. Drag the dock up
+ * or tap the strip and a sheet grows out of it with the full status; tap a
+ * menu tab (State, Nation, More) and the same sheet grows with that menu
+ * instead. Tapping a row opens that game page or runs an app action. Drawn
+ * with plain views and spring animations so it needs no extra toolkit.
  *
  * The dock is a transparent overlay the size of the window. Touches outside
  * the surface fall through to the WebView. NativeNav owns what the dock
@@ -88,12 +88,12 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   }
 
   companion object {
-    private const val GLASS_ALPHA = 0xB8000000.toInt()
     private const val DOCK_SIDE_GAP_DP = 10
     private const val DOCK_BOTTOM_GAP_DP = 8
     private const val MAX_WIDTH_DP = 600
     private const val TAB_HEIGHT_DP = 56
     private const val STRIP_HEIGHT_DP = 48
+    private const val HANDLE_HEIGHT_DP = 14
     private const val SHEET_SHARE = 0.8f
   }
 
@@ -104,6 +104,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   private val handler = Handler(Looper.getMainLooper())
   private val scrim = View(context)
   private val panel = Panel(context)
+  private val handle = HandleView(context)
   private val sheet = SheetBox(context)
   private val strip = Strip(context)
   private val tabRow = TabRow(context)
@@ -111,6 +112,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   private var status: DockStatus? = null
   private var model: DockModel = DockModel.fallback(false)
   private var inboxUnread = 0
+  private var autoHidden = false
 
   /** The menu sheet that is (or was last) open, or null for the status sheet. */
   private var menuId: String? = null
@@ -157,6 +159,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
     panel.orientation = LinearLayout.VERTICAL
+    panel.addView(handle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(HANDLE_HEIGHT_DP)))
     panel.addView(sheet, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     panel.addView(strip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     panel.addView(tabRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -208,7 +211,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     val exact = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
     val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
     tabRow.measure(exact, free)
-    var height = tabRow.measuredHeight
+    var height = dp(HANDLE_HEIGHT_DP) + tabRow.measuredHeight
     if (strip.visibility == View.VISIBLE) {
       strip.measure(exact, free)
       height += strip.measuredHeight
@@ -250,6 +253,25 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     stripAllowed = allowed
     applyStripVisibility()
   }
+
+  /** Auto-hide slides the whole dock down and fades it out, without reflowing the page. */
+  fun setAutoHidden(hidden: Boolean, animate: Boolean = true) {
+    if (autoHidden == hidden) return
+    autoHidden = hidden
+    panel.animate().cancel()
+    importantForAccessibility = if (hidden) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+      else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+    val targetY = if (hidden) (panel.height.coerceAtLeast(dp(TAB_HEIGHT_DP)) + dp(48)).toFloat() else 0f
+    val targetAlpha = if (hidden) 0f else 1f
+    if (animate && !reducedMotion()) {
+      panel.animate().translationY(targetY).alpha(targetAlpha).setDuration(220).start()
+    } else {
+      panel.translationY = targetY
+      panel.alpha = targetAlpha
+    }
+  }
+
+  override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (autoHidden) false else super.dispatchTouchEvent(ev)
 
   /** Re-reads the window size; called when it changes (rotation, split screen, folding). */
   fun onWindowChanged() {
@@ -373,7 +395,6 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   private fun setProgress(value: Float) {
     progress = value.coerceIn(0f, 1f)
     sheet.reveal = progress
-    strip.setProgress(if (menuId == null) progress else 0f)
     scrim.alpha = progress * 0.5f
     val open = progress > 0f
     val wanted = if (open) View.VISIBLE else View.GONE
@@ -413,7 +434,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     val current = status ?: return
     val now = System.currentTimeMillis()
     val remaining = current.nextTurnAt?.minus(now)
-    strip.setCountdown(current, remaining)
+    strip.setCycle(current, (now / 4000L) % 2L == 1L, animate = false)
     sheet.setCountdown(current, remaining)
     if (current.turnActive && remaining != null && remaining <= 0 && now - lastDueAt >= 60_000) {
       lastDueAt = now
@@ -423,13 +444,30 @@ class NativeDock(context: Context, private val listener: Listener, private val p
 
   // ---- drawing the surface -------------------------------------------------
 
-  private inner class Panel(context: Context) : LinearLayout(context) {
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = (palette.card and 0xFFFFFF) or GLASS_ALPHA
+  /** One drag pill at the top of the panel; it rides the surface as the sheet opens. */
+  private inner class HandleView(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = DockM3.withAlpha(palette.text, 0.34f)
     }
+
+    init {
+      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+      setWillNotDraw(false)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+      val w = dp(32).toFloat()
+      val h = dp(4).toFloat()
+      val cy = height / 2f
+      canvas.drawRoundRect(width / 2f - w / 2, cy - h / 2, width / 2f + w / 2, cy + h / 2, h / 2, h / 2, paint)
+    }
+  }
+
+  private inner class Panel(context: Context) : LinearLayout(context) {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = (palette.border and 0xFFFFFF) or 0x4D000000
+      color = DockM3.topBarBorder(palette)
       style = Paint.Style.STROKE; strokeWidth = dp(1).toFloat()
     }
     private val bounds = RectF()
@@ -445,28 +483,35 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     init {
       setWillNotDraw(false)
       clipChildren = false
+      clipToOutline = true
       outlineProvider = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
-          outline.setRoundRect(0, 0, view.width, view.height, dp(22).toFloat())
+          outline.setRoundRect(0, 0, view.width, view.height, dp(28).toFloat())
         }
       }
-      elevation = dp(12).toFloat()
+      elevation = dp(10).toFloat()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
       super.onSizeChanged(w, h, oldw, oldh)
       if (w > 0 && h > 0) {
+        fill.shader = LinearGradient(
+          0f, 0f, 0f, h.toFloat(),
+          intArrayOf(DockM3.dockTop(palette), DockM3.dockBottom(palette)),
+          floatArrayOf(0f, 1f),
+          Shader.TileMode.CLAMP
+        )
         sheen.shader = LinearGradient(
           0f, 0f, 0f, h.toFloat(),
-          intArrayOf(0x47FFFFFF, 0x14FFFFFF, 0x00FFFFFF),
-          floatArrayOf(0f, 0.22f, 1f),
+          intArrayOf(0x10FFFFFF, 0x00FFFFFF),
+          floatArrayOf(0f, 0.28f),
           Shader.TileMode.CLAMP
         )
       }
     }
 
     override fun onDraw(canvas: Canvas) {
-      val radius = dp(22).toFloat()
+      val radius = dp(28).toFloat()
       bounds.set(edge.strokeWidth / 2, edge.strokeWidth / 2, width - edge.strokeWidth / 2, height - edge.strokeWidth / 2)
       canvas.drawRoundRect(bounds, radius, radius, fill)
       canvas.drawRoundRect(bounds, radius, radius, sheen)
@@ -855,33 +900,30 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   // ---- the strip -----------------------------------------------------------
 
   /**
-   * One slim line on top of the tab row, the same on both platforms: clock
-   * glyph and countdown, funds glyph with amount and change, actions glyph
-   * with n/m, and a chevron that turns over as the sheet opens. A tap or a drag
-   * opens the sheet. When the phone is narrow or the font large the funds
-   * figure ellipsizes before anything wraps to a second line.
+   * One slim Material 3 line on top of the tab row: campaign cash with its
+   * per-turn change, actions, and a plain inline chip that cycles between
+   * liquid cash and net worth. The turn clock lives in the top bar. A tap or
+   * drag opens the status sheet. When the phone is narrow or the font large
+   * the figures ellipsize instead of wrapping to a second line.
    */
   private inner class Strip(context: Context) : ViewGroup(context) {
-    private val grabber = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (palette.text and 0xffffff) or 0x40000000 }
-    private val turnIcon = glyph(DockModel.CLOCK_ICON)
-    private val turn = FadeText(context, palette.text, 12f, bold = true).also { it.tabularFigures() }
     private val fundsIcon = glyph(DockModel.FUNDS_ICON)
-    private val funds = FadeText(context, palette.text, 12f, bold = true).also { it.tabularFigures() }
+    private val funds = FadeText(context, palette.text, 11.5f, bold = true).also { it.tabularFigures() }
     private val actionsIcon = glyph(DockModel.ACTIONS_ICON)
-    private val actions = FadeText(context, palette.text, 12f, bold = true).also { it.tabularFigures() }
-    private val chevron = glyph(DockModel.CHEVRON_ICON)
+    private val actions = FadeText(context, palette.text, 11.5f, bold = true).also { it.tabularFigures() }
+    private val cycleIcon = glyph(DockModel.FUNDS_ICON)
+    private val cycle = FadeText(context, palette.text, 11.5f, bold = true).also { it.tabularFigures() }
 
     private val glyphSize = dp(16)
     private val glyphGap = dp(5)
-    private val minGap = dp(10)
-
-    /** Icon and text of each figure that is showing, left to right. */
+    private val minGap = dp(8)
     private var showing: List<Pair<View, View>> = emptyList()
-
-    /** Funds with and without the per-turn change; the change goes first when the line is too tight. */
     private var fundsFull: CharSequence = ""
     private var fundsValue: CharSequence? = null
     private var compactFor = -1
+    private var current: DockStatus? = null
+    private var cycleNet = false
+    private var cycleSpoken = ""
 
     private fun glyph(icon: PixelIcon) = PixelIconView(context).also {
       it.setIcon(icon)
@@ -889,17 +931,15 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     }
 
     init {
-      setWillNotDraw(false)
       minimumHeight = dp(STRIP_HEIGHT_DP)
-      setPadding(dp(18), dp(10), dp(18), dp(2))
-      for (view in listOf<View>(turnIcon, turn, fundsIcon, funds, actionsIcon, actions, chevron)) {
+      setPadding(dp(14), 0, dp(14), 0)
+      for (view in listOf<View>(fundsIcon, funds, actionsIcon, actions, cycleIcon, cycle)) {
         addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
       }
       background = ripple()
       isClickable = true
       isFocusable = true
-      // One element for screen readers: the description carries the values.
-      for (view in listOf(turn, funds, actions)) view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+      for (view in listOf(funds, actions, cycle)) view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
       setOnClickListener { if (targetExpanded && menuId == null) closeSheet() else openSheet(null, animate = true) }
       ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
         override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
@@ -920,12 +960,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       ViewCompat.setStateDescription(this, if (targetExpanded && menuId == null) Texts.s(R.string.dock_expanded) else Texts.s(R.string.dock_collapsed))
     }
 
-    /** The chevron points up when closed and turns over as the sheet opens. */
-    fun setProgress(value: Float) {
-      chevron.rotation = value * 180f
-    }
-
-    private fun figures(): List<Pair<View, View>> = listOf(turnIcon to turn, fundsIcon to funds, actionsIcon to actions)
+    private fun figures(): List<Pair<View, View>> = listOf(fundsIcon to funds, actionsIcon to actions, cycleIcon to cycle)
       .filter { (_, text) -> text.visibility != View.GONE }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -935,22 +970,20 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       val shown = figures()
       showing = shown
       val iconSpec = MeasureSpec.makeMeasureSpec(glyphSize, MeasureSpec.EXACTLY)
-      for (view in listOf<View>(turnIcon, fundsIcon, actionsIcon, chevron)) view.measure(iconSpec, iconSpec)
-      // Decided once per width (and again after each new figure), never per frame, so measuring cannot loop.
+      for (view in listOf<View>(fundsIcon, actionsIcon, cycleIcon)) view.measure(iconSpec, iconSpec)
       if (fundsValue != null && compactFor != inner) {
         compactFor = inner
         funds.setText(fundsFull, animate = false)
         for ((_, text) in shown) text.measure(MeasureSpec.makeMeasureSpec(inner, MeasureSpec.AT_MOST), free)
-        val tight = shown.sumOf { (_, text) -> glyphSize + glyphGap + text.measuredWidth } + glyphSize + minGap * shown.size > inner
+        val tight = shown.sumOf { (_, text) -> glyphSize + glyphGap + text.measuredWidth } + minGap * max(0, shown.size - 1) > inner
         if (tight) funds.setText(fundsValue!!, animate = false)
       }
       for ((_, text) in shown) text.measure(MeasureSpec.makeMeasureSpec(inner, MeasureSpec.AT_MOST), free)
-      // One line only: when the figures still do not fit, the funds amount gives way first, then the countdown.
-      var overflow = shown.sumOf { (_, text) -> glyphSize + glyphGap + text.measuredWidth } + glyphSize +
-        minGap * shown.size - inner
-      for (target in listOf<View>(funds, turn, actions)) {
+      var overflow = shown.sumOf { (_, text) -> glyphSize + glyphGap + text.measuredWidth } +
+        minGap * max(0, shown.size - 1) - inner
+      for (target in listOf<View>(funds, cycle, actions)) {
         if (overflow <= 0) break
-        if (shown.none { it.second === target }) continue
+        if (shown.none { it.second === target } || target.visibility != View.VISIBLE) continue
         val cut = min(overflow, max(0, target.measuredWidth - dp(36)))
         if (cut > 0) {
           target.measure(MeasureSpec.makeMeasureSpec(target.measuredWidth - cut, MeasureSpec.AT_MOST), free)
@@ -964,38 +997,55 @@ class NativeDock(context: Context, private val listener: Listener, private val p
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
       val inner = (r - l) - paddingLeft - paddingRight
+      val left = paddingLeft
+      val right = paddingLeft + inner
       val centre = paddingTop + ((b - t) - paddingTop - paddingBottom) / 2
       fun place(view: View, x: Int) {
         val top = centre - view.measuredHeight / 2
         view.layout(x, top, x + view.measuredWidth, top + view.measuredHeight)
       }
-      // The chevron holds the right edge; the figures spread evenly across the rest.
-      place(chevron, paddingLeft + inner - glyphSize)
-      val used = showing.sumOf { (_, text) -> glyphSize + glyphGap + text.measuredWidth }
-      val space = if (showing.isEmpty()) 0 else max(minGap, (inner - glyphSize - used) / showing.size)
-      var x = paddingLeft
-      for ((icon, text) in showing) {
-        place(icon, x)
-        place(text, x + glyphSize + glyphGap)
-        x += glyphSize + glyphGap + text.measuredWidth + space
+      fun itemWidth(pair: Pair<View, View>): Int = glyphSize + glyphGap + pair.second.measuredWidth
+      fun placeItem(pair: Pair<View, View>, x: Int) {
+        place(pair.first, x)
+        place(pair.second, x + glyphSize + glyphGap)
       }
-      for (view in listOf(turnIcon, fundsIcon, actionsIcon)) if (showing.none { it.first === view }) view.layout(0, 0, 0, 0)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-      super.onDraw(canvas)
-      val half = dp(16).toFloat()
-      val top = dp(6).toFloat()
-      canvas.drawRoundRect(width / 2f - half, top, width / 2f + half, top + dp(4), dp(2).toFloat(), dp(2).toFloat(), grabber)
+      val items = showing
+      when (items.size) {
+        1 -> placeItem(items[0], left)
+        2 -> {
+          placeItem(items[0], left)
+          placeItem(items[1], right - itemWidth(items[1]))
+        }
+        3 -> {
+          val first = items[0]
+          val middle = items[1]
+          val last = items[2]
+          placeItem(first, left)
+          placeItem(last, right - itemWidth(last))
+          val firstEnd = left + itemWidth(first)
+          val lastStart = right - itemWidth(last)
+          val low = firstEnd + minGap
+          val high = lastStart - minGap - itemWidth(middle)
+          val centred = ((left + right - itemWidth(middle)) / 2)
+          placeItem(middle, if (high >= low) centred.coerceIn(low, high) else low)
+        }
+      }
+      for (view in listOf(fundsIcon, actionsIcon, cycleIcon, cycle)) {
+        if (items.none { it.first === view || it.second === view }) view.layout(0, 0, 0, 0)
+      }
     }
 
     fun bind(next: DockStatus?, animate: Boolean) {
+      current = next
       val fundsOn = next?.funds != null
       val actionsOn = next?.actions != null
+      val cycleOn = next != null && (next.personalLiquid != null || next.netWorth != null)
       funds.visibility = if (fundsOn) View.VISIBLE else View.GONE
       fundsIcon.visibility = if (fundsOn) View.VISIBLE else View.GONE
       actions.visibility = if (actionsOn) View.VISIBLE else View.GONE
       actionsIcon.visibility = if (actionsOn) View.VISIBLE else View.GONE
+      cycle.visibility = if (cycleOn) View.VISIBLE else View.GONE
+      cycleIcon.visibility = if (cycleOn) View.VISIBLE else View.GONE
       requestLayout()
       next?.funds?.let {
         fundsFull = metricText(it)
@@ -1003,29 +1053,55 @@ class NativeDock(context: Context, private val listener: Listener, private val p
         compactFor = -1
         funds.setText(fundsFull, animate)
       }
-      // "6/10": the glyph says what it counts.
       next?.actions?.let { actions.setText(it.value.replace(" / ", "/"), animate) }
+      setCycle(next, cycleNet, animate)
     }
 
-    fun setCountdown(current: DockStatus, remaining: Long?) {
-      val text = DockFormat.clock(remaining, current.turnActive)
-      turn.setText(text, animate = false)
-      val visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
-      if (turn.visibility != visibility) {
-        turn.visibility = visibility
-        turnIcon.visibility = visibility
-        requestLayout()
+    /** The strip cycles between liquid cash and net worth every four seconds. */
+    fun setCycle(next: DockStatus?, showNetWorth: Boolean, animate: Boolean) {
+      if (current !== next) current = next
+      val hasNet = next?.netWorth != null
+      val hasLiquid = next?.personalLiquid != null
+      val useNet = showNetWorth && hasNet || !hasLiquid
+      val value = if (useNet) next?.netWorth else next?.personalLiquid
+      if (value == null) {
+        cycleSpoken = ""
+        describe(next)
+      } else {
+        cycleNet = useNet
+        cycleIcon.setIcon(if (useNet) DockModel.MARKET_ICON else DockModel.FUNDS_ICON)
+        val currency = next?.homeCurrency
+        val text = money(value, currency)
+        cycle.setText(text, animate)
+        if (useNet) cycleSpoken = Texts.s(R.string.dock_spoken_net_worth, spokenMoney(value, currency))
+        else cycleSpoken = Texts.s(R.string.dock_spoken_liquid, spokenMoney(value, currency))
+        if (cycle.visibility != View.VISIBLE) {
+          cycle.visibility = View.VISIBLE
+          cycleIcon.visibility = View.VISIBLE
+          requestLayout()
+        }
+        describe(next)
       }
-      // Spoken text changes by the minute, not the second.
-      val spokenTime = when {
-        !current.turnActive -> Texts.s(R.string.dock_spoken_paused)
-        remaining == null -> ""
-        remaining <= 0 -> Texts.s(R.string.dock_spoken_running)
-        else -> Texts.s(R.string.dock_spoken_next_in, DockFormat.spokenCountdown(remaining))
-      }
-      val parts = listOf(spokenTime, current.funds?.spoken.orEmpty(), current.actions?.spoken.orEmpty()).filter { it.isNotEmpty() }
-      val description = Texts.s(R.string.dock_status_prefix, parts.joinToString(". "))
-      if (contentDescription?.toString() != description) contentDescription = description
+    }
+
+    private fun money(value: Double, currency: String?): String {
+      val code = currency?.takeIf { it.isNotBlank() && it != "null" }
+      return if (code == null || code == "USD") "$" + DockFormat.number(value)
+      else DockFormat.number(value, " $code")
+    }
+
+    private fun spokenMoney(value: Double, currency: String?): String {
+      val code = currency?.takeIf { it.isNotBlank() && it != "null" }
+      return if (code == null) DockFormat.spoken(value) else DockFormat.spoken(value) + " " + code
+    }
+
+    private fun describe(next: DockStatus?) {
+      if (next == null) { contentDescription = ""; return }
+      val parts = ArrayList<String>()
+      next.funds?.spoken?.let { parts.add(it) }
+      next.actions?.spoken?.let { parts.add(it) }
+      if (cycleSpoken.isNotEmpty()) parts.add(cycleSpoken)
+      contentDescription = Texts.s(R.string.dock_status_prefix, parts.joinToString(". "))
     }
   }
 
@@ -1105,10 +1181,10 @@ class NativeDock(context: Context, private val listener: Listener, private val p
 
     init {
       minimumHeight = dp(TAB_HEIGHT_DP)
-      indicator.background = GradientDrawable().apply { setColor((palette.selected and 0xffffff) or 0x1f000000); cornerRadius = dp(16).toFloat() }
+      indicator.background = GradientDrawable().apply { setColor(DockM3.activePill(palette)); cornerRadius = dp(14).toFloat() }
       indicator.alpha = 0f
       indicator.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-      addView(indicator, LayoutParams(dp(64), dp(32)).also { it.topMargin = dp(5) })
+      addView(indicator, LayoutParams(dp(52), dp(28)).also { it.topMargin = dp(4) })
       row.orientation = LinearLayout.HORIZONTAL
       addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
@@ -1125,18 +1201,6 @@ class NativeDock(context: Context, private val listener: Listener, private val p
         row.addView(view, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         view.setOnClickListener { tapped(tab, view) }
       }
-      val search = android.widget.ImageButton(context).apply {
-        setImageResource(android.R.drawable.ic_menu_search)
-        imageTintList = ColorStateList.valueOf(palette.text)
-        scaleType = ImageView.ScaleType.CENTER
-        contentDescription = Texts.s(R.string.dock_search)
-        background = ripple()
-        setOnClickListener {
-          closeSheet()
-          listener.onSearch()
-        }
-      }
-      row.addView(search, LinearLayout.LayoutParams(dp(48), dp(TAB_HEIGHT_DP)))
       if (selected !in tabs) selected = null
       if (open !in tabs) open = null
       refreshVisual(animate = false)
@@ -1186,7 +1250,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     private fun place(animate: Boolean) {
       val tab = (open ?: selected)?.let { tabs[it] }
       if (tab == null || tab.width == 0) { indicator.alpha = 0f; return }
-      val width = min(dp(64), max(dp(32), tab.width - dp(4)))
+      val width = min(dp(52), max(dp(32), tab.width - dp(6)))
       if (indicator.layoutParams.width != width) { indicator.layoutParams.width = width; indicator.requestLayout() }
       val x = (row.left + tab.left + (tab.width - width) / 2).toFloat()
       val wasHidden = indicator.alpha == 0f
@@ -1276,22 +1340,29 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       if (checked == value) return
       checked = value
       val to = if (value) palette.selected else palette.muted
+      val labelColor = if (value) palette.text else palette.muted
       tintAnimator?.cancel()
       if (animate) {
         tintAnimator = ValueAnimator.ofObject(ArgbEvaluator(), tint, to).apply {
           duration = 180
-          addUpdateListener { applyTint(it.animatedValue as Int) }
+          addUpdateListener { applyTint(it.animatedValue as Int, labelColor) }
           start()
         }
-        springX.animateToFinalPosition(if (value) 1.14f else 1f)
-        springY.animateToFinalPosition(if (value) 1.14f else 1f)
+        springX.animateToFinalPosition(if (value) 1.08f else 1f)
+        springY.animateToFinalPosition(if (value) 1.08f else 1f)
       } else {
-        applyTint(to)
-        icon.scaleX = if (value) 1.14f else 1f
+        applyTint(to, labelColor)
+        icon.scaleX = if (value) 1.08f else 1f
         icon.scaleY = icon.scaleX
       }
       ViewCompat.setStateDescription(this, if (value) Texts.s(R.string.dock_selected) else null)
       isSelected = value
+    }
+
+    private fun applyTint(color: Int, labelColor: Int = color) {
+      tint = color
+      icon.setTint(color)
+      label.setTextColor(labelColor)
     }
 
     private fun applyTint(color: Int) {
