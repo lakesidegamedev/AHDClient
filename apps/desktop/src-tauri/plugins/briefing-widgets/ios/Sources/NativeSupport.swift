@@ -425,9 +425,12 @@ private struct NativeSupportView: View {
             .foregroundColor(palette.muted)
             .padding(.top, 4)
 
-          HStack(spacing: 16) {
-            Link("Privacy Policy", destination: URL(string: "https://ahousedividedgame.com/privacy")!)
-            Link("Terms of Use", destination: URL(string: "https://ahousedividedgame.com/terms")!)
+          VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 16) {
+              Link("Privacy Policy", destination: URL(string: "https://ahousedividedgame.com/privacy")!)
+              Link("Terms of Service", destination: URL(string: "https://ahousedividedgame.com/terms")!)
+            }
+            Link("Terms of Use (Apple Standard EULA)", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
           }
           .font(.caption2.weight(.medium))
           .foregroundColor(palette.selection)

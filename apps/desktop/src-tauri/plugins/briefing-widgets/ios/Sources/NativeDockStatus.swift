@@ -175,7 +175,7 @@ struct DockRowView: View {
 
   private func content(showsArrow: Bool) -> some View {
     let iconTint: Color = row.tone == .up ? palette.up : row.tone == .down ? palette.down : palette.selection
-    HStack(spacing: 12) {
+    return HStack(spacing: 12) {
       Image(systemName: row.icon)
         .font(.system(size: 14, weight: .semibold))
         .foregroundColor(iconTint)
