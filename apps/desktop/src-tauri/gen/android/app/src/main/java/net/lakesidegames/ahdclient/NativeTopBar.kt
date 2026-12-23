@@ -309,22 +309,6 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
     updateClock()
   }
 
-  fun setProfiles(nextProfiles: DockProfiles?) {
-    profiles = nextProfiles
-    if (nextProfiles == null || !nextProfiles.hasControls) {
-      profileBtn.visibility = View.GONE
-      return
-    }
-    val active = nextProfiles.activeCharacter
-    profileText.text = if (active != null) "${active.countryId} ▾" else "▾"
-    profileBtn.contentDescription = if (active != null) {
-      Texts.s(R.string.dock_top_switch_profile, "${active.name} (${active.countryId})")
-    } else {
-      Texts.s(R.string.dock_profiles_title)
-    }
-    profileBtn.visibility = View.VISIBLE
-  }
-
   private fun updateBadge() {
     bell.setBadge(unreadCount)
     bell.contentDescription = if (unreadCount > 0) Texts.s(R.string.dock_top_notifications_unread, unreadCount)
