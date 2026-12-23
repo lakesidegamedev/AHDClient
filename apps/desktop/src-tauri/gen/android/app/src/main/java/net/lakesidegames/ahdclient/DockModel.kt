@@ -93,7 +93,29 @@ data class DockTab(
   val badge: Int = 0,
 )
 
-class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val fromGame: Boolean) {
+data class DockCharacter(
+  val id: String,
+  val name: String,
+  val countryId: String,
+  val detail: String? = null,
+  val isActive: Boolean = false,
+  val switchHref: String,
+)
+
+data class DockProfiles(
+  val canCreateSecondProfile: Boolean = false,
+  val characters: List<DockCharacter> = emptyList(),
+) {
+  val hasControls: Boolean get() = characters.size > 1 || canCreateSecondProfile
+  val activeCharacter: DockCharacter? get() = characters.firstOrNull { it.isActive } ?: characters.firstOrNull()
+}
+
+class DockModel(
+  val tabs: List<DockTab>,
+  val sheets: Map<String, DockSheet>,
+  val fromGame: Boolean,
+  val profiles: DockProfiles? = null,
+) {
   fun tab(id: String?): DockTab? = tabs.firstOrNull { it.id == id }
 
   /**
@@ -129,7 +151,7 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
     }
     val sections = listOf(appSection(signedIn, update, fromGame)) + game
     val merged = sheets + ("more" to DockSheet(existing?.title ?: Texts.s(R.string.dock_more), sections))
-    return DockModel(tabs, merged, fromGame)
+    return DockModel(tabs, merged, fromGame, profiles)
   }
 
   companion object {
@@ -144,6 +166,7 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
     private const val MAX_ID = 64
     private const val MAX_PREFIXES = 24
     private const val MAX_HREF = 300
+    private const val MAX_CHARACTERS = 12
 
     /** The only outside places a menu row may open: https on these hosts, and the support address. */
     private val EXTERNAL_HOSTS = setOf(
@@ -200,7 +223,32 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
       }
       if (tabs.size < 2) return null
       val used = tabs.mapNotNull { it.sheet }.toSet()
-      return DockModel(tabs, sheets.filterKeys { it in used }, fromGame = true)
+      val profiles = parseProfiles(raw.optJSONObject("profiles"))
+      return DockModel(tabs, sheets.filterKeys { it in used }, fromGame = true, profiles = profiles)
+    }
+
+    private fun parseProfiles(raw: JSONObject?): DockProfiles? {
+      raw ?: return null
+      val canCreate = raw.optBoolean("canCreateSecondProfile", false)
+      val charsRaw = raw.optJSONArray("characters")
+      val characters = ArrayList<DockCharacter>()
+      if (charsRaw != null) {
+        for (i in 0 until minOf(charsRaw.length(), MAX_CHARACTERS)) {
+          val item = charsRaw.optJSONObject(i) ?: continue
+          val charId = id(item.optString("id")) ?: continue
+          val name = label(item.optString("name")) ?: continue
+          val country = label(item.optString("countryId"))?.take(8) ?: continue
+          val switchHref = safePath(item.optString("switchHref").takeIf { item.has("switchHref") && !item.isNull("switchHref") })
+            ?: continue
+          val detail = label(item.optString("detail").takeIf { item.has("detail") && !item.isNull("detail") })
+          val isActive = item.optBoolean("isActive", false)
+          if (characters.none { it.id == charId }) {
+            characters.add(DockCharacter(charId, name, country, detail, isActive, switchHref))
+          }
+        }
+      }
+      if (characters.size <= 1 && !canCreate) return null
+      return DockProfiles(canCreateSecondProfile = canCreate, characters = characters)
     }
 
     private fun baseLabel(label: String, badge: Int): String =

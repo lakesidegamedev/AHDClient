@@ -48,9 +48,27 @@ struct DockTabSpec: Equatable, Identifiable {
   var badge = 0
 }
 
+struct DockCharacter: Equatable, Identifiable {
+  var id: String
+  var name: String
+  var countryId: String
+  var detail: String?
+  var isActive: Bool
+  var switchHref: String
+}
+
+struct DockProfiles: Equatable {
+  var canCreateSecondProfile: Bool
+  var characters: [DockCharacter]
+
+  var hasControls: Bool { characters.count > 1 || canCreateSecondProfile }
+  var activeCharacter: DockCharacter? { characters.first { $0.isActive } ?? characters.first }
+}
+
 struct DockLayout: Equatable {
   var tabs: [DockTabSpec]
   var sheets: [String: DockSheet]
+  var profiles: DockProfiles? = nil
 }
 
 // MARK: - Decoding
@@ -94,10 +112,25 @@ private struct WireTab: Decodable {
   var activePrefixes: [String]?
 }
 
+private struct WireCharacter: Decodable {
+  var id: String?
+  var name: String?
+  var countryId: String?
+  var detail: String?
+  var isActive: Bool?
+  var switchHref: String?
+}
+
+private struct WireProfiles: Decodable {
+  var canCreateSecondProfile: Bool?
+  var characters: [WireCharacter]?
+}
+
 private struct WireLayout: Decodable {
   var version: Int?
   var tabs: [WireTab]?
   var sheets: [String: WireSheet]?
+  var profiles: WireProfiles?
 }
 
 enum DockLayoutCodec {
@@ -118,6 +151,7 @@ enum DockLayoutCodec {
   static let maxGrid = 16
   static let maxLabel = 80
   static let maxID = 64
+  static let maxCharacters = 12
 
   /// nil when the data is not a layout this app understands (wrong version,
   /// too few tabs, nothing usable): the caller falls back to app tabs.
@@ -166,7 +200,35 @@ enum DockLayoutCodec {
       return DockTabSpec(id: id, label: baseLabel(label, badge: badge), icon: icon(tab.icon), href: sheet == nil ? href : nil, sheet: sheet, activePrefixes: prefixes, badge: badge)
     }
     guard tabs.count >= minTabs else { return nil }
-    return DockLayout(tabs: tabs, sheets: sheets)
+    let profiles = decodeProfiles(wire.profiles)
+    return DockLayout(tabs: tabs, sheets: sheets, profiles: profiles)
+  }
+
+  private static func decodeProfiles(_ wire: WireProfiles?) -> DockProfiles? {
+    guard let wire else { return nil }
+    let canCreate = wire.canCreateSecondProfile == true
+    var seen = Set<String>()
+    var characters = [DockCharacter]()
+    for item in (wire.characters ?? []).prefix(maxCharacters) {
+      guard let id = cleanID(item.id), !seen.contains(id),
+        let name = clean(item.name, limit: maxLabel),
+        let countryId = clean(item.countryId, limit: 8),
+        let rawHref = item.switchHref,
+        let switchHref = safePath(rawHref) else { continue }
+      seen.insert(id)
+      characters.append(
+        DockCharacter(
+          id: id,
+          name: name,
+          countryId: countryId,
+          detail: clean(item.detail, limit: maxLabel),
+          isActive: item.isActive == true,
+          switchHref: switchHref
+        )
+      )
+    }
+    guard characters.count > 1 || canCreate else { return nil }
+    return DockProfiles(canCreateSecondProfile: canCreate, characters: characters)
   }
 
   private static func link(_ wire: WireLink) -> DockLink? {

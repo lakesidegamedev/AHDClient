@@ -156,4 +156,32 @@ class DockModelTest {
     assertNull(DockModel.safePath("/" + "a".repeat(400)))
     assertNull(DockModel.safePath(null))
   }
+
+  @Test fun parsesProfilesAndDropsUnsafeSwitchPaths() {
+    val raw = JSONObject(
+      """{
+        "version":1,
+        "tabs":[${tab("a", ""","href":"/a"""")},${tab("b", ""","href":"/b"""")}],
+        "sheets":{},
+        "profiles":{
+          "canCreateSecondProfile":true,
+          "characters":[
+            {"id":"c1","name":"Alice","countryId":"US","detail":"Senator","isActive":true,"switchHref":"/api/auth/active-character?switch=c1"},
+            {"id":"c2","name":"Alice UK","countryId":"UK","isActive":false,"switchHref":"/api/auth/active-character?switch=c2"},
+            {"id":"bad","name":"Evil","countryId":"UK","isActive":false,"switchHref":"https://evil.example/x"}
+          ]
+        }
+      }""",
+    )
+    val model = DockModel.parse(raw)!!
+    val profiles = model.profiles
+    assertNotNull(profiles)
+    assertTrue(profiles!!.canCreateSecondProfile)
+    assertTrue(profiles.hasControls)
+    assertEquals(listOf("c1", "c2"), profiles.characters.map { it.id })
+    assertEquals("c1", profiles.activeCharacter?.id)
+    assertEquals("/api/auth/active-character?switch=c2", profiles.characters[1].switchHref)
+    // Preserved across withApp
+    assertEquals(profiles, model.withApp(true).profiles)
+  }
 }

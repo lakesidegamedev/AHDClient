@@ -165,6 +165,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       cancelAutoHide()
       dock.setExpanded(true, animate = true)
     }
+    override fun onSwitchProfile() = openProfileSwitcher()
   }
   var topBar = NativeTopBar(activity, topBarListener, palette)
     private set
@@ -173,6 +174,8 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   private val prefs = DockPrefs(activity)
   private var customOrder: List<String>? = prefs.customOrder()
   private var customizeSheet: DockCustomizeSheet? = null
+  private var profileDialog: android.app.AlertDialog? = null
+  private var pendingCharacterSwitch = false
   private var pageTitle = "A House Divided"
   private var turnStatus: TopBarTurnStatus? = null
   private var topBarVisible = false
@@ -248,6 +251,9 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val target = Uri.parse(url)
     val current = webView.url?.let { Uri.parse(it) }
     val encodedPath = target.encodedPath ?: "/"
+    if (encodedPath.startsWith("/api/auth/active-character")) {
+      prepareCharacterSwitchRefresh()
+    }
     if (current != null && pageOf(webView.url) == Page.SITE && current.host == target.host && !encodedPath.startsWith("/api/")) {
       val path = encodedPath +
         (target.encodedQuery?.takeIf { it.isNotEmpty() }?.let { "?$it" } ?: "") +
@@ -259,6 +265,51 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     } else {
       webView.loadUrl(url)
     }
+  }
+
+  private fun prepareCharacterSwitchRefresh() {
+    pendingCharacterSwitch = true
+    models.clear()
+    lastFetch.clear()
+    statusFetchedAt = 0L
+  }
+
+  private fun openProfileSwitcher() {
+    val profiles = appliedModel.profiles ?: return
+    if (!profiles.hasControls) return
+    endPreview()
+    showBarsNow()
+    cancelAutoHide()
+    profileDialog?.dismiss()
+    val labels = ArrayList<String>()
+    val actions = ArrayList<() -> Unit>()
+    val site = siteOrigin()
+    for (char in profiles.characters) {
+      val suffix = if (char.isActive) " · ${Texts.s(R.string.dock_profile_active)}" else ""
+      val detail = char.detail?.let { "\n$it" } ?: ""
+      labels.add("${char.name} (${char.countryId})$suffix$detail")
+      actions.add {
+        if (char.isActive) {
+          openGame("$site/profile")
+        } else {
+          openGame(site + char.switchHref)
+        }
+      }
+    }
+    if (profiles.canCreateSecondProfile) {
+      labels.add(Texts.s(R.string.dock_profile_create_second))
+      actions.add { openGame("$site/create-character") }
+    }
+    profileDialog = android.app.AlertDialog.Builder(activity)
+      .setTitle(Texts.s(R.string.dock_profiles_title))
+      .setItems(labels.toTypedArray()) { _, which ->
+        actions.getOrNull(which)?.invoke()
+      }
+      .setOnDismissListener {
+        profileDialog = null
+        if (autoHideBars && autoHidePageActive && !previewing) scheduleAutoHide()
+      }
+      .show()
   }
 
   private var page: Page? = null
@@ -361,7 +412,13 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.GET_WEB_VIEW_CLIENT)) return
     val current = WebViewCompat.getWebViewClient(webView)
     if (current is LoadWatchingClient) return
-    chrome.onPageFinished = { syncPageInset() }
+    chrome.onPageFinished = {
+      syncPageInset()
+      if (pendingCharacterSwitch && pageOf(webView.url) == Page.SITE) {
+        pendingCharacterSwitch = false
+        handler.post { CompanionSafety.run("dock character switch refresh") { requestRefresh(force = true) } }
+      }
+    }
     webView.setWebViewClient(LoadWatchingClient(current, chrome))
   }
 
@@ -514,6 +571,8 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     if (old.parent == null) return
     customizeSheet?.dismiss()
     customizeSheet = null
+    profileDialog?.dismiss()
+    profileDialog = null
     old.closeSheet(animate = false)
     old.pause()
     content.removeView(old)
@@ -868,6 +927,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     }
     if (!moved) return
     val leftInbox = onInbox && !inbox
+    val leftCreator = section == "create-character" && sectionOf(path) != "create-character"
     val returned = now == Page.SITE && page != null && page != Page.SITE
     val newSection = now == Page.SITE && sectionOf(path) != section
     page = now
@@ -878,8 +938,13 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       applyModel()
     }
     tabId = tabFor(now, path)
-    // The player just read the inbox, came back to the game, or finished signing in: look again.
-    if (leftInbox || returned || (authChanged && !nextAuth)) {
+    // The player just read the inbox, finished creating a character, came back to the game, or finished signing in: look again.
+    if (leftInbox || leftCreator || returned || (authChanged && !nextAuth)) {
+      if (leftCreator) {
+        models.clear()
+        lastFetch.clear()
+        statusFetchedAt = 0L
+      }
       handler.post { CompanionSafety.run("dock status fetch") { requestRefresh(force = true) } }
     } else if (countryChanged) {
       // Nation follows the page; throttled per country.
@@ -1000,6 +1065,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     } else base
     appliedModel = next
     dock.setModel(next)
+    topBar.setProfiles(next.profiles)
     // The tab list can change under the page: pick the matching tab again.
     val url = webView.url
     val shown = pageOf(url)

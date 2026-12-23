@@ -219,6 +219,49 @@ struct DockTopBar: View {
           }
         }
         Spacer(minLength: 4)
+        if let profiles = model.profiles, profiles.hasControls {
+          Menu {
+            ForEach(profiles.characters) { char in
+              Button {
+                if char.isActive {
+                  model.openPath("/profile")
+                } else {
+                  model.onSwitchCharacter(char.switchHref)
+                }
+              } label: {
+                if char.isActive {
+                  Label("\(char.name) (\(char.countryId))", systemImage: "checkmark")
+                } else {
+                  Text("\(char.name) (\(char.countryId))")
+                }
+              }
+            }
+            if profiles.canCreateSecondProfile {
+              Divider()
+              Button {
+                model.openPath("/create-character")
+              } label: {
+                Label("Create Second Profile", systemImage: "person.badge.plus")
+              }
+            }
+          } label: {
+            HStack(spacing: 3) {
+              Text(profiles.activeCharacter?.countryId ?? "Profile")
+                .font(.system(size: 11.5, weight: .bold, design: .rounded))
+              Image(systemName: "chevron.down")
+                .font(.system(size: 9, weight: .bold))
+            }
+            .foregroundColor(palette.text)
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(Capsule().fill(palette.base.opacity(0.42)))
+            .overlay(Capsule().stroke(palette.hairline, lineWidth: 0.8))
+          }
+          .accessibilityLabel(
+            profiles.activeCharacter.map { "Switch character, active \($0.name) (\($0.countryId))" }
+              ?? "Characters"
+          )
+        }
         Button { model.toggleStatus() } label: {
           DockTopBarClock(model: model)
         }

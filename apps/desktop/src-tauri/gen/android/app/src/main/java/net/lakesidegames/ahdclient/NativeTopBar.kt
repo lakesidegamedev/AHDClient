@@ -47,6 +47,7 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
     fun onSearch()
     fun onNotifications()
     fun onClock() {}
+    fun onSwitchProfile() {}
   }
 
   companion object {
@@ -85,9 +86,13 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
   private val idleIcon = ImageView(context)
   private val idleText = TextView(context)
   private val ring = TurnRingView(context)
+  private val profileBtn = FrameLayout(context)
+  private val profileChip = LinearLayout(context)
+  private val profileText = TextView(context)
   private val search = TonalIconButton(context, R.drawable.ic_topbar_search, palette, showBadge = false)
   private val bell = TonalIconButton(context, R.drawable.ic_topbar_bell, palette, showBadge = true)
   private var unreadCount = 0
+  private var profiles: DockProfiles? = null
 
   init {
     setWillNotDraw(true)
@@ -190,6 +195,37 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
       it.marginEnd = dp(2)
     })
 
+    // Native character switcher chip (shown when multi-profile switching or 2nd profile creation is active).
+    profileBtn.visibility = View.GONE
+    profileBtn.isClickable = true
+    profileBtn.isFocusable = true
+    profileBtn.background = RippleDrawable(
+      ColorStateList.valueOf(DockM3.withAlpha(palette.text, 0.14f)),
+      null,
+      GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(Color.WHITE) },
+    )
+    profileBtn.setOnClickListener {
+      performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+      listener.onSwitchProfile()
+    }
+    profileChip.orientation = LinearLayout.HORIZONTAL
+    profileChip.gravity = Gravity.CENTER_VERTICAL
+    profileChip.setPadding(dp(8), 0, dp(8), 0)
+    profileChip.background = GradientDrawable().apply {
+      cornerRadius = dp(14).toFloat()
+      setColor(DockM3.tonalButton(palette, DockM3.topBarTop(palette)))
+      setStroke(max(1, dp(1)), DockM3.topBarBorder(palette))
+    }
+    profileText.setTextColor(palette.text)
+    profileText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+    profileText.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    profileText.maxLines = 1
+    profileChip.addView(profileText, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    profileBtn.addView(profileChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(28), Gravity.CENTER))
+    row.addView(profileBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(42)).also {
+      it.marginEnd = dp(2)
+    })
+
     search.contentDescription = Texts.s(R.string.dock_search)
     search.setOnClickListener {
       performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -206,6 +242,22 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
     addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     updateBadge()
     updateClock()
+  }
+
+  fun setProfiles(nextProfiles: DockProfiles?) {
+    profiles = nextProfiles
+    if (nextProfiles == null || !nextProfiles.hasControls) {
+      profileBtn.visibility = View.GONE
+      return
+    }
+    val active = nextProfiles.activeCharacter
+    profileText.text = if (active != null) "${active.countryId} ▾" else "▾"
+    profileBtn.contentDescription = if (active != null) {
+      Texts.s(R.string.dock_top_switch_profile, "${active.name} (${active.countryId})")
+    } else {
+      Texts.s(R.string.dock_profiles_title)
+    }
+    profileBtn.visibility = View.VISIBLE
   }
 
   private fun styleIdleChip(soon: Boolean) {
