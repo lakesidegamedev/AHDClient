@@ -88,7 +88,7 @@ class DockTopBarTest {
     assertFalse(TopBarFormat.isTurnSoon(status(now - 1_000L, true), now))
   }
 
-  @Test fun materialTonalSurfacesAreTranslucentAndThemeAware() {
+  @Test fun materialTonalSurfacesAreOpaqueAndThemeAware() {
     val dark = DockPalette.DEFAULT
     val light = DockPalette.parse("theme-v1:Lf8fafcffffffe2e8f00f172a4755695b4bdbffffff5b4bdb15803db91c1c")!!
     assertEquals(0xff000000.toInt(), DockM3.mix(0xff000000.toInt(), 0xffffffff.toInt(), 0f))
@@ -99,8 +99,8 @@ class DockTopBarTest {
     assertTrue(DockM3.topBarTop(dark) != DockM3.topBarTop(light))
     assertTrue(DockM3.activePill(dark) != dark.card)
     assertTrue(DockM3.activePill(light) != light.card)
-    val darkAlpha = DockM3.topBarTop(dark) ushr 24
-    assertTrue(darkAlpha in 225..255)
+    assertEquals(0xff, (DockM3.topBarTop(dark) ushr 24))
+    assertEquals(0xff, (DockM3.dockTop(dark) ushr 24))
   }
 
   @Test fun customizationOptionsMatchTheSixApprovedLinks() {

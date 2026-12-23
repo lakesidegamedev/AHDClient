@@ -179,26 +179,26 @@ object DockM3 {
     (color and 0x00ffffff) or (((alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt()) shl 24)
 
   fun topBarTop(palette: DockPalette): Int =
-    if (palette.light) withAlpha(mix(0xffffffff.toInt(), palette.card, 0.08f), 0.94f)
-    else withAlpha(mix(mix(palette.card, palette.selected, 0.08f), 0xffffffff.toInt(), 0.03f), 0.92f)
+    if (palette.light) mix(0xffffffff.toInt(), palette.card, 0.08f)
+    else mix(mix(palette.card, palette.selected, 0.08f), 0xffffffff.toInt(), 0.03f)
 
   fun topBarBottom(palette: DockPalette): Int =
-    if (palette.light) withAlpha(mix(0xfff1f4fb.toInt(), palette.card, 0.08f), 0.94f)
-    else withAlpha(mix(palette.card, palette.page, 0.38f), 0.92f)
+    if (palette.light) mix(0xfff1f4fb.toInt(), palette.card, 0.08f)
+    else mix(palette.card, palette.page, 0.38f)
 
   fun dockTop(palette: DockPalette): Int =
-    if (palette.light) withAlpha(0xffffffff.toInt(), 0.95f)
-    else withAlpha(mix(palette.card, 0xffffffff.toInt(), 0.045f), 0.93f)
+    if (palette.light) 0xffffffff.toInt()
+    else mix(palette.card, 0xffffffff.toInt(), 0.045f)
 
   fun dockBottom(palette: DockPalette): Int =
-    if (palette.light) withAlpha(mix(0xfff7f9fd.toInt(), palette.card, 0.04f), 0.95f)
-    else withAlpha(mix(palette.card, palette.page, 0.34f), 0.93f)
+    if (palette.light) mix(0xfff7f9fd.toInt(), palette.card, 0.04f)
+    else mix(palette.card, palette.page, 0.34f)
 
   fun activePill(palette: DockPalette): Int =
     mix(palette.card, palette.selected, if (palette.light) 0.14f else 0.19f)
 
   fun tonalButton(palette: DockPalette, surface: Int): Int =
-    if (palette.light) withAlpha(mix(surface, palette.primary, 0.07f), 0.95f)
+    if (palette.light) mix(surface, palette.primary, 0.07f)
     else withAlpha(0xffffffff.toInt(), 0.08f)
 
   fun topBarBorder(palette: DockPalette): Int =
