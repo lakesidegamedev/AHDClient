@@ -279,6 +279,7 @@ class MainActivity : TauriActivity() {
       )
     }
     super.onCreate(savedInstanceState)
+    AppUpdate.scheduleBackgroundCheck(this)
     resources.configuration.let { shownScale = it.fontScale; shownDensity = it.densityDpi; shownDirection = it.layoutDirection }
   }
 

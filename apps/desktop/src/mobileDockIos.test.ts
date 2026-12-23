@@ -219,8 +219,10 @@ describe("iOS dock fix round contract", () => {
     expect(nav).toContain("if !opened { self?.showLinkFailure(url) }");
     expect(nav).toContain("guard DockExternal.url(url.absoluteString) != nil");
     expect(core).toContain(
-      '"wiki.ahousedividedgame.com", "discord.gg", "www.patreon.com", "lakesidegames.net", "docs.lakesidegames.net"',
+      '"wiki.ahousedividedgame.com", "discord.gg", "docs.lakesidegames.net"',
     );
+    expect(core).not.toContain('"www.patreon.com"');
+    expect(core).not.toContain('"lakesidegames.net"');
     expect(core).toContain(
       'static let mailbox = "admin@ahousedividedgame.com"',
     );

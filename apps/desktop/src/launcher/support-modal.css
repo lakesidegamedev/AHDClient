@@ -99,6 +99,8 @@
 
 .support-footer {
   margin-top: 14px;
+  display: grid;
+  gap: 8px;
 }
 
 .support-cta {
@@ -111,4 +113,18 @@
   color: #fff;
   font: 650 15px/1.2 system-ui, sans-serif;
   text-decoration: none;
+}
+
+.support-cta-secondary {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.support-link {
+  text-align: center;
+  color: var(--muted);
+  font: 500 13px/1.4 system-ui, sans-serif;
+  text-decoration: none;
+  padding: 6px;
 }

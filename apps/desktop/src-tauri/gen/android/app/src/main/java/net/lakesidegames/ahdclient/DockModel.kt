@@ -58,7 +58,7 @@ data class DockPalette(
 }
 
 /** Things only the app can do, so only app-built menu rows carry one. */
-enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE }
+enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE, SUPPORT, SHARE, CHECK_UPDATE }
 
 data class DockLink(
   val id: String,
@@ -282,6 +282,8 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
     val WORLD_ICON = grid("00011111000", "00100000100", "01001100110", "01001000010", "11111111111", "01001000010", "01001100110", "01000000010", "00100000100", "00011111000", "00000000000")
     val MARKET_ICON = grid("00000000000", "00000000110", "00000001110", "00000011010", "00000110010", "00001100010", "00011000010", "01110000010", "01100000000", "11111111110", "00000000000")
     val HELP_ICON = grid("00011111000", "00100000100", "01001110010", "01010001010", "01000001010", "01000010010", "01000110010", "01000000010", "00100000100", "00011111000", "00000000000")
+    val SUPPORT_ICON = grid("00000000000", "00110001100", "01111011110", "01111111110", "01111111110", "00111111100", "00011111000", "00001110000", "00000100000", "00000000000", "00000000000")
+    val SHARE_ICON = grid("00000100000", "00001110000", "00010101000", "00000100000", "01100100110", "01000100010", "01000000010", "01000000010", "01111111110", "00000000000", "00000000000")
 
     private fun grid(vararg rows: String) = PixelIcon(rows.toList())
 
@@ -290,10 +292,13 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
       if (fromGame) links.add(DockLink("app-briefing", Texts.s(R.string.dock_briefing), null, BRIEFING_ICON, AppAction.BRIEFING))
       if (fromGame) links.add(DockLink("app-ask", Texts.s(R.string.dock_ask), null, ASK_ICON, AppAction.ASK))
       if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_phone_alerts), null, ALERTS_ICON, AppAction.ALERTS))
+      links.add(DockLink("app-support", Texts.s(R.string.dock_support), null, SUPPORT_ICON, AppAction.SUPPORT))
+      if (fromGame) links.add(DockLink("app-share", Texts.s(R.string.dock_share), null, SHARE_ICON, AppAction.SHARE))
       val settingsLabel = if (fromGame) R.string.dock_app_settings else R.string.dock_settings
       links.add(DockLink("app-settings", Texts.s(settingsLabel), null, SETTINGS_ICON, AppAction.SETTINGS))
       if (fromGame) links.add(DockLink("app-customize", Texts.s(R.string.dock_customize_bottom), null, MORE_ICON, AppAction.CUSTOMIZE))
       if (update != null) links.add(DockLink("app-update", Texts.s(R.string.dock_update, update), null, UPDATE_ICON, AppAction.UPDATE))
+      else links.add(DockLink("app-check-update", Texts.s(R.string.dock_check_update), null, UPDATE_ICON, AppAction.CHECK_UPDATE))
       if (fromGame || signedIn) links.add(DockLink("app-launcher", Texts.s(R.string.dock_launcher), null, LAUNCHER_ICON, AppAction.LAUNCHER))
       return DockSection(APP_SECTION_ID, if (fromGame) APP_SECTION_TITLE else "", links)
     }
@@ -330,6 +335,8 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
     private const val G_BANK = """["00000100000","00011111000","01111111110","11111111111","00000000000","01100100110","01100100110","01100100110","01100100110","00000000000","11111111111"]"""
     private const val G_GEAR = """["00011011000","00111111100","01100000110","11001110011","11001010011","01101110110","01100000110","11000000011","01111111110","00110101100","00000000000"]"""
     private const val G_BOOK = """["00000000000","01111011110","01000100010","01000100010","01000100010","01000100010","01000100010","01000100010","01111111110","00000100000","00000000000"]"""
+    private const val G_CHAT = """["00111111100","01000000010","10000000001","10010101001","10000000001","01000000010","00111111100","00010000000","00100000000","00000000000","00000000000"]"""
+    private const val G_HEART = """["00000000000","00110001100","01111011110","01111111110","01111111110","00111111100","00011111000","00001110000","00000100000","00000000000","00000000000"]"""
     private const val G_BELL = """["00000100000","00011111000","00100000100","00100000100","00100000100","00100000100","01000000010","01111111110","00000000000","00001110000","00000000000"]"""
 
     private val FIXTURE_JSON = """
@@ -371,8 +378,8 @@ class DockModel(val tabs: List<DockTab>, val sheets: Map<String, DockSheet>, val
              {"id":"portfolio","label":"Portfolio","href":"/portfolio","icon":{"grid":$G_BANK}},
              {"id":"settings","label":"Settings","href":"/settings","icon":{"grid":$G_GEAR}}]},
            {"id":"help:community","title":"Community","links":[
-             {"id":"discord","label":"Discord","href":"https://discord.gg/DmF8zJJuqN","external":true,"icon":{"grid":$G_BOOK}},
-             {"id":"patreon","label":"Patreon","href":"https://www.patreon.com/cw/AHouseDivided","external":true,"icon":{"grid":$G_BOOK}}]},
+             {"id":"discord","label":"Discord","href":"https://discord.gg/DmF8zJJuqN","external":true,"icon":{"grid":$G_CHAT}},
+             {"id":"patreon","label":"Patreon","href":"https://www.patreon.com/cw/AHouseDivided","external":true,"icon":{"grid":$G_HEART}}]},
            {"id":"help:support","title":"Support","links":[
              {"id":"support","label":"Email support","href":"mailto:admin@ahousedividedgame.com","external":true,"icon":{"grid":$G_BOOK}},
              {"id":"privacy","label":"Privacy","href":"/privacy"}]}]}}}

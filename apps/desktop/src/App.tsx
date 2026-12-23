@@ -1090,7 +1090,12 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
       {content}
       <UpdateNotice enabled={!mobile} />
       {savesDialog}
-      {supportOpen && <SupportModal onClose={() => setSupportOpen(false)} />}
+      {supportOpen && (
+        <SupportModal
+          allowExternalCheckout={platform === "android"}
+          onClose={() => setSupportOpen(false)}
+        />
+      )}
       {settingsMenu}
       {shortcutsOpen ? <ShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
       {diagnosticPanel}
@@ -1152,7 +1157,12 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
             />
           </main>
           {savesDialog}
-          {supportOpen && <SupportModal onClose={() => setSupportOpen(false)} />}
+          {supportOpen && (
+        <SupportModal
+          allowExternalCheckout={platform === "android"}
+          onClose={() => setSupportOpen(false)}
+        />
+      )}
       {settingsMenu}
           {diagnosticPanel}
           {diagnosticPrompt}
@@ -1176,7 +1186,12 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
             <button onClick={() => setSettingsOpen(true)}>{t("settings.title")}</button>
           </nav>
         </main>
-        {supportOpen && <SupportModal onClose={() => setSupportOpen(false)} />}
+        {supportOpen && (
+        <SupportModal
+          allowExternalCheckout={platform === "android"}
+          onClose={() => setSupportOpen(false)}
+        />
+      )}
       {settingsMenu}
         {diagnosticPanel}
         {diagnosticPrompt}
@@ -1393,7 +1408,12 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
         onLinkAccount={linkAccount}
         onUpgradeSupporter={() => void online.help("help.patreon").catch(fail)}
       />}
-      {supportOpen && <SupportModal onClose={() => setSupportOpen(false)} />}
+      {supportOpen && (
+        <SupportModal
+          allowExternalCheckout={platform === "android"}
+          onClose={() => setSupportOpen(false)}
+        />
+      )}
       {settingsMenu}
       {diagnosticPanel}
       {diagnosticPrompt}

@@ -73,8 +73,14 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     /** Reports the current page heading and document title for the native top bar. */
     private const val TITLE_BRIDGE =
       "(function(){if(window.__ahdDockTitle)return;window.__ahdDockTitle=1;var last='';var scheduled=false;" +
+        "function readSpacedText(el){if(!el)return '';" +
+        "if(typeof el.innerText==='string'&&el.innerText.trim()){" +
+        "return el.innerText.split('\\n').join(' ').split('\\t').join(' ').split(' ').filter(function(p){return p;}).join(' ');}" +
+        "var parts=[];function walk(node){if(!node)return;if(node.nodeType===3){var s=(node.nodeValue||'').trim();if(s)parts.push(s);return;}" +
+        "if(node.nodeType===1){var c=node.childNodes;for(var i=0;i<c.length;i++)walk(c[i]);}}walk(el);" +
+        "return parts.join(' ').split(' ').filter(function(p){return p;}).join(' ');}" +
         "function report(){scheduled=false;var title=(document.title||'').split('|')[0].trim();" +
-        "var heading=document.querySelector('h1');if(heading&&heading.textContent&&heading.textContent.trim())title=heading.textContent.trim();" +
+        "var heading=document.querySelector('h1');var spaced=readSpacedText(heading);if(spaced)title=spaced;" +
         "if(!title||title===last)return;last=title;" +
         "if(window.__ahdSyncChrome)window.__ahdSyncChrome();try{ahdDock.postMessage('page-title:'+title)}catch(e){}}" +
         "function queue(){if(scheduled)return;scheduled=true;requestAnimationFrame(report);}" +
@@ -82,6 +88,24 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         "setTimeout(report,300);setTimeout(report,1200);" +
         "if(document.body){new MutationObserver(queue).observe(document.body,{childList:true,subtree:true,characterData:true});}" +
         "else{document.addEventListener('DOMContentLoaded',queue,{once:true});}})();"
+
+    /** Hides duplicate web Ask Keir controls and reports open game modals so native chrome steps aside. */
+    private const val OVERLAY_BRIDGE =
+      "(function(){if(window.__ahdDockOverlay)return;window.__ahdDockOverlay=1;" +
+        "function injectStyle(){if(document.getElementById('ahd-native-dock-hide'))return;" +
+        "var style=document.createElement('style');style.id='ahd-native-dock-hide';" +
+        "style.textContent='[data-ask-fab],[data-ask-sheet]{display:none!important;}';" +
+        "(document.head||document.documentElement).appendChild(style);}" +
+        "injectStyle();var last=false;var scheduled=false;" +
+        "function hasOpenModal(){var nodes=document.querySelectorAll('[role=\"dialog\"][aria-modal=\"true\"],[role=\"alertdialog\"][aria-modal=\"true\"],dialog[open]');" +
+        "for(var i=0;i<nodes.length;i++){var el=nodes[i];if(el.getAttribute('aria-hidden')==='true'||el.hasAttribute('inert'))continue;" +
+        "var st=window.getComputedStyle(el);if(st.display!=='none'&&st.visibility!=='hidden'&&st.opacity!=='0')return true;}return false;}" +
+        "function check(){scheduled=false;injectStyle();var open=hasOpenModal();if(open===last)return;last=open;" +
+        "try{ahdDock.postMessage(open?'modal-open':'modal-closed')}catch(e){}}" +
+        "function queue(){if(scheduled)return;scheduled=true;requestAnimationFrame(check);}" +
+        "function start(){injectStyle();if(!document.documentElement)return;" +
+        "new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['open','aria-modal','aria-hidden','inert','role','style','class']});queue();}" +
+        "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start,{once:true});}else{start();}})();"
 
     /** Reserves room for the native top bar and hides the site navbar on game pages, never on sign-in pages. */
     private const val CHROME_BRIDGE =
@@ -136,6 +160,11 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   private val topBarListener = object : NativeTopBar.Listener {
     override fun onSearch() = this@NativeNav.onSearch()
     override fun onNotifications() = onOpenPath("/notifications")
+    override fun onClock() {
+      showBarsNow()
+      cancelAutoHide()
+      dock.setExpanded(true, animate = true)
+    }
   }
   var topBar = NativeTopBar(activity, topBarListener, palette)
     private set
@@ -266,6 +295,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   private var refreshAgain = false
   private val lastFetch = HashMap<DockKey, Long>()
   private var statusFetchedAt = 0L
+  private var turnStatusFetchedAt = 0L
   private var appliedModel: DockModel = DockModel.fallback(false)
 
   private val follow = object : Runnable {
@@ -295,12 +325,13 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       CompanionSafety.run("load watching client") { watchLoads() }
     }
     if (dock.parent == null) {
-      // A transparent overlay: only the dock surface takes touches.
-      content.addView(dock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM))
+      // Top bar sits underneath the dock so expanded dock sheets and scrim always cover it.
       topBar.visibility = View.GONE
       content.addView(topBar, FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
+      // A transparent overlay: only the dock surface takes touches.
+      content.addView(dock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM))
       // Silences the floating AHD button mobile.rs keeps as a fallback for a
       // bar that never attached. A WebView too old for document-start scripts
       // shows both, which still leaves every action reachable.
@@ -370,9 +401,15 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
             if (fetching != null) refreshAgain = true else requestRefresh(force = false)
           }
           data == "turn-complete" -> {
-            turnStatus = turnStatus?.copy(processing = false, processingStartedAt = null)
+            turnStatus = turnStatus?.copy(processing = false, processingStartedAt = null, processingPhaseLabel = null)
+            dock.setTurnStatus(turnStatus)
             syncTopBarData()
-            handler.postDelayed({ CompanionSafety.run("dock turn refresh") { requestRefresh(force = true) } }, TURN_SETTLE_MS)
+            handler.postDelayed({
+              CompanionSafety.run("dock turn refresh") {
+                requestRefresh(force = true)
+                refreshTurnStatusFallback(maxAgeMs = 0L)
+              }
+            }, TURN_SETTLE_MS)
           }
           data.startsWith("page-title:") -> {
             CompanionSafety.run("top bar title") { updatePageTitle(data.removePrefix("page-title:")) }
@@ -380,6 +417,8 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
           data.startsWith("turn-status:") -> {
             CompanionSafety.run("top bar status") { updateTurnStatus(data.removePrefix("turn-status:")) }
           }
+          data == "modal-open" -> handler.post { CompanionSafety.run("dock modal open") { setModalHidden(true) } }
+          data == "modal-closed" -> handler.post { CompanionSafety.run("dock modal closed") { setModalHidden(false) } }
           data == "scroll-activity" -> CompanionSafety.run("dock scroll") { noteScrollActivity() }
         }
       }
@@ -393,8 +432,9 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       WebViewCompat.addDocumentStartJavaScript(webView, TURN_BRIDGE, gameOrigins)
       WebViewCompat.addDocumentStartJavaScript(webView, TITLE_BRIDGE, gameOrigins)
       WebViewCompat.addDocumentStartJavaScript(webView, CHROME_BRIDGE, gameOrigins)
+      WebViewCompat.addDocumentStartJavaScript(webView, OVERLAY_BRIDGE, gameOrigins)
     }
-    webView.evaluateJavascript(AUTO_HIDE_BRIDGE + TURN_BRIDGE + TITLE_BRIDGE + CHROME_BRIDGE +
+    webView.evaluateJavascript(AUTO_HIDE_BRIDGE + TURN_BRIDGE + TITLE_BRIDGE + CHROME_BRIDGE + OVERLAY_BRIDGE +
       "window.dispatchEvent(new Event('ahd:dock-ready'));", null)
   }
 
@@ -411,7 +451,12 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     net.lakesidegames.briefing.NativePush.holdBack = { href -> AlertsPolicy.isViewing(href, viewingPath) }
     handler.post { CompanionSafety.run("alerts viewing") { updateViewing() } }
     // Coming back to the app is a reason to look again, without waiting for the timer.
-    handler.post { CompanionSafety.run("dock foreground refresh") { requestRefresh(force = true) } }
+    handler.post {
+      CompanionSafety.run("dock foreground refresh") {
+        requestRefresh(force = true)
+        refreshTurnStatusFallback(maxAgeMs = STATUS_GAP_MS)
+      }
+    }
     handler.postDelayed(fetch, STATUS_INTERVAL_MS)
     dock.resume()
     topBar.resume()
@@ -475,16 +520,19 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val oldTop = topBar
     oldTop.pause()
     content.removeView(oldTop)
-    dock = NativeDock(activity, this, palette)
-    content.addView(dock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-      ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM))
+    // Add top bar before dock so expanded dock sheets always draw over it.
     topBar = NativeTopBar(activity, topBarListener, palette)
     topBar.visibility = if (topBarVisible) View.VISIBLE else View.GONE
     content.addView(topBar, FrameLayout.LayoutParams(
       ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
+    dock = NativeDock(activity, this, palette)
+    content.addView(dock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+      ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM))
     dock.resume()
     topBar.resume()
     topBar.setAutoHidden(barsHidden, animate = false)
+    dock.setTurnStatus(turnStatus)
+    dock.setHistoryState(webView.canGoBack(), webView.canGoForward())
     applyModel()
     showStatus()
     if (!previewing) dock.showSelected(tabId, animate = false)
@@ -570,6 +618,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       setTopBarVisible(true)
       cancelAutoHide()
       setAutoHidePageActive(false)
+      dock.setTurnStatus(sampleTurn)
       topBar.setData(title, sampleStatus, sampleTurn)
       topBar.fit(lastLeft, lastTop, lastRight, lastBottom, lastKeyboard)
     } else {
@@ -634,11 +683,46 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         link.app == AppAction.LAUNCHER -> { webView.loadUrl(LAUNCHER) }
         link.app == AppAction.SETTINGS -> { webView.loadUrl("$LAUNCHER?screen=settings") }
         link.app == AppAction.CUSTOMIZE -> openCustomize()
+        link.app == AppAction.SUPPORT -> openExternal("https://lakesidegames.net/supporters")
+        link.app == AppAction.SHARE -> shareCurrentPage()
+        link.app == AppAction.CHECK_UPDATE -> AppUpdate.checkNow(activity)
         // Wiki, Discord, Patreon, support mail: outside the game WebView, never loaded in it.
         link.external -> openExternal(link.href)
         else -> DockModel.safePath(link.href)?.let { openGame(site + it) }
       }
     }
+  }
+
+  private fun shareCurrentPage() {
+    val raw = lastGameUrl ?: webView.url ?: return
+    val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return
+    if (uri.scheme != "https" || uri.host !in SITE_HOSTS.split('|')) return
+    val share = Intent(Intent.ACTION_SEND).apply {
+      type = "text/plain"
+      putExtra(Intent.EXTRA_SUBJECT, pageTitle)
+      putExtra(Intent.EXTRA_TEXT, "$pageTitle\n$raw")
+    }
+    try {
+      activity.startActivity(Intent.createChooser(share, Texts.s(R.string.dock_share)))
+    } catch (_: ActivityNotFoundException) {
+      Unit
+    }
+  }
+
+  override fun onBack() {
+    if (webView.canGoBack()) webView.goBack()
+  }
+
+  override fun onForward() {
+    if (webView.canGoForward()) webView.goForward()
+  }
+
+  override fun onReload() {
+    webView.reload()
+  }
+
+  override fun onShare() {
+    shareCurrentPage()
   }
 
   /** Browser (or the mail app) for an allow-listed outside address; the check runs again here, at the last step. */
@@ -753,7 +837,11 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   private fun followPage() {
     val url = webView.url
     val now = pageOf(url) ?: return
-    if (now != Page.SITE) applyPalette(DockPalette.DEFAULT)
+    dock.setHistoryState(webView.canGoBack(), webView.canGoForward())
+    if (now != Page.SITE) {
+      applyPalette(DockPalette.DEFAULT)
+      setModalHidden(false)
+    }
     val uri = if (now == Page.SITE) Uri.parse(url) else null
     val path = uri?.path
     if (now == Page.SITE) lastGameUrl = url
@@ -1039,6 +1127,11 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     syncTopBarData()
   }
 
+  private fun setModalHidden(hidden: Boolean) {
+    dock.setModalHidden(hidden)
+    topBar.setModalHidden(hidden)
+  }
+
   private fun updateTurnStatus(payload: String) {
     val parsed = TopBarTurnStatus.parse(payload) ?: return
     val previous = turnStatus
@@ -1047,13 +1140,41 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         ?: previous?.processingStartedAt?.takeIf { previous.processing }
         ?: System.currentTimeMillis()
     } else null
-    turnStatus = parsed.copy(processingStartedAt = started)
+    val next = parsed.copy(processingStartedAt = started)
+    turnStatus = next
+    dock.setTurnStatus(next)
     syncTopBarData()
+  }
+
+  private fun refreshTurnStatusFallback(maxAgeMs: Long = STATUS_GAP_MS) {
+    if (previewing) return
+    val now = SystemClock.elapsedRealtime()
+    if (turnStatusFetchedAt > 0L && now - turnStatusFetchedAt < maxAgeMs) return
+    turnStatusFetchedAt = now
+    val target = "${siteOrigin()}/api/game/turn/status"
+    Thread {
+      val body = CompanionSafety.get("turn status fetch", null as String?) {
+        val conn = java.net.URL(target).openConnection() as java.net.HttpURLConnection
+        try {
+          conn.connectTimeout = 8000
+          conn.readTimeout = 8000
+          conn.instanceFollowRedirects = false
+          if (conn.responseCode != 200) return@get null
+          conn.inputStream.bufferedReader().use { it.readText().take(8192) }
+        } finally {
+          conn.disconnect()
+        }
+      } ?: return@Thread
+      handler.post { CompanionSafety.run("turn status apply") { updateTurnStatus(body) } }
+    }.start()
   }
 
   private fun syncTopBarData() {
     if (previewing) return
-    topBar.setData(pageTitle, statusNow, turnStatus)
+    val rawUnread = inboxNow?.first ?: statusNow?.notifications ?: 0
+    val fresh = inboxNow == null || (inboxNow?.second ?: 0L) > inboxVisitedAt
+    val liveUnread = if (accountLive() && fresh && !onInbox) rawUnread else 0
+    topBar.setData(pageTitle, statusNow, turnStatus, liveUnread)
   }
 
   private fun setTopBarVisible(visible: Boolean) {
@@ -1068,6 +1189,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         topBar.fit(lastLeft, lastTop, lastRight, lastBottom, lastKeyboard)
         topBar.setAutoHidden(barsHidden, animate = false)
         dock.setAutoHidden(barsHidden, animate = false)
+        refreshTurnStatusFallback(maxAgeMs = STATUS_GAP_MS)
       }
     }
     setAutoHidePageActive(visible)

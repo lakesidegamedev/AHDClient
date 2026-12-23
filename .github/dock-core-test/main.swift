@@ -85,12 +85,12 @@ check(staff.sheets["more"]?.sections.contains { $0.id == "help:community" } == t
 check(staff.sheets["nation"]?.sections.first?.id == "switch-country", "country switcher section kept")
 check(links(staff.sheets["nation"]).contains { $0.id == "country:US" }, "country link ids with colons survive")
 
-// External links.
+// External links. Patreon is intentionally rejected on iOS (App Store Guideline 3.1.1).
 let staffExternal = links(staff.sheets["more"]).filter { $0.external }
-check(staffExternal.count == 7, "staff has 7 external links (got \(staffExternal.count))")
-check(links(player.sheets["more"]).filter { $0.external }.count == 6, "player has 6 external links")
+check(staffExternal.count == 5, "staff has 5 allowed external links on iOS (got \(staffExternal.count))")
+check(links(player.sheets["more"]).filter { $0.external }.count == 4, "player has 4 allowed external links on iOS")
 let hosts = Set(staffExternal.compactMap { URL(string: $0.href)?.host ?? ($0.href.hasPrefix("mailto:") ? "mailto" : nil) })
-check(hosts == ["wiki.ahousedividedgame.com", "discord.gg", "www.patreon.com", "lakesidegames.net", "docs.lakesidegames.net", "mailto"],
+check(hosts == ["wiki.ahousedividedgame.com", "discord.gg", "docs.lakesidegames.net", "mailto"],
   "external hosts parsed: \(hosts)")
 check(links(staff.sheets["more"]).filter { !$0.external }.allSatisfy { $0.href.hasPrefix("/") }, "in-game links stay paths")
 
@@ -152,8 +152,8 @@ check(withoutInbox.flatMap { $0.links }.count == moreLinks.count - 1, "only that
 
 check(DockExternal.url("https://wiki.ahousedividedgame.com")?.host == "wiki.ahousedividedgame.com", "wiki allowed")
 check(DockExternal.url("https://discord.gg/DmF8zJJuqN") != nil, "discord allowed")
-check(DockExternal.url("https://www.patreon.com/cw/AHouseDividedGame/membership") != nil, "patreon allowed")
-check(DockExternal.url("https://lakesidegames.net/supporters") != nil, "supporters allowed")
+check(DockExternal.url("https://www.patreon.com/cw/AHouseDividedGame/membership") == nil, "patreon rejected on iOS")
+check(DockExternal.url("https://lakesidegames.net/supporters") == nil, "external supporters page rejected on iOS")
 check(DockExternal.url("https://docs.lakesidegames.net") != nil, "docs allowed")
 check(DockExternal.url("mailto:admin@ahousedividedgame.com") != nil, "support mail allowed")
 for bad in [

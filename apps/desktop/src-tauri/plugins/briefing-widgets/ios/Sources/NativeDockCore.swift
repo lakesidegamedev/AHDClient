@@ -30,7 +30,7 @@ struct DockPalette: Equatable {
 
 /// Somewhere the app itself can take the player.
 enum DockApp: String {
-  case game, briefing, inbox, ask, alerts, launcher, settings
+  case game, briefing, inbox, ask, alerts, launcher, settings, support, share
 }
 
 struct DockTab: Identifiable, Equatable {
@@ -87,14 +87,23 @@ enum DockAppIcons {
     "00000000000", "01111011110", "01111011110", "01111011110", "01111011110", "00000000000",
     "01111011110", "01111011110", "01111011110", "01111011110", "00000000000",
   ])
+  static let support = DockIcon(name: "support", grid: [
+    "00000000000", "00110001100", "01111011110", "01111111110", "01111111110", "00111111100",
+    "00011111000", "00001110000", "00000100000", "00000000000", "00000000000",
+  ])
+  static let share = DockIcon(name: "share", grid: [
+    "00000100000", "00001110000", "00010101000", "00000100000", "01100100110", "01000100010",
+    "01000000010", "01000000010", "01111111110", "00000000000", "00000000000",
+  ])
 }
 
 /// Where the dock may send the player outside the game webview. A link only
 /// gets here when the game marks it `external`, and only these destinations
 /// survive: https on a short host list, and mail to the support address.
+/// Patreon is excluded on iOS to comply with App Store Guideline 3.1.1.
 enum DockExternal {
   static let hosts: Set<String> = [
-    "wiki.ahousedividedgame.com", "discord.gg", "www.patreon.com", "lakesidegames.net", "docs.lakesidegames.net",
+    "wiki.ahousedividedgame.com", "discord.gg", "docs.lakesidegames.net",
   ]
   static let mailbox = "admin@ahousedividedgame.com"
 

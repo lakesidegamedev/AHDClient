@@ -3,13 +3,16 @@ import StoreKit
 import SwiftUI
 import UIKit
 
+extension Notification.Name {
+  static let ahdSupporterStatusChanged = Notification.Name("ahdSupporterStatusChanged")
+}
+
 /// Supporter tier catalog for App Store in-app purchases (StoreKit 2).
 /// Perks intentionally exclude sandbox account access.
 struct SupporterTierPlan: Identifiable {
   let id: String
   let tierKey: String
   let name: String
-  let fallbackPrice: String
   let tagline: String
   let highlighted: Bool
   let perks: [String]
@@ -19,7 +22,6 @@ struct SupporterTierPlan: Identifiable {
       id: "net.lakesidegames.ahdclient.supporter.monthly",
       tierKey: "supporter",
       name: "Supporter",
-      fallbackPrice: "$4.99 / month",
       tagline: "Keep the servers running and unlock core supporter perks.",
       highlighted: false,
       perks: [
@@ -37,7 +39,6 @@ struct SupporterTierPlan: Identifiable {
       id: "net.lakesidegames.ahdclient.supporter_plus.monthly",
       tierKey: "supporter-plus",
       name: "Supporter+",
-      fallbackPrice: "$9.99 / month",
       tagline: "Full cosmetic set, permanent achievement, and extra reach.",
       highlighted: true,
       perks: [
@@ -52,7 +53,6 @@ struct SupporterTierPlan: Identifiable {
       id: "net.lakesidegames.ahdclient.champion.monthly",
       tierKey: "supporter-plus-plus",
       name: "Champion",
-      fallbackPrice: "$19.99 / month",
       tagline: "Top-tier backing for players carrying the servers.",
       highlighted: false,
       perks: [
@@ -68,6 +68,12 @@ struct SupporterTierPlan: Identifiable {
   static let productIDs: [String] = all.map { $0.id }
 }
 
+private enum SyncOutcome {
+  case synced
+  case accountConflict(String)
+  case failed(String)
+}
+
 @MainActor
 final class SupporterStoreModel: ObservableObject {
   @Published var products: [String: Product] = [:]
@@ -76,13 +82,33 @@ final class SupporterStoreModel: ObservableObject {
   @Published var purchasingID: String?
   @Published var statusMessage: String?
   @Published var errorMessage: String?
+  @Published var pendingSyncTransaction: StoreKit.Transaction?
+  @Published var pendingSyncJWS: String?
+
+  private var appAccountToken: UUID?
+  private var observer: NSObjectProtocol?
 
   private static let verifyEndpoint = URL(string: "https://ahousedividedgame.com/api/mobile/iap/apple/verify")!
+
+  init() {
+    observer = NotificationCenter.default.addObserver(
+      forName: .ahdSupporterStatusChanged,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      Task { await self?.refreshEntitlements(syncToServer: false) }
+    }
+  }
+
+  deinit {
+    if let observer { NotificationCenter.default.removeObserver(observer) }
+  }
 
   func load() async {
     loading = true
     errorMessage = nil
     defer { loading = false }
+    await fetchAccountToken()
     do {
       let fetched = try await Product.products(for: SupporterTierPlan.productIDs)
       var map: [String: Product] = [:]
@@ -97,7 +123,9 @@ final class SupporterStoreModel: ObservableObject {
   }
 
   func priceLabel(for plan: SupporterTierPlan) -> String {
-    guard let product = products[plan.id] else { return plan.fallbackPrice }
+    guard let product = products[plan.id] else {
+      return loading ? "Loading…" : "Unavailable"
+    }
     return product.displayPrice + " / month"
   }
 
@@ -107,25 +135,45 @@ final class SupporterStoreModel: ObservableObject {
       return
     }
     guard let product = products[plan.id] else {
-      errorMessage = "This tier is not live in the App Store yet. Check back soon."
+      errorMessage = "This tier is not available from the App Store right now."
       return
+    }
+    if appAccountToken == nil {
+      await fetchAccountToken()
     }
     purchasingID = plan.id
     errorMessage = nil
     statusMessage = nil
     defer { purchasingID = nil }
     do {
-      let result = try await product.purchase()
+      var options = Set<Product.PurchaseOption>()
+      if let token = appAccountToken {
+        options.insert(.appAccountToken(token))
+      }
+      let result = try await product.purchase(options: options)
       switch result {
       case .success(let verification):
         switch verification {
         case .verified(let transaction):
-          let synced = await syncTransactionToServer(jws: verification.jwsRepresentation)
-          await transaction.finish()
-          await refreshEntitlements(syncToServer: false)
-          statusMessage = synced
-            ? "\(plan.name) is now active on your account."
-            : "Purchase completed. Perks will finish syncing shortly."
+          let outcome = await Self.syncTransactionToServer(jws: verification.jwsRepresentation)
+          switch outcome {
+          case .synced:
+            // Finish only after the server confirms activation so StoreKit redelivers on failure.
+            await transaction.finish()
+            pendingSyncTransaction = nil
+            pendingSyncJWS = nil
+            await refreshEntitlements(syncToServer: false)
+            NotificationCenter.default.post(name: .ahdSupporterStatusChanged, object: nil)
+            statusMessage = "\(plan.name) is now active on your account."
+          case .accountConflict(let reason):
+            errorMessage = reason
+            pendingSyncTransaction = transaction
+            pendingSyncJWS = verification.jwsRepresentation
+          case .failed(let reason):
+            errorMessage = reason
+            pendingSyncTransaction = transaction
+            pendingSyncJWS = verification.jwsRepresentation
+          }
         case .unverified:
           errorMessage = "Apple could not verify this transaction."
         }
@@ -141,6 +189,28 @@ final class SupporterStoreModel: ObservableObject {
     }
   }
 
+  func retryPendingSync() async {
+    guard let jws = pendingSyncJWS, let transaction = pendingSyncTransaction else { return }
+    loading = true
+    errorMessage = nil
+    statusMessage = nil
+    defer { loading = false }
+    let outcome = await Self.syncTransactionToServer(jws: jws)
+    switch outcome {
+    case .synced:
+      await transaction.finish()
+      pendingSyncTransaction = nil
+      pendingSyncJWS = nil
+      await refreshEntitlements(syncToServer: false)
+      NotificationCenter.default.post(name: .ahdSupporterStatusChanged, object: nil)
+      statusMessage = "Supporter perks are now active on your account."
+    case .accountConflict(let reason):
+      errorMessage = reason
+    case .failed(let reason):
+      errorMessage = reason
+    }
+  }
+
   func restore() async {
     loading = true
     errorMessage = nil
@@ -149,9 +219,12 @@ final class SupporterStoreModel: ObservableObject {
     do {
       try await AppStore.sync()
       await refreshEntitlements(syncToServer: true)
-      statusMessage = activeProductIDs.isEmpty
-        ? "No active App Store supporter subscriptions found."
-        : "Supporter subscription restored."
+      NotificationCenter.default.post(name: .ahdSupporterStatusChanged, object: nil)
+      if errorMessage == nil {
+        statusMessage = activeProductIDs.isEmpty
+          ? "No active App Store supporter subscriptions found."
+          : "Supporter subscription restored."
+      }
     } catch {
       errorMessage = "Could not restore purchases. Try again."
     }
@@ -166,28 +239,64 @@ final class SupporterStoreModel: ObservableObject {
 
   func refreshEntitlements(syncToServer: Bool) async {
     var active = Set<String>()
+    var syncFailure: String?
     for await verification in Transaction.currentEntitlements {
       guard case .verified(let transaction) = verification else { continue }
       guard SupporterTierPlan.productIDs.contains(transaction.productID) else { continue }
       if transaction.revocationDate == nil {
         active.insert(transaction.productID)
         if syncToServer {
-          _ = await syncTransactionToServer(jws: verification.jwsRepresentation)
+          let outcome = await Self.syncTransactionToServer(jws: verification.jwsRepresentation)
+          if case .accountConflict(let reason) = outcome {
+            syncFailure = reason
+          } else if case .failed(let reason) = outcome {
+            syncFailure = reason
+          }
         }
+      } else if syncToServer {
+        _ = await Self.syncTransactionToServer(jws: verification.jwsRepresentation)
       }
     }
     activeProductIDs = active
+    if let syncFailure { errorMessage = syncFailure }
   }
 
-  func syncTransactionToServer(jws: String) async -> Bool {
-    guard let cookie = BriefingStore.session(), !cookie.isEmpty else { return false }
-    var request = URLRequest(url: Self.verifyEndpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+  private func fetchAccountToken() async {
+    guard let cookie = BriefingStore.session(), !cookie.isEmpty else { return }
+    var request = URLRequest(url: Self.verifyEndpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+    request.httpMethod = "GET"
+    request.setValue(cookie, forHTTPHeaderField: "Cookie")
+    request.setValue("application/json", forHTTPHeaderField: "Accept")
+    let config = URLSessionConfiguration.ephemeral
+    config.httpCookieStorage = nil
+    config.urlCache = nil
+    let session = URLSession(configuration: config)
+    defer { session.finishTasksAndInvalidate() }
+    do {
+      let (data, response) = try await session.data(for: request)
+      guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let tokenString = json["appAccountToken"] as? String,
+        let uuid = UUID(uuidString: tokenString) else { return }
+      appAccountToken = uuid
+    } catch {
+      // Optional token fetch; server still validates receipt signature and ownership.
+    }
+  }
+
+  fileprivate static func syncTransactionToServer(jws: String) async -> SyncOutcome {
+    guard let cookie = BriefingStore.session(), !cookie.isEmpty else {
+      return .failed("Sign in to finish activating your subscription.")
+    }
+    var request = URLRequest(url: verifyEndpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
     request.httpMethod = "POST"
     request.setValue(cookie, forHTTPHeaderField: "Cookie")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     let payload: [String: String] = ["signedTransaction": jws]
-    guard let body = try? JSONSerialization.data(withJSONObject: payload) else { return false }
+    guard let body = try? JSONSerialization.data(withJSONObject: payload) else {
+      return .failed("Could not prepare receipt for verification.")
+    }
     request.httpBody = body
     do {
       let config = URLSessionConfiguration.ephemeral
@@ -195,11 +304,18 @@ final class SupporterStoreModel: ObservableObject {
       config.urlCache = nil
       let session = URLSession(configuration: config)
       defer { session.finishTasksAndInvalidate() }
-      let (_, response) = try await session.data(for: request)
-      guard let http = response as? HTTPURLResponse else { return false }
-      return http.statusCode == 200
+      let (data, response) = try await session.data(for: request)
+      guard let http = response as? HTTPURLResponse else {
+        return .failed("Could not reach the game server to activate perks. Tap Retry activation.")
+      }
+      if http.statusCode == 200 { return .synced }
+      if http.statusCode == 403 || http.statusCode == 409 {
+        let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+        return .accountConflict(message ?? "This subscription is already linked to another A House Divided account.")
+      }
+      return .failed("Could not activate perks yet (error \(http.statusCode)). Tap Retry activation.")
     } catch {
-      return false
+      return .failed("Network error while activating perks. Your purchase is safe; tap Retry activation.")
     }
   }
 }
@@ -213,11 +329,17 @@ final class NativeSupportController {
     updatesTask = Task.detached(priority: .background) {
       for await verification in Transaction.updates {
         guard case .verified(let transaction) = verification else { continue }
-        if SupporterTierPlan.productIDs.contains(transaction.productID) {
-          let model = await MainActor.run { SupporterStoreModel() }
-          _ = await model.syncTransactionToServer(jws: verification.jwsRepresentation)
+        guard SupporterTierPlan.productIDs.contains(transaction.productID) else {
+          await transaction.finish()
+          continue
         }
-        await transaction.finish()
+        let outcome = await SupporterStoreModel.syncTransactionToServer(jws: verification.jwsRepresentation)
+        if case .synced = outcome {
+          await transaction.finish()
+          await MainActor.run {
+            NotificationCenter.default.post(name: .ahdSupporterStatusChanged, object: nil)
+          }
+        }
       }
     }
   }
@@ -259,12 +381,22 @@ private struct NativeSupportView: View {
           }
 
           if let error = store.errorMessage {
-            Text(error)
-              .font(.footnote.weight(.medium))
-              .foregroundColor(palette.down)
-              .padding(10)
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .background(RoundedRectangle(cornerRadius: 10).fill(palette.down.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 8) {
+              Text(error)
+                .font(.footnote.weight(.medium))
+                .foregroundColor(palette.down)
+              if store.pendingSyncJWS != nil {
+                Button("Retry activation") {
+                  Task { await store.retryPendingSync() }
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(palette.selection)
+                .disabled(store.loading)
+              }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(palette.down.opacity(0.12)))
           }
 
           ForEach(SupporterTierPlan.all) { plan in
@@ -293,9 +425,12 @@ private struct NativeSupportView: View {
             .foregroundColor(palette.muted)
             .padding(.top, 4)
 
-          HStack(spacing: 16) {
-            Link("Privacy Policy", destination: URL(string: "https://ahousedividedgame.com/privacy")!)
-            Link("Terms of Use", destination: URL(string: "https://ahousedividedgame.com/terms")!)
+          VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 16) {
+              Link("Privacy Policy", destination: URL(string: "https://ahousedividedgame.com/privacy")!)
+              Link("Terms of Service", destination: URL(string: "https://ahousedividedgame.com/terms")!)
+            }
+            Link("Terms of Use (Apple Standard EULA)", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
           }
           .font(.caption2.weight(.medium))
           .foregroundColor(palette.selection)
@@ -312,6 +447,7 @@ private struct NativeSupportView: View {
         }
       }
     }
+    .navigationViewStyle(.stack)
     .preferredColorScheme(palette.scheme)
     .task { await store.load() }
   }
@@ -319,7 +455,11 @@ private struct NativeSupportView: View {
   @ViewBuilder
   private func tierCard(_ plan: SupporterTierPlan) -> some View {
     let isActive = store.activeProductIDs.contains(plan.id)
+    let hasOtherPlan = !isActive && !store.activeProductIDs.isEmpty
     let busy = store.purchasingID == plan.id
+    let unavailable = store.products[plan.id] == nil
+    let buttonText = isActive ? "Current plan" : (hasOtherPlan ? "Switch to \(plan.name)" : "Subscribe to \(plan.name)")
+
     VStack(alignment: .leading, spacing: 10) {
       HStack(alignment: .firstTextBaseline) {
         VStack(alignment: .leading, spacing: 2) {
@@ -369,18 +509,18 @@ private struct NativeSupportView: View {
             ProgressView()
               .tint(palette.badgeText)
           } else {
-            Text(isActive ? "Active plan" : "Subscribe to \(plan.name)")
+            Text(buttonText)
               .font(.subheadline.weight(.semibold))
           }
         }
-        .frame(maxWidth: .infinity, minHeight: 42)
-        .foregroundColor(isActive ? palette.muted : palette.badgeText)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .foregroundColor((isActive || unavailable) ? palette.muted : palette.badgeText)
         .background(
-          RoundedRectangle(cornerRadius: 10)
-            .fill(isActive ? palette.hairline : palette.accent)
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill((isActive || unavailable) ? palette.hairline : palette.accent)
         )
       }
-      .disabled(isActive || busy || store.loading)
+      .disabled(isActive || busy || store.loading || unavailable)
     }
     .padding(14)
     .background(

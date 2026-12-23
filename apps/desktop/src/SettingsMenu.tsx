@@ -58,6 +58,31 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
   const set = (patch: Partial<ClientSettings>) => onChange({ ...settings, ...patch });
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetError, setResetError] = useState(false);
+  const [delayDraft, setDelayDraft] = useState(() => String(settings.autoHideDelaySeconds));
+  useEffect(() => {
+    setDelayDraft(String(settings.autoHideDelaySeconds));
+  }, [settings.autoHideDelaySeconds]);
+  const commitDelay = (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (trimmed === "") {
+      setDelayDraft(String(settings.autoHideDelaySeconds));
+      return;
+    }
+    const parsed = Number(trimmed);
+    const next = Number.isFinite(parsed)
+      ? Math.min(AUTO_HIDE_DELAY_MAX, Math.max(AUTO_HIDE_DELAY_MIN, Math.round(parsed)))
+      : settings.autoHideDelaySeconds;
+    setDelayDraft(String(next));
+    if (next !== settings.autoHideDelaySeconds) set({ autoHideDelaySeconds: next });
+  };
+  const stepDelay = (delta: number) => {
+    const next = Math.min(
+      AUTO_HIDE_DELAY_MAX,
+      Math.max(AUTO_HIDE_DELAY_MIN, settings.autoHideDelaySeconds + delta),
+    );
+    setDelayDraft(String(next));
+    set({ autoHideDelaySeconds: next });
+  };
   useEffect(() => {
     if (!mobile) return;
     type DockBridge = { postMessage?: (body: string) => void };
@@ -129,29 +154,83 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
                   onChange={(autoHideBars) => set({ autoHideBars })}
                 />
                 {settings.autoHideBars && (
-                  <label className="client-settings-row">
+                  <div className="client-settings-row client-auto-hide-row">
                     <span>
                       <strong>{t("settings.autoHideDelay")}</strong>
                       <small>{t("settings.autoHideDelayDetail")}</small>
                     </span>
-                    <input
-                      className="client-auto-hide-delay"
-                      type="number"
-                      min={AUTO_HIDE_DELAY_MIN}
-                      max={AUTO_HIDE_DELAY_MAX}
-                      step={1}
-                      inputMode="numeric"
-                      aria-label={t("settings.autoHideDelay")}
-                      value={settings.autoHideDelaySeconds}
-                      onChange={(event) => {
-                        const raw = Number(event.target.value);
-                        const next = Number.isFinite(raw)
-                          ? Math.min(AUTO_HIDE_DELAY_MAX, Math.max(AUTO_HIDE_DELAY_MIN, Math.round(raw)))
-                          : 4;
-                        set({ autoHideDelaySeconds: next });
-                      }}
-                    />
-                  </label>
+                    <div className="client-auto-hide-controls">
+                      <div className="client-auto-hide-stepper">
+                        <button
+                          type="button"
+                          className="client-auto-hide-step"
+                          aria-label="Decrease delay"
+                          disabled={settings.autoHideDelaySeconds <= AUTO_HIDE_DELAY_MIN}
+                          onClick={() => stepDelay(-1)}
+                        >
+                          -
+                        </button>
+                        <input
+                          className="client-auto-hide-delay"
+                          type="text"
+                          inputMode="numeric"
+                          aria-label={t("settings.autoHideDelay")}
+                          value={delayDraft}
+                          onChange={(event) => {
+                            const digits = [...event.target.value]
+                              .filter((ch) => ch >= "0" && ch <= "9")
+                              .join("")
+                              .slice(0, 2);
+                            setDelayDraft(digits);
+                            if (digits.length > 0) {
+                              const parsed = Number(digits);
+                              if (
+                                Number.isFinite(parsed) &&
+                                parsed >= AUTO_HIDE_DELAY_MIN &&
+                                parsed <= AUTO_HIDE_DELAY_MAX
+                              ) {
+                                set({ autoHideDelaySeconds: Math.round(parsed) });
+                              }
+                            }
+                          }}
+                          onBlur={() => commitDelay(delayDraft)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.currentTarget.blur();
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="client-auto-hide-step"
+                          aria-label="Increase delay"
+                          disabled={settings.autoHideDelaySeconds >= AUTO_HIDE_DELAY_MAX}
+                          onClick={() => stepDelay(1)}
+                        >
+                          +
+                        </button>
+                      </div>
+                      <div className="client-auto-hide-presets" role="group" aria-label={t("settings.autoHideDelay")}>
+                        {[2, 4, 8, 15].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            className={
+                              settings.autoHideDelaySeconds === preset
+                                ? "client-auto-hide-chip is-active"
+                                : "client-auto-hide-chip"
+                            }
+                            onClick={() => {
+                              setDelayDraft(String(preset));
+                              set({ autoHideDelaySeconds: preset });
+                            }}
+                          >
+                            {preset}s
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 )}
               </>
             )}

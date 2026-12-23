@@ -55,7 +55,13 @@ const PLANS: TierPlan[] = [
   },
 ];
 
-export function SupportModal({ onClose }: { onClose: () => void }): JSX.Element {
+export function SupportModal({
+  onClose,
+  allowExternalCheckout = false,
+}: {
+  onClose: () => void;
+  allowExternalCheckout?: boolean;
+}): JSX.Element {
   return (
     <div className="support-backdrop" role="dialog" aria-modal="true" aria-labelledby="support-modal-title">
       <div className="support-sheet">
@@ -89,16 +95,34 @@ export function SupportModal({ onClose }: { onClose: () => void }): JSX.Element 
             </section>
           ))}
         </div>
-        <div className="support-footer">
-          <a
-            className="support-cta"
-            href="https://lakesidegames.net/account"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Manage membership
-          </a>
-        </div>
+        {allowExternalCheckout && (
+          <div className="support-footer">
+            <a
+              className="support-cta"
+              href="https://www.patreon.com/cw/AHouseDivided"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Support on Patreon
+            </a>
+            <a
+              className="support-cta support-cta-secondary"
+              href="https://lakesidegames.net/supporters"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Compare supporter plans
+            </a>
+            <a
+              className="support-link"
+              href="https://lakesidegames.net/account"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Manage membership
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );

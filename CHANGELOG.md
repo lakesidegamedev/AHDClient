@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.13.2] - 2026-12-23
+
+### Player notes
+
+- Refreshed the Android top bar and bottom dock with crisp vector icons, balanced translucent Material 3 surfaces, proper sheet layering, modal auto-hiding, tappable turn clock details, and an under-5-minute urgency cue.
+- Added quick navigation controls (Back, Forward, Reload, Share), a live turn progress banner with the active phase, and an actions-near-cap reminder inside the status sheet on both iOS and Android.
+- Added Support and Share page links inside More on both platforms, plus a manual Check for updates row on Android.
+- Upgraded direct Android APK updates to verify the app signing certificate alongside the SHA-256 checksum, show download progress with Cancel, resume installation after enabling unknown-app installs, use the PackageInstaller session API, and check in the background every 12 hours.
+- Fixed the top bar title running adjacent words and years together (such as "Campaign Ops2043") on both iOS and Android.
+- Fixed the auto-hide delay field jumping back to 1 when clearing it, and added stepper buttons plus 2s, 4s, 8s, and 15s quick presets.
+- Improved iOS App Store subscription reliability by attaching account ownership tokens, keeping unfinished purchases pending until server verification succeeds, removing hardcoded fallback prices, adding a Retry activation action, and adapting the support sheet cleanly on iPad.
+
+### Developer notes
+
+- iOS `NativeSupport.swift`, `NativeDockCore.swift`, `NativeDockView.swift`, `NativeDockTopBar.swift`, `NativeDockModel.swift`, `NativeDockStatus.swift`, `NativeNav.swift`, `PrivacyInfo.xcprivacy`: `appAccountToken` fetch/bind, retryable unfinished transaction sync, `PurchaseHistory` privacy declaration, external Patreon/supporters host removal for App Store 3.1.1 compliance, `.navigationViewStyle(.stack)`, iPad width cap, modal top bar hiding, `readSpacedText` heading extraction, `/api/game/turn/status` fallback, quick nav strip, turn progress banner, action-cap warning, and paused winter animation when hidden.
+- Android `NativeTopBar.kt`, `NativeDock.kt`, `NativeNav.kt`, `DockTopBar.kt`, `DockModel.kt`, `DockStatus.kt`, `AppUpdate.kt`, `UpdateRules.kt`, `AndroidManifest.xml`, `MainActivity.kt`, vector drawables, and all 5 localized `strings.xml` files: fixed z-order so expanded dock sheets cover the top bar, added `OVERLAY_BRIDGE` modal hiding, `readSpacedText`, turn status fallback, quick nav + turn banner + action warning dot, `ic_topbar_*` drawables, 20fps gated `WinterView`, signing certificate verification, download progress/cancel dialog, `PendingInstall` auto-resume, `PackageInstaller` session install with `FileProvider` fallback, and `JobScheduler` `UpdateCheckJob`.
+- Shared `SettingsMenu.tsx`, `settings.css`, `SupportModal.tsx`, `support-modal.css`, `App.tsx`: `delayDraft` string input with steppers and presets, Android-only external checkout buttons in `SupportModal`, and version bump to `2.13.2`.
+
 ## [2.13.1] - 2026-12-22
 
 ### Player notes

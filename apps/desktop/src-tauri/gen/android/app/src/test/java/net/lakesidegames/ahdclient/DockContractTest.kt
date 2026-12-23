@@ -66,7 +66,7 @@ class DockContractTest {
       val rows = menu.flatMap { it.links }
       assertEquals("app-actions", menu.first().id)
       assertEquals("App", menu.first().title)
-      assertEquals(listOf("app-briefing", "app-ask", "app-alerts", "app-settings", "app-customize", "app-update"),
+      assertEquals(listOf("app-briefing", "app-ask", "app-alerts", "app-support", "app-share", "app-settings", "app-customize", "app-update"),
         menu.first().links.map { it.id })
       assertEquals(AppAction.LAUNCHER, rows.last().app)
       assertEquals(links(source, "more").filterNot { it.id in topBarIds }.mapNotNull { it.href }.sorted(),
@@ -74,7 +74,7 @@ class DockContractTest {
       assertEquals(source.sheets.getValue("state").sections, source.sheets.getValue("state").forDisplay())
     }
     val guest = DockModel.fallback(false).sheets.getValue("more").forDisplay()
-    assertEquals(listOf(AppAction.SETTINGS), guest.flatMap { it.links }.map { it.app })
+    assertEquals(listOf(AppAction.SUPPORT, AppAction.SETTINGS, AppAction.CHECK_UPDATE), guest.flatMap { it.links }.map { it.app })
   }
 
   @Test fun theRealPathsLightTheRightTabs() {
@@ -137,7 +137,10 @@ class DockContractTest {
   @Test fun theAppSectionLeadsMoreAndSitsBesideTheGameRows() {
     val sheet = player.withApp(true).sheets.getValue("more")
     assertEquals("Everything", sheet.title)
-    assertEquals(listOf("Briefing", "Ask", "Phone alerts", "App settings", "Customize bottom bar", "Game home"), sheet.sections.first().links.map { it.label })
+    assertEquals(
+      listOf("Briefing", "Ask", "Phone alerts", "Support the game", "Share page", "App settings", "Customize bottom bar", "Check for updates", "Game home"),
+      sheet.sections.first().links.map { it.label },
+    )
     assertTrue(sheet.sections.first().links.all { it.icon != null && it.icon!!.width == 11 && it.icon!!.height == 11 })
   }
 

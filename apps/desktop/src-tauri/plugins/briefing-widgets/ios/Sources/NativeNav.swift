@@ -147,10 +147,17 @@ final class NativeNavController: NSObject {
     host.addSubview(top.view)
     if let owner { top.didMove(toParent: owner) }
     self.topHosting = top
+    let topLeading = top.view.leadingAnchor.constraint(greaterThanOrEqualTo: host.leadingAnchor, constant: 10)
+    let topTrailing = top.view.trailingAnchor.constraint(lessThanOrEqualTo: host.trailingAnchor, constant: -10)
+    let topWidth = top.view.widthAnchor.constraint(equalTo: host.widthAnchor, constant: -20)
+    topWidth.priority = .defaultHigh
     NSLayoutConstraint.activate([
       top.view.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.topAnchor, constant: 6),
-      top.view.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 10),
-      top.view.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -10),
+      top.view.centerXAnchor.constraint(equalTo: host.centerXAnchor),
+      topLeading,
+      topTrailing,
+      topWidth,
+      top.view.widthAnchor.constraint(lessThanOrEqualToConstant: DockStyle.maxWidth),
       top.view.heightAnchor.constraint(equalToConstant: 56),
     ])
 
@@ -213,9 +220,22 @@ final class NativeNavController: NSObject {
       self.container?.accessibilityViewIsModal = open
       if open { UIAccessibility.post(notification: .screenChanged, argument: self.model.title(of: self.model.panel)) }
     }.store(in: &cancellables)
-    model.$barsHidden.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] hidden in
-      self?.applyBarsHidden(hidden)
+    model.$barsHidden.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+      guard let self else { return }
+      self.applyBarsHidden(self.model.topBarHidden)
     }.store(in: &cancellables)
+    model.$modalOpen.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+      guard let self else { return }
+      self.applyBarsHidden(self.model.topBarHidden)
+    }.store(in: &cancellables)
+    model.onHistoryBack = { [weak self] in self?.goBack() }
+    model.onHistoryForward = { [weak self] in self?.goForward() }
+    model.onReloadPage = { [weak self] in self?.reload() }
+    model.onSharePage = { [weak self] in self?.shareCurrentPage() }
+    observers.append(NotificationCenter.default.addObserver(forName: .ahdSupporterStatusChanged, object: nil, queue: .main) { [weak self] _ in
+      self?.refreshStatus(maxAge: 0)
+      self?.refreshLayout(maxAge: 0)
+    })
     model.$panel.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] panel in
       guard let self, self.model.expanded else { return }
       UIAccessibility.post(notification: .screenChanged, argument: self.model.title(of: panel))
@@ -261,6 +281,7 @@ final class NativeNavController: NSObject {
     })
     observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
       self?.refreshStatus()
+      self?.refreshTurnStatusFallback(maxAge: 60)
       if let url = self?.webView?.url, NativeLoadView.isGamePage(url) {
         NativeAlerts.shared.clearDelivered(viewing: DockTabs.path(url))
       }
@@ -271,6 +292,7 @@ final class NativeNavController: NSObject {
     // Paint the last known figures and the cached tabs at once, then ask for fresh ones.
     apply(BriefingStore.read())
     refreshStatus()
+    refreshTurnStatusFallback(maxAge: 0)
   }
 
   private static func owningController(of view: UIView) -> UIViewController? {
@@ -404,11 +426,33 @@ final class NativeNavController: NSObject {
         window.__ahdDockTitle = true;
         var last = "";
         var scheduled = false;
+        function readSpacedText(el) {
+          if (!el) return "";
+          if (typeof el.innerText === "string" && el.innerText.trim()) {
+            return el.innerText.split("\\n").join(" ").split("\\t").join(" ").split(" ").filter(function (p) { return p; }).join(" ");
+          }
+          var parts = [];
+          function walk(node) {
+            if (!node) return;
+            if (node.nodeType === 3) {
+              var s = (node.nodeValue || "").trim();
+              if (s) parts.push(s);
+              return;
+            }
+            if (node.nodeType === 1) {
+              var children = node.childNodes;
+              for (var i = 0; i < children.length; i++) walk(children[i]);
+            }
+          }
+          walk(el);
+          return parts.join(" ").split(" ").filter(function (p) { return p; }).join(" ");
+        }
         function report() {
           scheduled = false;
           var title = (document.title || "").split("|")[0].trim();
           var heading = document.querySelector("h1");
-          if (heading && heading.textContent && heading.textContent.trim()) title = heading.textContent.trim();
+          var spaced = readSpacedText(heading);
+          if (spaced) title = spaced;
           if (!title || title === last) return;
           last = title;
           try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage("page-title:" + title); } catch (e) {}
@@ -691,6 +735,12 @@ final class NativeNavController: NSObject {
       if let url = URL(string: Self.launcher) { webView.load(URLRequest(url: url)) }
     case .settings:
       if let url = URL(string: Self.launcher + "?screen=settings") { webView.load(URLRequest(url: url)) }
+    case .support:
+      openSupport()
+      return
+    case .share:
+      shareCurrentPage()
+      return
     }
     if let tab { select(tab.id) }
   }
@@ -825,6 +875,17 @@ final class NativeNavController: NSObject {
     NativeSupportController.shared.present(from: topController(), palette: model.palette)
   }
 
+  private func shareCurrentPage() {
+    guard let url = webView?.url, Self.isGamePageURL(url), let presenter = topController() else { return }
+    let items: [Any] = [model.pageTitle, url]
+    let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+    if let popover = sheet.popoverPresentationController {
+      popover.sourceView = host
+      popover.sourceRect = CGRect(x: (host?.bounds.midX ?? 0), y: (host?.bounds.maxY ?? 0) - 80, width: 1, height: 1)
+    }
+    presenter.present(sheet, animated: true)
+  }
+
   private func siteOrigin() -> String {
     webView?.url?.host == Self.sandboxHost ? "https://" + Self.sandboxHost : Self.site
   }
@@ -874,6 +935,8 @@ final class NativeNavController: NSObject {
       recordRecentPage(path: path, title: webView?.title)
     }
     lastURL = url
+    model.canGoBack = webView?.canGoBack ?? false
+    model.canGoForward = webView?.canGoForward ?? false
     syncRefreshControl(for: url)
     // Only a move to another page closes the open sheet; a query or hash
     // update on the same page (a tabbed page syncing its tab) leaves it be.
@@ -1002,7 +1065,8 @@ final class NativeNavController: NSObject {
     topBarVisible = visible
     model.showsTopBar = visible
     topHosting?.view.isHidden = !visible
-    applyBarsHidden(model.barsHidden, animated: false)
+    applyBarsHidden(model.topBarHidden, animated: false)
+    if visible { refreshTurnStatusFallback(maxAge: 60) }
     // The site reserves the top space for the native bar with CSS padding
     // (data-native-topbar), so the webview itself needs no top inset here.
     webView?.scrollView.contentInset.top = 0
@@ -1056,6 +1120,7 @@ final class NativeNavController: NSObject {
       precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
       started = precise.date(from: startedText) ?? ISO8601DateFormatter().date(from: startedText) ?? Date()
     }
+    let phaseLabel = (object["processingPhaseLabel"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
     let season = object["season"] as? [String: Any]
     let seasonActive = season?["active"] as? Bool ?? false
     let gameDate = object["gameDate"] as? [String: Any]
@@ -1067,6 +1132,7 @@ final class NativeNavController: NSObject {
       self.model.turnEstimateMs = estimate
       self.model.processingProgress = progress
       if processing {
+        self.model.processingPhaseLabel = (phaseLabel?.isEmpty == false) ? phaseLabel : nil
         if !self.model.turnProcessing || self.model.processingStartedAt == nil {
           self.model.processingStartedAt = started
         }
@@ -1075,8 +1141,28 @@ final class NativeNavController: NSObject {
         self.model.turnProcessing = false
         self.model.processingStartedAt = nil
         self.model.processingProgress = nil
+        self.model.processingPhaseLabel = nil
       }
     }
+  }
+
+  private var lastTurnStatusFetch = Date.distantPast
+
+  private func refreshTurnStatusFallback(maxAge: TimeInterval = 60) {
+    guard preview == nil else { return }
+    guard Date().timeIntervalSince(lastTurnStatusFetch) >= maxAge else { return }
+    guard let url = URL(string: siteOrigin() + "/api/game/turn/status") else { return }
+    lastTurnStatusFetch = Date()
+    let config = URLSessionConfiguration.ephemeral
+    config.httpCookieStorage = nil
+    config.urlCache = nil
+    let session = URLSession(configuration: config)
+    session.dataTask(with: url) { [weak self] data, response, _ in
+      defer { session.finishTasksAndInvalidate() }
+      guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+        let data, let text = String(data: data, encoding: .utf8) else { return }
+      self?.turnStatusChanged(text)
+    }.resume()
   }
 
   private func refreshStatus(maxAge: TimeInterval = 60) {
@@ -1153,7 +1239,9 @@ final class NativeNavController: NSObject {
     let unread = Int(snapshot?.data.inbox?.unread ?? 0)
     let fresh = (snapshot?.updatedAt ?? .distantPast) > inboxVisitedAt
     let onGame = Self.isGamePageURL(webView?.url)
-    let value = unread > 0 && fresh && !onInboxPage && !onGame ? unread : 0
+    let liveUnread = unread > 0 && fresh && !onInboxPage ? unread : 0
+    if model.topBarUnread != liveUnread { model.topBarUnread = liveUnread }
+    let value = onGame ? 0 : liveUnread
     if model.badge != value { model.badge = value }
   }
 

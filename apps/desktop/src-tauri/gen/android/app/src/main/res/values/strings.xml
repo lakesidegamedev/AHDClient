@@ -262,4 +262,21 @@
     <string name="dock_spoken_liquid">Liquid cash %1$s</string>
     <string name="dock_spoken_net_worth">Net worth %1$s</string>
     <string name="dock_strip_switch">Liquid cash and net worth</string>
+    <string name="dock_support">Support the game</string>
+    <string name="dock_share">Share page</string>
+    <string name="dock_check_update">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">You are on the latest version (%1$s).</string>
+    <string name="update_download_progress">Downloading: %1$s / %2$s MB (%3$d%%)</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_signature_mismatch">Update rejected: signing certificate did not match.</string>
+    <string name="update_install_failed">Could not start update install.</string>
+    <string name="update_channel_name">App updates</string>
+    <string name="dock_back">Back</string>
+    <string name="dock_forward">Forward</string>
+    <string name="dock_reload">Reload</string>
+    <string name="dock_actions_full">Actions nearly full (%1$d/%2$d)</string>
+    <string name="dock_spend">Spend</string>
+    <string name="dock_processing_turn">Processing turn…</string>
+    <string name="dock_turn_left">%1$ds left</string>
 </resources>

@@ -125,4 +125,42 @@ describe("SettingsMenu", () => {
     expect(screen.getByText("Beim Anmelden starten")).toBeTruthy();
     expect(screen.getByText("Oberflächengröße")).toBeTruthy();
   });
+
+  it("lets mobile players clear and retype the auto-hide delay without snapping to 1", () => {
+    const onChange = vi.fn();
+    render(
+      <SettingsMenu
+        mobile
+        open
+        settings={{ ...DEFAULT_SETTINGS, autoHideBars: true, autoHideDelaySeconds: 4 }}
+        onChange={onChange}
+        onClose={vi.fn()}
+        onReportIssue={vi.fn()}
+        onOpenDiagnostics={vi.fn()}
+      />,
+    );
+    const input = screen.getByRole("textbox", { name: "Hide after (seconds)" }) as HTMLInputElement;
+    expect(input.value).toBe("4");
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input.value).toBe("");
+    fireEvent.change(input, { target: { value: "12" } });
+    expect(input.value).toBe("12");
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_SETTINGS,
+      autoHideBars: true,
+      autoHideDelaySeconds: 12,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "8s" }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_SETTINGS,
+      autoHideBars: true,
+      autoHideDelaySeconds: 8,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Increase delay" }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_SETTINGS,
+      autoHideBars: true,
+      autoHideDelaySeconds: 5,
+    });
+  });
 });

@@ -47,9 +47,12 @@ class DockStatus(
   val homeCurrency: String? = null,
   /** The server's raw turn date, e.g. "March, Week 2, 1953". */
   val turnDate: String? = null,
+  val actionsCount: Double? = null,
+  val actionCapValue: Double? = null,
 ) {
   /** True when there is anything worth a strip. */
   val hasStrip: Boolean get() = funds != null || actions != null || nextTurnAt != null || !turnActive
+  val actionCapWarning: Boolean get() = actionsCount != null && actionCapValue != null && actionCapValue > 0 && actionsCount >= actionCapValue * 0.8
 
   companion object {
     /** Canned figures for the screenshot preview link; never fetched. */
@@ -70,6 +73,8 @@ class DockStatus(
       netWorth = 1_240_000.0,
       homeCurrency = "USD",
       turnDate = "March, Week 2, 1976",
+      actionsCount = 6.0,
+      actionCapValue = 10.0,
     )
 
     /** Null for a signed-out player, a player with no character, or no cache. */
@@ -131,6 +136,8 @@ class DockStatus(
         netWorth = netWorth,
         homeCurrency = homeCurrency,
         turnDate = turnDate,
+        actionsCount = actionsNow,
+        actionCapValue = actionCap,
       )
     }
 

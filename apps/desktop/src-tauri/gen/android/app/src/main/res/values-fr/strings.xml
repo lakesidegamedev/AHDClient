@@ -140,4 +140,21 @@
     <string name="dock_spoken_liquid">Liquidités %1$s</string>
     <string name="dock_spoken_net_worth">Valeur nette %1$s</string>
     <string name="dock_strip_switch">Liquidités et valeur nette</string>
+    <string name="dock_support">Soutenir le jeu</string>
+    <string name="dock_share">Partager la page</string>
+    <string name="dock_check_update">Vérifier les mises à jour</string>
+    <string name="update_checking">Vérification des mises à jour…</string>
+    <string name="update_up_to_date">Vous avez la dernière version (%1$s).</string>
+    <string name="update_download_progress">Téléchargement : %1$s / %2$s Mo (%3$d%%)</string>
+    <string name="update_cancel">Annuler</string>
+    <string name="update_signature_mismatch">Mise à jour refusée : signature invalide.</string>
+    <string name="update_install_failed">Impossible de lancer l’installation.</string>
+    <string name="update_channel_name">Mises à jour de l’app</string>
+    <string name="dock_back">Retour</string>
+    <string name="dock_forward">Suivant</string>
+    <string name="dock_reload">Actualiser</string>
+    <string name="dock_actions_full">Actions presque pleines (%1$d/%2$d)</string>
+    <string name="dock_spend">Utiliser</string>
+    <string name="dock_processing_turn">Tour en cours…</string>
+    <string name="dock_turn_left">%1$ds rest.</string>
 </resources>

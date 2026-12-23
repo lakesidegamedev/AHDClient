@@ -198,7 +198,10 @@ struct DockTopBar: View {
 
   var body: some View {
     ZStack {
-      DockWinterEffects(active: model.seasonActive, reduce: model.reduceMotion)
+      DockWinterEffects(
+        active: model.seasonActive && !model.barsHidden && !model.modalOpen && !model.expanded,
+        reduce: model.reduceMotion
+      )
       HStack(spacing: 10) {
         VStack(alignment: .leading, spacing: 1) {
           Text(model.pageTitle)
@@ -216,38 +219,46 @@ struct DockTopBar: View {
           }
         }
         Spacer(minLength: 4)
-        DockTopBarClock(model: model)
+        Button { model.toggleStatus() } label: {
+          DockTopBarClock(model: model)
+        }
+        .buttonStyle(DockPressStyle(scale: 0.94))
+        .accessibilityHint("Opens live turn details and quick actions")
         Button { model.onSearch() } label: {
           Image(systemName: "magnifyingglass")
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 15, weight: .semibold))
             .foregroundColor(palette.text)
-            .frame(width: 34, height: 34)
-            .contentShape(Rectangle())
+            .frame(width: 36, height: 36)
+            .background(Circle().fill(palette.base.opacity(0.42)))
+            .contentShape(Circle())
         }
         .buttonStyle(DockPressStyle(scale: 0.92))
         .accessibilityLabel("Search")
         Button { model.openPath("/notifications") } label: {
           ZStack(alignment: .topTrailing) {
             Image(systemName: "bell")
-              .font(.system(size: 16, weight: .semibold))
+              .font(.system(size: 15, weight: .semibold))
               .foregroundColor(palette.text)
-              .frame(width: 34, height: 34)
-            if let count = model.status?.alerts, count > 0 {
-              Text(count > 9 ? "9+" : String(count))
-                .font(.system(size: 9, weight: .bold))
+              .frame(width: 36, height: 36)
+              .background(Circle().fill(palette.base.opacity(0.42)))
+            if model.topBarUnread > 0 {
+              Text(model.topBarUnread > 9 ? "9+" : String(model.topBarUnread))
+                .font(.system(size: 9, weight: .bold).monospacedDigit())
                 .foregroundColor(palette.badgeText)
-                .padding(.horizontal, 3)
-                .frame(minWidth: 15, minHeight: 15)
+                .padding(.horizontal, 4)
+                .frame(minWidth: 16, minHeight: 16)
                 .background(Capsule().fill(palette.accent))
-                .offset(x: 1, y: 1)
+                .overlay(Capsule().stroke(palette.base, lineWidth: 1.5))
+                .offset(x: 4, y: -3)
             }
           }
+          .frame(width: 40, height: 40)
           .contentShape(Rectangle())
         }
         .buttonStyle(DockPressStyle(scale: 0.92))
-        .accessibilityLabel("Notifications")
+        .accessibilityLabel(model.topBarUnread > 0 ? "Notifications, \(model.topBarUnread) unread" : "Notifications")
       }
-      .padding(.horizontal, 14)
+      .padding(.horizontal, 12)
       .padding(.vertical, 7)
     }
     .frame(height: 56)
@@ -332,19 +343,26 @@ private struct DockTopBarClock: View {
   }
 
   @ViewBuilder private func clockChip(now: Date) -> some View {
-    HStack(spacing: 4) {
-      Image(systemName: "clock")
-        .font(.system(size: 11, weight: .semibold))
-        .foregroundColor(palette.muted)
-        .accessibilityHidden(true)
+    let soon = model.status?.nextTurn.map { $0.timeIntervalSince(now) > 0 && $0.timeIntervalSince(now) <= 300 } ?? false
+    HStack(spacing: 5) {
+      if soon {
+        Circle()
+          .fill(Color.orange)
+          .frame(width: 6, height: 6)
+      } else {
+        Image(systemName: "clock")
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundColor(palette.muted)
+          .accessibilityHidden(true)
+      }
       Text(clockText(now: now))
         .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
-        .foregroundColor(palette.text)
+        .foregroundColor(soon ? Color.orange : palette.text)
     }
-    .padding(.horizontal, 8)
+    .padding(.horizontal, 9)
     .padding(.vertical, 6)
-    .background(Capsule().fill(palette.base.opacity(0.45)))
-    .overlay(Capsule().stroke(palette.hairline, lineWidth: 0.7))
+    .background(Capsule().fill(soon ? Color.orange.opacity(0.14) : palette.base.opacity(0.45)))
+    .overlay(Capsule().stroke(soon ? Color.orange.opacity(0.45) : palette.hairline, lineWidth: 0.8))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Next turn")
     .accessibilityValue(clockText(now: now))

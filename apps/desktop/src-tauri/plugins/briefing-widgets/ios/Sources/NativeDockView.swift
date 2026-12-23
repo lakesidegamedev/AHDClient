@@ -219,6 +219,39 @@ struct DockView: View {
 
   private var statusContent: some View {
     VStack(spacing: 0) {
+      if model.showsTopBar {
+        quickNavStrip
+          .padding(.horizontal, 14)
+          .padding(.top, 8)
+          .padding(.bottom, 6)
+      }
+      if model.turnProcessing {
+        turnProgressBanner
+          .padding(.horizontal, 14)
+          .padding(.bottom, 8)
+      } else if model.actionCapWarning, let actions = model.status?.actions, let cap = model.status?.actionCap {
+        Button { model.openPath("/actions") } label: {
+          HStack(spacing: 8) {
+            Image(systemName: "bolt.fill")
+              .font(.system(size: 12, weight: .bold))
+              .foregroundColor(Color.orange)
+            Text("Actions nearly full (\(Int(actions))/\(Int(cap)))")
+              .font(.caption.weight(.semibold))
+              .foregroundColor(palette.text)
+            Spacer()
+            Text("Spend")
+              .font(.caption2.weight(.bold))
+              .foregroundColor(Color.orange)
+          }
+          .padding(.horizontal, 12)
+          .padding(.vertical, 8)
+          .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.orange.opacity(0.14)))
+          .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.orange.opacity(0.35), lineWidth: 0.8))
+        }
+        .buttonStyle(DockPressStyle(scale: 0.98))
+        .padding(.horizontal, 14)
+        .padding(.bottom, 8)
+      }
       if let status = model.status {
         let list = DockStatusRows.build(status)
         ForEach(list) { row in
@@ -229,8 +262,78 @@ struct DockView: View {
         }
       }
     }
-    .padding(.top, 8)
+    .padding(.top, 4)
     .padding(.bottom, 2)
+  }
+
+  private var quickNavStrip: some View {
+    HStack(spacing: 8) {
+      quickNavButton("chevron.left", label: "Back", enabled: model.canGoBack) {
+        model.onHistoryBack()
+      }
+      quickNavButton("chevron.right", label: "Forward", enabled: model.canGoForward) {
+        model.onHistoryForward()
+      }
+      quickNavButton("arrow.clockwise", label: "Reload", enabled: true) {
+        model.close()
+        model.onReloadPage()
+      }
+      quickNavButton("square.and.arrow.up", label: "Share", enabled: true) {
+        model.close()
+        model.onSharePage()
+      }
+    }
+  }
+
+  private func quickNavButton(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      HStack(spacing: 4) {
+        Image(systemName: symbol)
+          .font(.system(size: 12, weight: .semibold))
+        Text(label)
+          .font(.caption2.weight(.semibold))
+          .lineLimit(1)
+      }
+      .foregroundColor(enabled ? palette.text : palette.muted.opacity(0.5))
+      .frame(maxWidth: .infinity, minHeight: 34)
+      .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.base.opacity(0.55)))
+      .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(palette.hairline, lineWidth: 0.7))
+    }
+    .buttonStyle(DockPressStyle(scale: 0.96))
+    .disabled(!enabled)
+    .accessibilityLabel(label)
+  }
+
+  private var turnProgressBanner: some View {
+    TimelineView(.periodic(from: Date(), by: 1)) { context in
+      let total = max(1, (model.turnEstimateMs ?? 30_000) / 1000)
+      let started = model.processingStartedAt ?? context.date
+      let elapsed = max(0, context.date.timeIntervalSince(started))
+      let remaining = max(0, total - elapsed)
+      let fraction = min(1, max(0.05, elapsed / total))
+      VStack(alignment: .leading, spacing: 6) {
+        HStack {
+          Text(model.processingPhaseLabel ?? "Processing turn…")
+            .font(.caption.weight(.semibold))
+            .foregroundColor(palette.text)
+            .lineLimit(1)
+          Spacer()
+          Text(remaining <= 0.05 ? "Finishing" : "\(Int(ceil(remaining)))s left")
+            .font(.caption2.weight(.semibold).monospacedDigit())
+            .foregroundColor(palette.selection)
+        }
+        GeometryReader { bar in
+          ZStack(alignment: .leading) {
+            Capsule().fill(palette.muted.opacity(0.2))
+            Capsule().fill(palette.accent).frame(width: bar.size.width * CGFloat(fraction))
+          }
+        }
+        .frame(height: 5)
+      }
+      .padding(10)
+      .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.accent.opacity(0.1)))
+      .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(palette.accent.opacity(0.28), lineWidth: 0.8))
+    }
   }
 
   // MARK: Strip
@@ -283,6 +386,7 @@ struct DockView: View {
         DockTabButton(tab: tab, selected: model.displayedID == tab.id,
           open: model.expanded && model.displayedID == tab.id,
           badge: tab.id == "more" ? max(model.badge, tab.badge) : tab.badge,
+          attentionDot: tab.id == "actions" && model.actionCapWarning,
           reduce: model.reduceMotion, compact: compact, namespace: pill) { model.onTab(tab) }
       }
       if !model.showsTopBar {
@@ -401,9 +505,15 @@ struct DockSheetContent: View {
 
   private var sections: [DockSection] {
     guard let sheet else { return [] }
-    guard isMore && model.signedIn else { return sheet.sections }
     return sheet.sections.compactMap { section in
-      let links = section.links.filter { !Self.topBarLinkIDs.contains($0.id) }
+      let links = section.links.filter { link in
+        if isMore && model.signedIn && Self.topBarLinkIDs.contains(link.id) { return false }
+        let lower = link.href.lowercased()
+        if link.id == "patreon" || lower.contains("patreon.com") || lower.contains("lakesidegames.net/supporters") {
+          return false
+        }
+        return true
+      }
       return links.isEmpty ? nil : DockSection(id: section.id, title: section.title, links: links)
     }
   }
@@ -445,6 +555,16 @@ struct DockSheetContent: View {
     case ("es", "home"): return "Inicio del juego"
     case ("fr", "home"): return "Accueil du jeu"
     case ("pt", "home"): return "Início do jogo"
+    case ("de", "support"): return "Spiel unterstützen"
+    case ("es", "support"): return "Apoyar el juego"
+    case ("fr", "support"): return "Soutenir le jeu"
+    case ("pt", "support"): return "Apoiar o jogo"
+    case (_, "support"): return "Support the game"
+    case ("de", "share"): return "Seite teilen"
+    case ("es", "share"): return "Compartir página"
+    case ("fr", "share"): return "Partager la page"
+    case ("pt", "share"): return "Partilhar página"
+    case (_, "share"): return "Share page"
     default: return "Game home"
     }
   }
@@ -456,6 +576,8 @@ struct DockSheetContent: View {
     if showBriefing { appRow(.briefing, DockAppIcons.briefing, localizedAppLabel("briefing")) }
     if showAsk { appRow(.ask, DockAppIcons.ask, localizedAppLabel("ask")) }
     if model.signedIn { appRow(.alerts, DockAppIcons.alerts, localizedAppLabel("alerts")) }
+    appRow(.support, DockAppIcons.support, localizedAppLabel("support"))
+    if model.showsTopBar { appRow(.share, DockAppIcons.share, localizedAppLabel("share")) }
     let label = model.usingGameTabs ? localizedAppLabel("appSettings") : localizedAppLabel("settings")
     appRow(.settings, DockAppIcons.settings, label)
     if model.usingGameTabs {
@@ -618,6 +740,7 @@ struct DockTabButton: View {
   let selected: Bool
   let open: Bool
   let badge: Int
+  var attentionDot = false
   let reduce: Bool
   var compact = false
   let namespace: Namespace.ID
@@ -685,7 +808,15 @@ struct DockTabButton: View {
         .padding(.horizontal, 5)
         .frame(minWidth: 18, minHeight: 18)
         .background(Capsule().fill(palette.accent))
-        .offset(x: 2, y: -4)
+        .overlay(Capsule().stroke(palette.base, lineWidth: 1.5))
+        .offset(x: 4, y: -5)
+        .accessibilityHidden(true)
+    } else if attentionDot {
+      Circle()
+        .fill(Color.orange)
+        .frame(width: 8, height: 8)
+        .overlay(Circle().stroke(palette.base, lineWidth: 1.2))
+        .offset(x: 1, y: -2)
         .accessibilityHidden(true)
     }
   }
