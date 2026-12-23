@@ -89,13 +89,17 @@ object AppUpdate {
   } catch (_: Exception) { emptySet() }
 
   @Suppress("DEPRECATION")
-  private fun archiveSigningCerts(context: Context, apkFile: File): Set<String> = try {
-    val pm = context.packageManager
-    val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-    val info = pm.getPackageArchiveInfo(apkFile.absolutePath, flags) ?: return emptySet()
-    if (info.packageName != context.packageName) return emptySet()
-    extractCertDigests(info)
-  } catch (_: Exception) { emptySet() }
+  private fun archiveSigningCerts(context: Context, apkFile: File): Set<String> {
+    return try {
+      val pm = context.packageManager
+      val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+      val info = pm.getPackageArchiveInfo(apkFile.absolutePath, flags) ?: return emptySet()
+      if (info.packageName != context.packageName) return emptySet()
+      extractCertDigests(info)
+    } catch (_: Exception) {
+      emptySet()
+    }
+  }
 
   @Suppress("DEPRECATION")
   private fun extractCertDigests(info: android.content.pm.PackageInfo): Set<String> {
