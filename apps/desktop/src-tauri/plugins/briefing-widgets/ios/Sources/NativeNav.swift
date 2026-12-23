@@ -196,6 +196,7 @@ final class NativeNavController: NSObject {
       self?.closeHaptic.prepare()
     }
     model.onOpenPath = { [weak self] path in self?.openGamePath(path) }
+    model.onSwitchCharacter = { [weak self] path in self?.switchCharacter(path) }
     model.onOpenExternal = { [weak self] url in self?.openExternal(url) }
     model.onApp = { [weak self] app in self?.perform(app) }
     // A new layout can move the page to a different tab; look again.
@@ -365,6 +366,9 @@ final class NativeNavController: NSObject {
       var path = components.percentEncodedPath
       if path.isEmpty { path = "/" }
       if path.hasPrefix("/api/") {
+        if path.hasPrefix("/api/auth/active-character") {
+          prepareCharacterSwitchRefresh()
+        }
         webView.load(URLRequest(url: url))
         return
       }
@@ -589,6 +593,19 @@ final class NativeNavController: NSObject {
 
   private var refreshTimeout: DispatchWorkItem?
   private var pullRefreshing = false
+  private var pendingCharacterSwitch = false
+
+  private func prepareCharacterSwitchRefresh() {
+    pendingCharacterSwitch = true
+    layoutFetchedAt.removeAll()
+  }
+
+  private func switchCharacter(_ path: String) {
+    guard let safe = BriefingStore.gamePath(path), let url = URL(string: siteOrigin() + safe) else { return }
+    model.close()
+    prepareCharacterSwitchRefresh()
+    webView?.load(URLRequest(url: url))
+  }
 
   /// Pull down at the top of a game page to reload it, using the floating
   /// bottom glass globe pill instead of the top system spinner.
@@ -597,7 +614,14 @@ final class NativeNavController: NSObject {
     refreshControl.addTarget(self, action: #selector(pulledToRefresh), for: .valueChanged)
     loadingObservation = webView.observe(\.isLoading, options: [.new]) { [weak self] view, _ in
       guard !view.isLoading else { return }
-      DispatchQueue.main.async { self?.endRefreshing() }
+      DispatchQueue.main.async {
+        self?.endRefreshing()
+        if let self, self.pendingCharacterSwitch, Self.isGamePageURL(view.url) {
+          self.pendingCharacterSwitch = false
+          self.refreshStatus(maxAge: 0)
+          self.refreshLayout(maxAge: 0)
+        }
+      }
     }
   }
 
@@ -942,10 +966,16 @@ final class NativeNavController: NSObject {
     // update on the same page (a tabbed page syncing its tab) leaves it be.
     let place = (url.host ?? "") + path
     if place != lastPlace {
+      let leftCreator = lastPlace.hasSuffix("/create-character") && path != "/create-character"
       lastPlace = place
       if isGame { NativeAlerts.shared.clearDelivered(viewing: path) }
       model.close()
       pageMoved(url, path: path, isGame: isGame)
+      if leftCreator && isGame {
+        layoutFetchedAt.removeAll()
+        refreshStatus(maxAge: 0)
+        refreshLayout(maxAge: 0)
+      }
       applyDockInset()
     }
     let strip = Self.showsStatus(on: url)

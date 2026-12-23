@@ -279,4 +279,8 @@
     <string name="dock_spend">Spend</string>
     <string name="dock_processing_turn">Processing turn…</string>
     <string name="dock_turn_left">%1$ds left</string>
+    <string name="dock_profiles_title">Characters</string>
+    <string name="dock_profile_active">Active</string>
+    <string name="dock_profile_create_second">+ Create second profile</string>
+    <string name="dock_top_switch_profile">Switch character, active: %1$s</string>
 </resources>

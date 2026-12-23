@@ -157,4 +157,8 @@
     <string name="dock_spend">Utiliser</string>
     <string name="dock_processing_turn">Tour en cours…</string>
     <string name="dock_turn_left">%1$ds rest.</string>
+    <string name="dock_profiles_title">Personnages</string>
+    <string name="dock_profile_active">Actif</string>
+    <string name="dock_profile_create_second">+ Créer un second profil</string>
+    <string name="dock_top_switch_profile">Changer de personnage, actif : %1$s</string>
 </resources>

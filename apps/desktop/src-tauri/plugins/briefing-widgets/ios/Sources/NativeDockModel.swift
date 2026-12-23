@@ -135,6 +135,7 @@ final class DockModel: ObservableObject {
   var onSearch: () -> Void = {}
   var onTab: (DockTab) -> Void = { _ in }
   var onOpenPath: (String) -> Void = { _ in }
+  var onSwitchCharacter: (String) -> Void = { _ in }
   var onOpenExternal: (URL) -> Void = { _ in }
   var onApp: (DockApp) -> Void = { _ in }
   let spring = DockSpring()
@@ -147,6 +148,7 @@ final class DockModel: ObservableObject {
   /// a signed-in player with a character.
   var showsStrip: Bool { onStripPage && selectedID != "briefing" && status?.showable == true }
   var usingGameTabs: Bool { layout != nil }
+  var profiles: DockProfiles? { layout?.profiles }
 
   /// The tab to light up: the one whose sheet is open, else the page's.
   var displayedID: String? {

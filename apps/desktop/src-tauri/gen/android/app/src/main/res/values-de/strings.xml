@@ -279,4 +279,8 @@
     <string name="dock_spend">Nutzen</string>
     <string name="dock_processing_turn">Zug wird berechnet…</string>
     <string name="dock_turn_left">Noch %1$ds</string>
+    <string name="dock_profiles_title">Charaktere</string>
+    <string name="dock_profile_active">Aktiv</string>
+    <string name="dock_profile_create_second">+ Zweites Profil erstellen</string>
+    <string name="dock_top_switch_profile">Charakter wechseln, aktiv: %1$s</string>
 </resources>

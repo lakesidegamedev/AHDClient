@@ -476,4 +476,21 @@ describe("Android game links and shortcuts (2.11, A7)", () => {
     expect(shortcuts).toContain("ahdclient://ask");
     expect(read(`${resources}/values-de/strings.xml`)).toContain('name="shortcut_inbox"');
   });
+
+  it("provides a native top-bar character switcher and refreshes the dock after switching", () => {
+    const model = android("DockModel.kt");
+    const topBar = android("NativeTopBar.kt");
+    const nav = android("NativeNav.kt");
+    expect(model).toContain("data class DockCharacter(");
+    expect(model).toContain("data class DockProfiles(");
+    expect(model).toContain("parseProfiles(raw.optJSONObject(\"profiles\"))");
+    expect(topBar).toContain("fun onSwitchProfile()");
+    expect(topBar).toContain("fun setProfiles(nextProfiles: DockProfiles?)");
+    expect(nav).toContain("openProfileSwitcher()");
+    expect(nav).toContain('encodedPath.startsWith("/api/auth/active-character")');
+    expect(nav).toContain("prepareCharacterSwitchRefresh()");
+    expect(nav).toContain("topBar.setProfiles(next.profiles)");
+    expect(string("dock_profiles_title")).toBe("Characters");
+    expect(string("dock_profile_create_second")).toBe("+ Create second profile");
+  });
 });

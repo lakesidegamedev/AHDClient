@@ -641,4 +641,21 @@ describe("iOS game links", () => {
       expect(readFileSync(resolve(root, ".github", file), "utf8")).toContain("NativeLinks.swift");
     }
   });
+
+  it("provides a native top-bar character switcher menu and refreshes layout after switching", () => {
+    const layout = read("NativeDockLayout.swift");
+    const model = read("NativeDockModel.swift");
+    const topBar = read("NativeDockTopBar.swift");
+    const nav = read("NativeNav.swift");
+    expect(layout).toContain("struct DockCharacter:");
+    expect(layout).toContain("struct DockProfiles:");
+    expect(layout).toContain("decodeProfiles(wire.profiles)");
+    expect(model).toContain("var profiles: DockProfiles?");
+    expect(model).toContain("var onSwitchCharacter:");
+    expect(topBar).toContain("if let profiles = model.profiles, profiles.hasControls");
+    expect(topBar).toContain("Create Second Profile");
+    expect(topBar).toContain("model.onSwitchCharacter(char.switchHref)");
+    expect(nav).toContain('path.hasPrefix("/api/auth/active-character")');
+    expect(nav).toContain("prepareCharacterSwitchRefresh()");
+  });
 });
