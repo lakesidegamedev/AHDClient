@@ -105,4 +105,19 @@ class UpdateRulesTest {
     assertTrue(UpdateRules.shouldBanner(true, release.versionCode, later))
     assertNotNull(later)
   }
+
+  @Test fun verifiesApkSigningCertificates() {
+    assertTrue(UpdateRules.signingCertMatches(setOf("AA:BB"), setOf("aa:bb", "cc:dd")))
+    assertFalse(UpdateRules.signingCertMatches(emptySet(), setOf("aa:bb")))
+    assertFalse(UpdateRules.signingCertMatches(setOf("aa:bb"), emptySet()))
+    assertFalse(UpdateRules.signingCertMatches(setOf("11:22"), setOf("33:44")))
+  }
+
+  @Test fun computesBoundedDownloadProgress() {
+    assertEquals(-1, UpdateRules.downloadPercent(1024L, 0L))
+    assertEquals(-1, UpdateRules.downloadPercent(1024L, -10L))
+    assertEquals(0, UpdateRules.downloadPercent(0L, 100L))
+    assertEquals(50, UpdateRules.downloadPercent(50L, 100L))
+    assertEquals(100, UpdateRules.downloadPercent(150L, 100L))
+  }
 }

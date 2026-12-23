@@ -140,4 +140,21 @@
     <string name="dock_spoken_liquid">Dinheiro disponível %1$s</string>
     <string name="dock_spoken_net_worth">Património líquido %1$s</string>
     <string name="dock_strip_switch">Dinheiro disponível e património líquido</string>
+    <string name="dock_support">Apoiar o jogo</string>
+    <string name="dock_share">Partilhar página</string>
+    <string name="dock_check_update">Procurar atualizações</string>
+    <string name="update_checking">A procurar atualizações…</string>
+    <string name="update_up_to_date">Tens a versão mais recente (%1$s).</string>
+    <string name="update_download_progress">Transferência: %1$s / %2$s MB (%3$d%%)</string>
+    <string name="update_cancel">Cancelar</string>
+    <string name="update_signature_mismatch">Atualização rejeitada: assinatura inválida.</string>
+    <string name="update_install_failed">Não foi possível iniciar a instalação.</string>
+    <string name="update_channel_name">Atualizações da app</string>
+    <string name="dock_back">Voltar</string>
+    <string name="dock_forward">Avançar</string>
+    <string name="dock_reload">Recarregar</string>
+    <string name="dock_actions_full">Ações quase cheias (%1$d/%2$d)</string>
+    <string name="dock_spend">Usar</string>
+    <string name="dock_processing_turn">A processar turno…</string>
+    <string name="dock_turn_left">%1$ds rest.</string>
 </resources>

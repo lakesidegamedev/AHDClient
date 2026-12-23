@@ -72,7 +72,7 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(string("dock_game")).toBe("Game");
     expect(string("dock_more")).toBe("More");
     expect(nav).toContain("DockPalette.parse(message.data)");
-    expect(nav).toContain("if (now != Page.SITE) applyPalette(DockPalette.DEFAULT)");
+    expect(nav).toContain("applyPalette(DockPalette.DEFAULT)");
     expect(dock).toContain("badge.setTextColor(palette.onPrimary)");
     expect(dock).toContain("if (value) palette.selected else palette.muted");
     expect(dock).toContain("menu.forDisplay()");
@@ -233,7 +233,7 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(dock).not.toContain("private val chevron = glyph");
     expect(dock).not.toContain("strip.setProgress");
     expect(dock).toContain("fun setAutoHidden(hidden: Boolean, animate: Boolean = true)");
-    expect(dock).toContain("if (autoHidden) false else super.dispatchTouchEvent(ev)");
+    expect(dock).toContain("if (autoHidden || modalHidden) false else super.dispatchTouchEvent(ev)");
     expect(dock).toContain("DockM3.withAlpha(palette.text, 0.34f)");
   });
 
@@ -249,8 +249,8 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(topbar).toContain("SeasonOrbView");
     expect(topbar).toContain("nextTurn?.seasonActive == true");
     expect(topbar).toContain("minimumWidth = dp(48)");
-    expect(topbar).toContain("setOnClickListener { listener.onSearch() }");
-    expect(topbar).toContain("setOnClickListener { listener.onNotifications() }");
+    expect(topbar).toContain("listener.onSearch()");
+    expect(topbar).toContain("listener.onNotifications()");
     expect(topbar).toContain("ViewCompat.setAccessibilityHeading(title, true)");
     expect(topbar).toContain("setAutoHidden");
     expect(model).toContain("season?.optBoolean(\"active\", false)");

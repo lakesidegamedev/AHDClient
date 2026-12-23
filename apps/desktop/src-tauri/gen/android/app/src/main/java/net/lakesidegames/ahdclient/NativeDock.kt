@@ -85,6 +85,11 @@ class NativeDock(context: Context, private val listener: Listener, private val p
 
     /** The turn countdown ran out. Called at most once a minute while it stays overdue. */
     fun onTurnDue()
+
+    fun onBack() {}
+    fun onForward() {}
+    fun onReload() {}
+    fun onShare() {}
   }
 
   companion object {
@@ -110,9 +115,13 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   private val tabRow = TabRow(context)
 
   private var status: DockStatus? = null
+  private var turnStatus: TopBarTurnStatus? = null
+  private var canGoBack = false
+  private var canGoForward = false
   private var model: DockModel = DockModel.fallback(false)
   private var inboxUnread = 0
   private var autoHidden = false
+  private var modalHidden = false
 
   /** The menu sheet that is (or was last) open, or null for the status sheet. */
   private var menuId: String? = null
@@ -258,6 +267,17 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   fun setAutoHidden(hidden: Boolean, animate: Boolean = true) {
     if (autoHidden == hidden) return
     autoHidden = hidden
+    applyHiddenState(animate)
+  }
+
+  fun setModalHidden(hidden: Boolean, animate: Boolean = true) {
+    if (modalHidden == hidden) return
+    modalHidden = hidden
+    applyHiddenState(animate)
+  }
+
+  private fun applyHiddenState(animate: Boolean) {
+    val hidden = autoHidden || modalHidden
     panel.animate().cancel()
     importantForAccessibility = if (hidden) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
       else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
@@ -271,7 +291,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     }
   }
 
-  override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (autoHidden) false else super.dispatchTouchEvent(ev)
+  override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (autoHidden || modalHidden) false else super.dispatchTouchEvent(ev)
 
   /** Re-reads the window size; called when it changes (rotation, split screen, folding). */
   fun onWindowChanged() {
@@ -296,9 +316,22 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     val previous = status
     status = next
     strip.bind(next, previous != null && !reducedMotion())
+    tabRow.setActionWarning(next?.actionCapWarning == true)
     if (menuId == null || compact) bindSheet(animate = menuId == null && previous != null && !reducedMotion())
     applyStripVisibility()
     updateTickText()
+  }
+
+  fun setTurnStatus(next: TopBarTurnStatus?) {
+    turnStatus = next
+    if (menuId == null && targetExpanded) bindSheet(animate = false)
+  }
+
+  fun setHistoryState(back: Boolean, forward: Boolean) {
+    if (canGoBack == back && canGoForward == forward) return
+    canGoBack = back
+    canGoForward = forward
+    if (menuId == null && targetExpanded) bindSheet(animate = false)
   }
 
   fun resume() {
@@ -436,6 +469,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     val remaining = current.nextTurnAt?.minus(now)
     strip.setCycle(current, (now / 4000L) % 2L == 1L, animate = false)
     sheet.setCountdown(current, remaining)
+    sheet.updateTurnBanner(turnStatus, now)
     if (current.turnActive && remaining != null && remaining <= 0 && now - lastDueAt >= 60_000) {
       lastDueAt = now
       listener.onTurnDue()
@@ -486,7 +520,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       clipToOutline = true
       outlineProvider = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
-          outline.setRoundRect(0, 0, view.width, view.height, dp(28).toFloat())
+          outline.setRoundRect(0, 0, view.width, view.height, dp(24).toFloat())
         }
       }
       elevation = dp(10).toFloat()
@@ -511,7 +545,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     }
 
     override fun onDraw(canvas: Canvas) {
-      val radius = dp(28).toFloat()
+      val radius = dp(24).toFloat()
       bounds.set(edge.strokeWidth / 2, edge.strokeWidth / 2, width - edge.strokeWidth / 2, height - edge.strokeWidth / 2)
       canvas.drawRoundRect(bounds, radius, radius, fill)
       canvas.drawRoundRect(bounds, radius, radius, sheen)
@@ -626,13 +660,123 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     private val scroll = ScrollView(context)
     private val column = LinearLayout(context)
     private val caption = TextView(context)
+    private val quickNav = LinearLayout(context)
+    private val backBtn = quickNavPill(Texts.s(R.string.dock_back)) { closeSheet(); listener.onBack() }
+    private val forwardBtn = quickNavPill(Texts.s(R.string.dock_forward)) { closeSheet(); listener.onForward() }
+    private val reloadBtn = quickNavPill(Texts.s(R.string.dock_reload)) { closeSheet(); listener.onReload() }
+    private val shareBtn = quickNavPill(Texts.s(R.string.dock_share)) { closeSheet(); listener.onShare() }
+    private val turnBanner = LinearLayout(context)
+    private val turnBannerLabel = TextView(context)
+    private val turnBannerTime = TextView(context)
+    private val turnBannerTrack = FrameLayout(context)
+    private val turnBannerFill = View(context)
+    private val actionBanner = LinearLayout(context)
+    private val actionBannerLabel = TextView(context)
     private val rows = LinkedHashMap<String, SheetRow>()
     private var turnRow: SheetRow? = null
     private var currentKeys: List<String> = emptyList()
 
+    private fun quickNavPill(label: String, onClick: () -> Unit): TextView = TextView(context).apply {
+      text = label
+      setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+      typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+      setTextColor(palette.text)
+      gravity = Gravity.CENTER
+      maxLines = 1
+      ellipsize = TextUtils.TruncateAt.END
+      minimumHeight = dp(34)
+      background = RippleDrawable(
+        ColorStateList.valueOf(DockM3.withAlpha(palette.text, 0.14f)),
+        GradientDrawable().apply {
+          cornerRadius = dp(10).toFloat()
+          setColor(DockM3.tonalButton(palette, DockM3.dockTop(palette)))
+          setStroke(max(1, dp(1)), DockM3.topBarBorder(palette))
+        },
+        null,
+      )
+      isClickable = true
+      isFocusable = true
+      setOnClickListener {
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        onClick()
+      }
+    }
+
     init {
       column.orientation = LinearLayout.VERTICAL
-      column.setPadding(0, dp(14), 0, dp(4))
+      column.setPadding(0, dp(10), 0, dp(4))
+      quickNav.orientation = LinearLayout.HORIZONTAL
+      quickNav.setPadding(dp(14), 0, dp(14), dp(8))
+      listOf(backBtn, forwardBtn, reloadBtn, shareBtn).forEachIndexed { idx, btn ->
+        quickNav.addView(btn, LinearLayout.LayoutParams(0, dp(34), 1f).also {
+          if (idx > 0) it.marginStart = dp(6)
+        })
+      }
+      quickNav.visibility = View.GONE
+      column.addView(quickNav, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+      turnBanner.orientation = LinearLayout.VERTICAL
+      turnBanner.setPadding(dp(12), dp(8), dp(12), dp(8))
+      turnBanner.background = GradientDrawable().apply {
+        cornerRadius = dp(12).toFloat()
+        setColor(DockM3.withAlpha(palette.selected, if (palette.light) 0.10f else 0.14f))
+        setStroke(max(1, dp(1)), DockM3.withAlpha(palette.selected, 0.30f))
+      }
+      val bannerRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+      turnBannerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+      turnBannerLabel.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+      turnBannerLabel.setTextColor(palette.text)
+      turnBannerTime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+      turnBannerTime.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+      turnBannerTime.setTextColor(if (palette.light) palette.primary else palette.selected)
+      turnBannerTime.fontFeatureSettings = "tnum"
+      bannerRow.addView(turnBannerLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+      bannerRow.addView(turnBannerTime, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+      turnBanner.addView(bannerRow)
+      turnBannerTrack.background = GradientDrawable().apply {
+        cornerRadius = dp(3).toFloat()
+        setColor(DockM3.withAlpha(palette.muted, 0.22f))
+      }
+      turnBannerFill.background = GradientDrawable().apply {
+        cornerRadius = dp(3).toFloat()
+        setColor(if (palette.light) palette.primary else palette.selected)
+      }
+      turnBannerTrack.addView(turnBannerFill, LayoutParams(0, LayoutParams.MATCH_PARENT))
+      turnBanner.addView(turnBannerTrack, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5)).also {
+        it.topMargin = dp(6)
+      })
+      turnBanner.visibility = View.GONE
+      column.addView(turnBanner, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).also {
+        it.setMargins(dp(14), 0, dp(14), dp(8))
+      })
+
+      actionBanner.orientation = LinearLayout.HORIZONTAL
+      actionBanner.gravity = Gravity.CENTER_VERTICAL
+      actionBanner.setPadding(dp(12), dp(8), dp(12), dp(8))
+      actionBanner.background = GradientDrawable().apply {
+        cornerRadius = dp(12).toFloat()
+        setColor(DockM3.withAlpha(0xfff59e0b.toInt(), 0.14f))
+        setStroke(max(1, dp(1)), DockM3.withAlpha(0xfff59e0b.toInt(), 0.38f))
+      }
+      actionBanner.isClickable = true
+      actionBanner.isFocusable = true
+      actionBanner.setOnClickListener { closeSheet(); listener.onOpenPath("/actions") }
+      actionBannerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+      actionBannerLabel.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+      actionBannerLabel.setTextColor(palette.text)
+      val spendLabel = TextView(context).apply {
+        text = Texts.s(R.string.dock_spend)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        setTextColor(0xfff59e0b.toInt())
+      }
+      actionBanner.addView(actionBannerLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+      actionBanner.addView(spendLabel)
+      actionBanner.visibility = View.GONE
+      column.addView(actionBanner, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).also {
+        it.setMargins(dp(14), 0, dp(14), dp(8))
+      })
+
       caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
       caption.setTextColor(palette.muted)
       caption.setPadding(dp(18), 0, dp(18), dp(6))
@@ -646,6 +790,25 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       scroll.overScrollMode = View.OVER_SCROLL_NEVER
       addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
       clipChildren = true
+    }
+
+    fun updateTurnBanner(turn: TopBarTurnStatus?, now: Long) {
+      val runningClock = if (menuId == null) TopBarFormat.runningClock(turn, now) else null
+      if (runningClock == null) {
+        turnBanner.visibility = View.GONE
+        return
+      }
+      turnBanner.visibility = View.VISIBLE
+      turnBannerLabel.text = turn?.processingPhaseLabel ?: Texts.s(R.string.dock_processing_turn)
+      turnBannerTime.text = if (runningClock.finishing) Texts.s(R.string.dock_top_turn_finishing)
+      else Texts.s(R.string.dock_turn_left, kotlin.math.ceil(runningClock.remainingMs / 1000.0).toInt())
+      val elapsedShare = (1f - runningClock.fraction).coerceIn(0.05f, 1f)
+      val trackWidth = turnBannerTrack.width
+      if (trackWidth > 0) {
+        val lp = turnBannerFill.layoutParams
+        lp.width = (trackWidth * elapsedShare).toInt()
+        turnBannerFill.layoutParams = lp
+      }
     }
 
     fun canScrollUp(): Boolean = scroll.canScrollVertically(-1)
@@ -674,10 +837,24 @@ class NativeDock(context: Context, private val listener: Listener, private val p
 
     fun bindStatus(next: DockStatus?, animate: Boolean) {
       val specs = if (next == null) emptyList() else statusSpecs(next)
+      quickNav.visibility = if (stripAllowed) View.VISIBLE else View.GONE
+      backBtn.isEnabled = canGoBack
+      backBtn.alpha = if (canGoBack) 1f else 0.42f
+      forwardBtn.isEnabled = canGoForward
+      forwardBtn.alpha = if (canGoForward) 1f else 0.42f
+      val warn = next?.actionCapWarning == true && next.actionsCount != null && next.actionCapValue != null
+      actionBanner.visibility = if (warn && turnStatus?.processing != true) View.VISIBLE else View.GONE
+      if (warn && next != null && next.actionsCount != null && next.actionCapValue != null) {
+        actionBannerLabel.text = Texts.s(R.string.dock_actions_full, next.actionsCount.toInt(), next.actionCapValue.toInt())
+      }
+      updateTurnBanner(turnStatus, System.currentTimeMillis())
       apply(next?.turnTitle.orEmpty(), null, specs.map { Entry.Row(it) }, animate)
     }
 
     fun bindMenu(menu: DockSheet, tabLabel: String, unread: Int, compactStatus: DockStatus? = null) {
+      quickNav.visibility = View.GONE
+      turnBanner.visibility = View.GONE
+      actionBanner.visibility = View.GONE
       val entries = ArrayList<Entry>()
       // Short windows have no strip: the turn timer leads the More sheet instead.
       if (compactStatus != null && menu.sections.any { section -> section.links.any { it.app != null } }) {
@@ -713,8 +890,9 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       caption.text = title
       caption.visibility = if (title.isEmpty()) View.GONE else View.VISIBLE
       ViewCompat.setAccessibilityPaneTitle(this, paneTitle ?: Texts.s(R.string.dock_status_details))
+      val fixedChildren = 4
       if (keys != currentKeys) {
-        for (index in column.childCount - 1 downTo 1) column.removeViewAt(index)
+        for (index in column.childCount - 1 downTo fixedChildren) column.removeViewAt(index)
         rows.clear()
         turnRow = null
         for (entry in entries) {
@@ -1175,16 +1353,17 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     private var selected: String? = null
     private var open: String? = null
     private var badge = 0
+    private var actionWarning = false
     private val move = SpringAnimation(indicator, DynamicAnimation.TRANSLATION_X, 0f).also {
       it.spring = SpringForce(0f).setStiffness(620f).setDampingRatio(0.74f)
     }
 
     init {
       minimumHeight = dp(TAB_HEIGHT_DP)
-      indicator.background = GradientDrawable().apply { setColor(DockM3.activePill(palette)); cornerRadius = dp(14).toFloat() }
+      indicator.background = GradientDrawable().apply { setColor(DockM3.activePill(palette)); cornerRadius = dp(16).toFloat() }
       indicator.alpha = 0f
       indicator.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-      addView(indicator, LayoutParams(dp(52), dp(28)).also { it.topMargin = dp(4) })
+      addView(indicator, LayoutParams(dp(56), dp(30)).also { it.topMargin = dp(4) })
       row.orientation = LinearLayout.HORIZONTAL
       addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
@@ -1267,14 +1446,22 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       badge = count
       for (tab in shown) tabs[tab.id]?.setBadge(if (tab.sheet == "more") max(count, tab.badge) else tab.badge)
     }
+
+    fun setActionWarning(warning: Boolean) {
+      if (actionWarning == warning) return
+      actionWarning = warning
+      tabs["actions"]?.setActionWarning(warning)
+    }
   }
 
   private inner class TabView(context: Context, private val tab: DockTab) : LinearLayout(context) {
     private val icon = PixelIconView(context)
     private val label = TextView(context)
     private val badge = TextView(context)
+    private val actionDot = View(context)
     private var checked = false
     private var count = 0
+    private var actionWarning = false
     private var tint = palette.muted
     private var tintAnimator: ValueAnimator? = null
     private val springX = SpringAnimation(icon, DynamicAnimation.SCALE_X, 1f).also { it.spring = bounce() }
@@ -1301,11 +1488,26 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       badge.gravity = Gravity.CENTER
       badge.minWidth = dp(16)
       badge.setPadding(dp(4), 0, dp(4), 0)
-      badge.background = GradientDrawable().apply { setColor(palette.primary); cornerRadius = dp(8).toFloat() }
+      badge.background = GradientDrawable().apply {
+        setColor(palette.primary)
+        cornerRadius = dp(8).toFloat()
+        setStroke(dp(1.5f), DockM3.dockTop(palette))
+      }
       badge.visibility = View.GONE
       badge.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
       holder.addView(badge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, dp(16), Gravity.TOP or Gravity.END))
-      addView(holder, LayoutParams(dp(40), dp(24)))
+      actionDot.background = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(0xfff59e0b.toInt())
+        setStroke(dp(1.5f), DockM3.dockTop(palette))
+      }
+      actionDot.visibility = View.GONE
+      actionDot.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+      holder.addView(actionDot, FrameLayout.LayoutParams(dp(9), dp(9), Gravity.TOP or Gravity.END).also {
+        it.topMargin = dp(1)
+        it.marginEnd = dp(3)
+      })
+      addView(holder, LayoutParams(dp(48), dp(28)))
 
       label.text = tab.label
       // Large text: a long single word ("Company") must still fit its tab, so the label steps down
@@ -1365,18 +1567,23 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       label.setTextColor(labelColor)
     }
 
-    private fun applyTint(color: Int) {
-      tint = color
-      icon.setTint(color)
-      label.setTextColor(color)
-    }
-
     fun setBadge(value: Int) {
       if (value == count) return
       count = value
       badge.text = if (value > 99) "99+" else value.toString()
       badge.visibility = if (value > 0) View.VISIBLE else View.GONE
+      updateActionDot()
       describe()
+    }
+
+    fun setActionWarning(warning: Boolean) {
+      if (actionWarning == warning) return
+      actionWarning = warning
+      updateActionDot()
+    }
+
+    private fun updateActionDot() {
+      actionDot.visibility = if (tab.id == "actions" && actionWarning && count == 0) View.VISIBLE else View.GONE
     }
 
     private fun describe() {

@@ -70,6 +70,18 @@ final class DockModel: ObservableObject {
   @Published var turnEstimateMs: Double?
   @Published var processingStartedAt: Date?
   @Published var processingProgress: Double?
+  @Published var processingPhaseLabel: String?
+  @Published var topBarUnread = 0
+  @Published var canGoBack = false
+  @Published var canGoForward = false
+  var onHistoryBack: () -> Void = {}
+  var onHistoryForward: () -> Void = {}
+  var onReloadPage: () -> Void = {}
+  var onSharePage: () -> Void = {}
+  var actionCapWarning: Bool {
+    guard let actions = status?.actions, let cap = status?.actionCap, cap > 0 else { return false }
+    return actions >= cap * 0.8
+  }
   var customOrder: [String]? = UserDefaults.standard.stringArray(forKey: "ahdDockCustomOrderV1")
   /// Auto-hide keeps the page clear; bars return on scroll and leave after a delay.
   @Published var barsHidden = false
@@ -183,6 +195,9 @@ final class DockModel: ObservableObject {
     if open { close(animated: false) }
     modalOpen = open
   }
+
+  /// Effective visibility for native chrome (top bar hides for auto-hide or open web modals).
+  var topBarHidden: Bool { barsHidden || modalOpen }
 
   /// What VoiceOver announces when a panel opens.
   func title(of panel: DockPanel) -> String {

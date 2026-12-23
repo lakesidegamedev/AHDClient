@@ -3,10 +3,10 @@ package net.lakesidegames.ahdclient
 import org.json.JSONObject
 
 /**
- * The rules for telling direct-download players about a newer build, with no Android types so
- * they run on the JVM. When the manifest includes a verified APK address and SHA-256 digest,
- * the app can download, verify, and hand it to Android's package installer; otherwise it opens
- * the download page in the browser.
+ * Pure rules for direct-download APK updates. Play Store builds never check,
+ * download, or announce updates. Direct builds fetch a small manifest, verify
+ * both the file SHA-256 and the APK signing certificate against the installed
+ * app before handing off to Android's package installer.
  */
 object UpdateRules {
   /** The one place the manifest is fetched from. Never taken from anywhere else. */
@@ -21,6 +21,8 @@ object UpdateRules {
     "objects.githubusercontent.com",
   )
   const val CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000
+  const val BACKGROUND_INTERVAL_MS = 12L * 60 * 60 * 1000
+  const val UPDATE_JOB_ID = 4401
   const val MAX_APK_BYTES = 150L * 1024 * 1024
   private const val MAX_NAME = 32
   private const val MAX_PAGE = 200
@@ -63,7 +65,7 @@ object UpdateRules {
     }
   }
 
-  /** https on the Lakeside download hosts only, no credentials or odd port, so a bad manifest cannot send the player elsewhere. */
+  /** https on the Lakeside download hosts only, no credentials or odd port. */
   fun safePage(value: String?): String? {
     if (value.isNullOrEmpty() || value.length > MAX_PAGE || value.any { it.code > 126 || it.code < 33 }) return null
     val uri = try { java.net.URI(value) } catch (_: Exception) { return null }
@@ -95,6 +97,22 @@ object UpdateRules {
     if (clean.length != 64) return null
     if (clean.any { it !in '0'..'9' && it !in 'a'..'f' }) return null
     return clean
+  }
+
+  /**
+   * Both certificate sets must be non-empty and share at least one SHA-256 fingerprint,
+   * so a compromised manifest cannot swap in an APK signed by another key.
+   */
+  fun signingCertMatches(installedDigests: Set<String>, archiveDigests: Set<String>): Boolean {
+    if (installedDigests.isEmpty() || archiveDigests.isEmpty()) return false
+    return installedDigests.any { it.lowercase() in archiveDigests.map { d -> d.lowercase() }.toSet() }
+  }
+
+  /** Percent 0..100 when total bytes is positive, or -1 for indeterminate progress. */
+  fun downloadPercent(downloadedBytes: Long, totalBytes: Long): Int {
+    if (totalBytes <= 0L) return -1
+    val raw = ((downloadedBytes * 100L) / totalBytes).toInt()
+    return raw.coerceIn(0, 100)
   }
 
   fun isNewer(installedCode: Long, release: Release?): Boolean = release != null && release.versionCode > installedCode

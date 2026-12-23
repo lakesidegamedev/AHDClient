@@ -140,4 +140,21 @@
     <string name="dock_spoken_liquid">Efectivo disponible %1$s</string>
     <string name="dock_spoken_net_worth">Patrimonio neto %1$s</string>
     <string name="dock_strip_switch">Efectivo disponible y patrimonio neto</string>
+    <string name="dock_support">Apoyar el juego</string>
+    <string name="dock_share">Compartir página</string>
+    <string name="dock_check_update">Buscar actualizaciones</string>
+    <string name="update_checking">Buscando actualizaciones…</string>
+    <string name="update_up_to_date">Tienes la última versión (%1$s).</string>
+    <string name="update_download_progress">Descargando: %1$s / %2$s MB (%3$d%%)</string>
+    <string name="update_cancel">Cancelar</string>
+    <string name="update_signature_mismatch">Actualización rechazada: la firma no coincide.</string>
+    <string name="update_install_failed">No se pudo iniciar la instalación.</string>
+    <string name="update_channel_name">Actualizaciones de la app</string>
+    <string name="dock_back">Atrás</string>
+    <string name="dock_forward">Adelante</string>
+    <string name="dock_reload">Recargar</string>
+    <string name="dock_actions_full">Acciones casi llenas (%1$d/%2$d)</string>
+    <string name="dock_spend">Usar</string>
+    <string name="dock_processing_turn">Procesando turno…</string>
+    <string name="dock_turn_left">%1$ds rest.</string>
 </resources>

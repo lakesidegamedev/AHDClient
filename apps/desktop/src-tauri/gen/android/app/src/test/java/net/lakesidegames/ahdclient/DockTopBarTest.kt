@@ -20,13 +20,14 @@ class DockTopBarTest {
     assertNotNull(started)
     val status = TopBarTurnStatus.parse(JSONObject(
       """{"isProcessing":true,"estimatedTurnDurationMs":18000,"processingStartedAt":"2026-12-22T10:00:00.000Z",
-      "processingProgress":0.4,"season":{"active":true,"id":"winter"},"gameDate":{"label":"Week 2 · March 1953"},
+      "processingProgress":0.4,"processingPhaseLabel":"Counting votes","season":{"active":true,"id":"winter"},"gameDate":{"label":"Week 2 · March 1953"},
       "currentTurn":818,"isActive":true}""",
     ), now = 1234L)
     assertTrue(status.processing)
     assertEquals(18_000L, status.estimatedTurnDurationMs)
     assertEquals(started, status.processingStartedAt)
     assertEquals(0.4, status.processingProgress!!, 0.0001)
+    assertEquals("Counting votes", status.processingPhaseLabel)
     assertTrue(status.seasonActive)
     assertEquals("Week 2 · March 1953", status.gameDateLabel)
     assertEquals(818, status.currentTurn)
@@ -81,9 +82,13 @@ class DockTopBarTest {
     assertEquals("Paused", TopBarFormat.idleClock(status(now + 3_600_000L, false), now))
     assertEquals("Turn 214", TopBarFormat.idleClock(status(null, true), now))
     assertEquals("-", TopBarFormat.idleClock(null, now))
+    assertTrue(TopBarFormat.isTurnSoon(status(now + 120_000L, true), now))
+    assertFalse(TopBarFormat.isTurnSoon(status(now + 600_000L, true), now))
+    assertFalse(TopBarFormat.isTurnSoon(status(now + 120_000L, false), now))
+    assertFalse(TopBarFormat.isTurnSoon(status(now - 1_000L, true), now))
   }
 
-  @Test fun materialTonalSurfacesAreOpaqueAndThemeAware() {
+  @Test fun materialTonalSurfacesAreTranslucentAndThemeAware() {
     val dark = DockPalette.DEFAULT
     val light = DockPalette.parse("theme-v1:Lf8fafcffffffe2e8f00f172a4755695b4bdbffffff5b4bdb15803db91c1c")!!
     assertEquals(0xff000000.toInt(), DockM3.mix(0xff000000.toInt(), 0xffffffff.toInt(), 0f))
@@ -94,7 +99,8 @@ class DockTopBarTest {
     assertTrue(DockM3.topBarTop(dark) != DockM3.topBarTop(light))
     assertTrue(DockM3.activePill(dark) != dark.card)
     assertTrue(DockM3.activePill(light) != light.card)
-    assertEquals(0xff, (DockM3.topBarTop(dark) ushr 24))
+    val darkAlpha = DockM3.topBarTop(dark) ushr 24
+    assertTrue(darkAlpha in 225..255)
   }
 
   @Test fun customizationOptionsMatchTheSixApprovedLinks() {

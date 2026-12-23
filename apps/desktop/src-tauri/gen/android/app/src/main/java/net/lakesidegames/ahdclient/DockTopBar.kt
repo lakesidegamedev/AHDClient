@@ -43,6 +43,7 @@ data class TopBarTurnStatus(
   val gameDateLabel: String? = null,
   val currentTurn: Int? = null,
   val active: Boolean = true,
+  val processingPhaseLabel: String? = null,
   /** When the status arrived, the fallback start for a turn without a start time. */
   val receivedAt: Long = 0L,
 ) {
@@ -66,6 +67,7 @@ data class TopBarTurnStatus(
       val currentTurn = if (raw.has("currentTurn") && !raw.isNull("currentTurn")) {
         raw.optInt("currentTurn", -1).takeIf { it > 0 }
       } else null
+      val phaseLabel = raw.optString("processingPhaseLabel").trim().takeIf { it.isNotEmpty() && it != "null" }
       return TopBarTurnStatus(
         processing = raw.optBoolean("isProcessing", false),
         estimatedTurnDurationMs = estimate,
@@ -75,6 +77,7 @@ data class TopBarTurnStatus(
         gameDateLabel = gameDate?.optString("label")?.trim()?.takeIf { it.isNotEmpty() && it != "null" },
         currentTurn = currentTurn,
         active = raw.optBoolean("isActive", true),
+        processingPhaseLabel = phaseLabel,
         receivedAt = now,
       )
     }
@@ -134,6 +137,13 @@ object TopBarFormat {
     return "-"
   }
 
+  /** True when under 5 minutes remain before the next turn fires. */
+  fun isTurnSoon(status: DockStatus?, now: Long): Boolean {
+    val next = status?.takeIf { it.turnActive }?.nextTurnAt ?: return false
+    val remaining = next - now
+    return remaining in 1L..300_000L
+  }
+
   /** The depleting ring while a turn is processing; null when no turn is running. */
   fun runningClock(turn: TopBarTurnStatus?, now: Long): TopBarRunningClock? {
     val current = turn ?: return null
@@ -169,29 +179,30 @@ object DockM3 {
     (color and 0x00ffffff) or (((alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt()) shl 24)
 
   fun topBarTop(palette: DockPalette): Int =
-    if (palette.light) mix(0xffffffff.toInt(), palette.card, 0.08f)
-    else mix(mix(palette.card, palette.selected, 0.07f), 0xffffffff.toInt(), 0.02f)
+    if (palette.light) withAlpha(mix(0xffffffff.toInt(), palette.card, 0.08f), 0.94f)
+    else withAlpha(mix(mix(palette.card, palette.selected, 0.08f), 0xffffffff.toInt(), 0.03f), 0.92f)
 
   fun topBarBottom(palette: DockPalette): Int =
-    if (palette.light) mix(0xfff3f5fa.toInt(), palette.card, 0.06f)
-    else mix(palette.card, palette.page, 0.45f)
+    if (palette.light) withAlpha(mix(0xfff1f4fb.toInt(), palette.card, 0.08f), 0.94f)
+    else withAlpha(mix(palette.card, palette.page, 0.38f), 0.92f)
 
   fun dockTop(palette: DockPalette): Int =
-    if (palette.light) 0xffffffff.toInt() else mix(palette.card, 0xffffffff.toInt(), 0.035f)
+    if (palette.light) withAlpha(0xffffffff.toInt(), 0.95f)
+    else withAlpha(mix(palette.card, 0xffffffff.toInt(), 0.045f), 0.93f)
 
   fun dockBottom(palette: DockPalette): Int =
-    if (palette.light) mix(0xfffbfcff.toInt(), palette.card, 0.02f)
-    else mix(palette.card, palette.page, 0.35f)
+    if (palette.light) withAlpha(mix(0xfff7f9fd.toInt(), palette.card, 0.04f), 0.95f)
+    else withAlpha(mix(palette.card, palette.page, 0.34f), 0.93f)
 
   fun activePill(palette: DockPalette): Int =
-    mix(palette.card, palette.selected, if (palette.light) 0.11f else 0.15f)
+    mix(palette.card, palette.selected, if (palette.light) 0.14f else 0.19f)
 
   fun tonalButton(palette: DockPalette, surface: Int): Int =
-    if (palette.light) mix(surface, palette.primary, 0.07f)
-    else mix(surface, 0xffffffff.toInt(), 0.07f)
+    if (palette.light) withAlpha(mix(surface, palette.primary, 0.07f), 0.95f)
+    else withAlpha(0xffffffff.toInt(), 0.08f)
 
   fun topBarBorder(palette: DockPalette): Int =
-    if (palette.light) withAlpha(palette.border, 0.75f) else withAlpha(0xffffffff.toInt(), 0.085f)
+    if (palette.light) withAlpha(palette.border, 0.65f) else withAlpha(0xffffffff.toInt(), 0.11f)
 }
 
 /** Optional bottom bar links. Same six choices as iOS. */

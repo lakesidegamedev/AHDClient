@@ -262,4 +262,21 @@
     <string name="dock_spoken_liquid">Flüssiges Bargeld %1$s</string>
     <string name="dock_spoken_net_worth">Nettovermögen %1$s</string>
     <string name="dock_strip_switch">Flüssiges Bargeld und Nettovermögen</string>
+    <string name="dock_support">Spiel unterstützen</string>
+    <string name="dock_share">Seite teilen</string>
+    <string name="dock_check_update">Nach Updates suchen</string>
+    <string name="update_checking">Suche nach Updates…</string>
+    <string name="update_up_to_date">Du nutzt die neueste Version (%1$s).</string>
+    <string name="update_download_progress">Download: %1$s / %2$s MB (%3$d%%)</string>
+    <string name="update_cancel">Abbrechen</string>
+    <string name="update_signature_mismatch">Update abgelehnt: Signatur stimmt nicht überein.</string>
+    <string name="update_install_failed">Update-Installation konnte nicht gestartet werden.</string>
+    <string name="update_channel_name">App-Updates</string>
+    <string name="dock_back">Zurück</string>
+    <string name="dock_forward">Vorwärts</string>
+    <string name="dock_reload">Neu laden</string>
+    <string name="dock_actions_full">Aktionen fast voll (%1$d/%2$d)</string>
+    <string name="dock_spend">Nutzen</string>
+    <string name="dock_processing_turn">Zug wird berechnet…</string>
+    <string name="dock_turn_left">Noch %1$ds</string>
 </resources>

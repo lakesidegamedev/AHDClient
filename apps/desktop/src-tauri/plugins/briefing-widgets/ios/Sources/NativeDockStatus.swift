@@ -174,11 +174,13 @@ struct DockRowView: View {
   }
 
   private func content(showsArrow: Bool) -> some View {
+    let iconTint: Color = row.tone == .up ? palette.up : row.tone == .down ? palette.down : palette.selection
     HStack(spacing: 12) {
       Image(systemName: row.icon)
-        .font(.system(size: 17, weight: .medium))
-        .foregroundColor(palette.muted)
-        .frame(width: 28)
+        .font(.system(size: 14, weight: .semibold))
+        .foregroundColor(iconTint)
+        .frame(width: 30, height: 30)
+        .background(Circle().fill(iconTint.opacity(0.14)))
         .accessibilityHidden(true)
       if sizeCategory.isAccessibilityCategory {
         // Large text: one column, nothing truncated.
@@ -221,9 +223,13 @@ struct DockRowView: View {
 
   @ViewBuilder private var detail: some View {
     if let text = row.detail {
+      let tint = row.tone == .up ? palette.up : row.tone == .down ? palette.down : palette.muted
       Text(text)
-        .font(.system(.footnote, design: .rounded).weight(.medium).monospacedDigit())
-        .foregroundColor(row.tone == .up ? palette.up : row.tone == .down ? palette.down : palette.muted)
+        .font(.system(.caption, design: .rounded).weight(.semibold).monospacedDigit())
+        .foregroundColor(tint)
+        .padding(.horizontal, row.tone == .none ? 0 : 8)
+        .padding(.vertical, row.tone == .none ? 0 : 3)
+        .background(Capsule().fill(row.tone == .none ? Color.clear : tint.opacity(0.14)))
     }
   }
 }
