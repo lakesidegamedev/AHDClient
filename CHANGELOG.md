@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.14.0] - 2026-12-26
+
+### Player notes
+
+- Desktop catches up with the 2.13 phone redesign. The online toolbar now matches the singleplayer bar and the phone top bars: Launcher, Ask, the game title, briefing picture-in-picture and Settings as icon buttons. Ask was previously reachable online only through the Game menu or Ctrl/Cmd+K.
+- The singleplayer toolbar shows the current turn while you are deciding, not only while a turn runs.
+- On the launcher, Continue is now the main action when you have a world, as on the phone title screen. New Game stays one tap away as the secondary action.
+- The bundled singleplayer game is updated to the current live game (1.23.0), including the 2027 world fixes and balance work since 2.11.1. Worlds made by older versions still open on their own game version.
+- This build also carries every shared shell update since 2.11.1: the redesigned Settings, Ask appearance and draft handling, Briefing updates, French, Portuguese, Spanish and Italian, and the 2.13.x phone top bar and dock work on iOS and Android.
+
+### Developer notes
+
+- `App.tsx`: online/linking toolbar rebuilt on the `client-game-toolbar` styles with icon buttons and a visible Ask control (`ask.open()`), reusing existing `toolbar.*` strings in all locales.
+- `GameToolbar.tsx` + `settings.css`: persistent `toolbar.turnNow` chip (`.client-toolbar-turnchip`), hidden while a turn runs (the progress pill already names the turn) and on narrow windows with the other toolbar meta.
+- `Launcher.tsx`: when a latest world exists and no era is being chosen, Continue renders first with `launcher-btn-primary`; New Game falls back to secondary. Covered by a new Launcher test; GameToolbar chip covered by a new toolbar test.
+- `.github/workflows/release-desktop.yml`: the macOS signing step now verifies the PKCS12 password with `openssl pkcs12` before exporting the certificate. A mismatched certificate password falls back to ad-hoc signing with a warning instead of failing both Mac bundles (the failure behind the missing 2.12.x desktop releases).
+- `game-ref.json`: bundled game pinned to AHDGame `fe05044` (main, 2026-12-25, game 1.23.0); the previous pin was 44 days behind main, outside the release freshness rule.
+- Version bumped to 2.14.0 across root/desktop packages, package lock, Tauri config, Cargo manifest and lock.
+
 ## [2.13.2] - 2026-12-23
 
 ### Player notes
