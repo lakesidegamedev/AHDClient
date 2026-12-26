@@ -150,7 +150,9 @@ jobs:
           npm run build:web --workspace apps/desktop
           cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml node_path
       # Developer ID signing and notarization turn on when the APPLE_CERTIFICATE
-      # secret (base64 .p12) exists. Without it the app is ad-hoc signed.
+      # secret (base64 .p12) exists and opens with its password. A certificate
+      # whose password does not match must not fail the whole bundle matrix:
+      # fall back to the ad-hoc signing earlier releases shipped with.
       - name: Choose macOS signing mode
         if: startsWith(matrix.platform, 'macos')
         env:
@@ -158,31 +160,43 @@ jobs:
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
         run: |
-          if [ -n "$APPLE_CERTIFICATE" ] && [ "${{ inputs.macos_signing || 'auto' }}" != "adhoc" ]; then
-            echo "Developer ID signing enabled"
-            # Only export the certificate when it exists: Tauri tries to import
-            # any APPLE_CERTIFICATE it sees, even an empty one.
-            {
-              echo "APPLE_CERTIFICATE<<AHD_CERT_EOF"
-              printf '%s\n' "$APPLE_CERTIFICATE"
-              echo "AHD_CERT_EOF"
-              echo "APPLE_CERTIFICATE_PASSWORD<<AHD_PW_EOF"
-              printf '%s\n' "$APPLE_CERTIFICATE_PASSWORD"
-              echo "AHD_PW_EOF"
-            } >> "$GITHUB_ENV"
-            if [ -n "$APPLE_API_KEY_CONTENT" ]; then
-              key="$RUNNER_TEMP/AuthKey.p8"
-              printf '%s' "$APPLE_API_KEY_CONTENT" > "$key"
-              chmod 600 "$key"
-              echo "APPLE_API_KEY_PATH=$key" >> "$GITHUB_ENV"
-              echo "APPLE_API_KEY=${{ secrets.APPLE_API_KEY }}" >> "$GITHUB_ENV"
-              echo "APPLE_API_ISSUER=${{ secrets.APPLE_API_ISSUER }}" >> "$GITHUB_ENV"
-            else
-              echo "::warning::APPLE_API_KEY_CONTENT missing, build will be signed but not notarized"
-            fi
-          else
-            echo "No APPLE_CERTIFICATE, using ad-hoc signing"
+          adhoc() {
+            echo "Using ad-hoc signing"
             echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+          }
+          if [ -z "$APPLE_CERTIFICATE" ] || [ "${{ inputs.macos_signing || 'auto' }}" = "adhoc" ]; then
+            adhoc
+            exit 0
+          fi
+          cert_file="$RUNNER_TEMP/apple-cert.p12"
+          printf '%s' "$APPLE_CERTIFICATE" | tr -d ' \t\r\n' | base64 -d > "$cert_file" 2>/dev/null
+          if ! openssl pkcs12 -in "$cert_file" -passin env:APPLE_CERTIFICATE_PASSWORD -nodes -noout >/dev/null 2>&1; then
+            echo "::warning::APPLE_CERTIFICATE does not open with APPLE_CERTIFICATE_PASSWORD; building ad-hoc signed instead of failing the Mac bundle"
+            rm -f "$cert_file"
+            adhoc
+            exit 0
+          fi
+          rm -f "$cert_file"
+          echo "Developer ID signing enabled"
+          # Only export the certificate when it exists: Tauri tries to import
+          # any APPLE_CERTIFICATE it sees, even an empty one.
+          {
+            echo "APPLE_CERTIFICATE<<AHD_CERT_EOF"
+            printf '%s\n' "$APPLE_CERTIFICATE"
+            echo "AHD_CERT_EOF"
+            echo "APPLE_CERTIFICATE_PASSWORD<<AHD_PW_EOF"
+            printf '%s\n' "$APPLE_CERTIFICATE_PASSWORD"
+            echo "AHD_PW_EOF"
+          } >> "$GITHUB_ENV"
+          if [ -n "$APPLE_API_KEY_CONTENT" ]; then
+            key="$RUNNER_TEMP/AuthKey.p8"
+            printf '%s' "$APPLE_API_KEY_CONTENT" > "$key"
+            chmod 600 "$key"
+            echo "APPLE_API_KEY_PATH=$key" >> "$GITHUB_ENV"
+            echo "APPLE_API_KEY=${{ secrets.APPLE_API_KEY }}" >> "$GITHUB_ENV"
+            echo "APPLE_API_ISSUER=${{ secrets.APPLE_API_ISSUER }}" >> "$GITHUB_ENV"
+          else
+            echo "::warning::APPLE_API_KEY_CONTENT missing, build will be signed but not notarized"
           fi
       - uses: tauri-apps/tauri-action@v0.6.2
         env:
