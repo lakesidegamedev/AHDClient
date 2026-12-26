@@ -27,6 +27,7 @@ fn main() {
       "submit_diagnostics",
       "linked_account",
       "sign_out",
+      "sync_game_locale",
       "link_account",
       "close_embedded_game",
       "set_embedded_visible",

@@ -374,6 +374,52 @@ async fn sign_out(app: AppHandle) -> Result<(), String> {
 
 // ---------------------------------------------------------------------------
 
+#[derive(Default)]
+pub(crate) struct GameLocale(std::sync::Mutex<&'static str>);
+
+pub(crate) const LOCALE_COOKIE_NAME: &str = "ahd-locale";
+
+pub(crate) fn normalize_game_locale(language: &str) -> Result<&'static str, String> {
+  match language {
+    "en" => Ok("en"),
+    "de" => Ok("de"),
+    "es" => Ok("es"),
+    "fr" => Ok("fr"),
+    "pt" => Ok("pt"),
+    "it" => Ok("it"),
+    _ => Err(format!("unsupported language: {language}")),
+  }
+}
+
+pub(crate) fn current_game_locale(app: &AppHandle) -> &'static str {
+  app
+    .try_state::<GameLocale>()
+    .and_then(|state| state.0.lock().ok().map(|locale| *locale))
+    .filter(|locale| !locale.is_empty())
+    .unwrap_or("en")
+}
+
+pub(crate) fn set_game_locale(app: &AppHandle, locale: &'static str) {
+  if let Some(state) = app.try_state::<GameLocale>() {
+    if let Ok(mut slot) = state.0.lock() {
+      *slot = locale;
+    }
+  }
+}
+
+/// Initialization and update script that writes `ahd-locale=<locale>` only on
+/// A House Divided game origins (live, sandbox, and local singleplayer).
+pub(crate) fn locale_cookie_script(locale: &str) -> String {
+  let safe = normalize_game_locale(locale).unwrap_or("en");
+  format!(
+    "(function(){{var h=window.location.hostname;if(h===\"{ONLINE_HOST}\"||h===\"{SANDBOX_HOST}\"||h===\"127.0.0.1\"||h===\"localhost\"){{var s=window.location.protocol===\"https:\"?\"; Secure\":\"\";document.cookie=\"{LOCALE_COOKIE_NAME}={safe}; path=/; max-age=31536000; SameSite=Lax\"+s;}}}})();"
+  )
+}
+
+pub(crate) fn game_locale_init_script(app: &AppHandle) -> String {
+  locale_cookie_script(current_game_locale(app))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let builder = tauri::Builder::default()
@@ -383,6 +429,7 @@ pub fn run() {
       #[cfg(mobile)]
       { tauri_plugin_opener::init() }
     })
+    .manage(GameLocale::default())
     .manage(briefing::BriefingState::default());
   #[cfg(mobile)]
   let builder = builder.plugin(tauri_plugin_briefing_widgets::init());
@@ -409,7 +456,7 @@ pub fn run() {
 mod tests {
   use super::{
     help_destination, is_account_session_cookie, is_sign_out_cookie, is_sign_out_cookie_domain, is_ask_navigation_allowed, is_frame_resource, is_online_navigation_allowed,
-    is_online_origin, HelpDestination, LinkedAccount, ASK_URL,
+    is_online_origin, locale_cookie_script, normalize_game_locale, HelpDestination, LinkedAccount, ASK_URL,
   };
   use tauri::Url;
 
@@ -423,11 +470,29 @@ mod tests {
     assert!(is_sign_out_cookie("anything", "auth.ahousedividedgame.com"));
     assert!(!is_sign_out_cookie("ahd-display-mode", "ahousedividedgame.com"));
     assert!(!is_sign_out_cookie("NEXT_LOCALE", "ahousedividedgame.com"));
+    assert!(!is_sign_out_cookie("ahd-locale", "ahousedividedgame.com"));
     assert!(is_sign_out_cookie_domain(".ahousedividedgame.com"));
     assert!(is_sign_out_cookie_domain("SANDBOX.ahousedividedgame.com"));
     assert!(is_sign_out_cookie_domain("lakesidegames.net"));
     assert!(!is_sign_out_cookie_domain("appleid.apple.com"));
     assert!(!is_sign_out_cookie_domain("ahousedividedgame.com.evil.example"));
+  }
+
+  #[test]
+  fn game_locale_validation_and_script_allow_only_supported_languages() {
+    for lang in ["en", "de", "es", "fr", "pt", "it"] {
+      assert_eq!(normalize_game_locale(lang), Ok(lang));
+      let script = locale_cookie_script(lang);
+      assert!(script.contains(&format!("ahd-locale={lang}; path=/;")));
+      assert!(script.contains("ahousedividedgame.com"));
+      assert!(script.contains("sandbox.ahousedividedgame.com"));
+      assert!(script.contains("127.0.0.1"));
+      assert!(script.contains("localhost"));
+    }
+    for invalid in ["", "EN", "ja", "en;evil=1", "en-US"] {
+      assert!(normalize_game_locale(invalid).is_err());
+    }
+    assert!(locale_cookie_script("invalid").contains("ahd-locale=en; path=/;"));
   }
 
   #[test]

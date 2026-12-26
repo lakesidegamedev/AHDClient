@@ -120,8 +120,8 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
               <span><strong>{t("settings.language")}</strong><small>{t("settings.languageDetail")}</small></span>
               <select aria-label={t("settings.language")} value={settings.language} onChange={(event) => {
                 const next = event.target.value;
-                set({ language: next === "de" || next === "es" || next === "fr" || next === "pt" ? next : "en" });
-              }}><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="pt">Português</option></select>
+                set({ language: next === "de" || next === "es" || next === "fr" || next === "pt" || next === "it" ? next : "en" });
+              }}><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="pt">Português</option><option value="it">Italiano</option></select>
             </label>
             {!mobile && <Toggle
               title={t("settings.animation")}
@@ -164,7 +164,7 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
                         <button
                           type="button"
                           className="client-auto-hide-step"
-                          aria-label="Decrease delay"
+                          aria-label={t("settings.decreaseDelay")}
                           disabled={settings.autoHideDelaySeconds <= AUTO_HIDE_DELAY_MIN}
                           onClick={() => stepDelay(-1)}
                         >
@@ -203,7 +203,7 @@ function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportI
                         <button
                           type="button"
                           className="client-auto-hide-step"
-                          aria-label="Increase delay"
+                          aria-label={t("settings.increaseDelay")}
                           disabled={settings.autoHideDelaySeconds >= AUTO_HIDE_DELAY_MAX}
                           onClick={() => stepDelay(1)}
                         >

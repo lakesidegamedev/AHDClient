@@ -16,6 +16,7 @@
     "allow-open-ask-window",
     "allow-linked-account",
     "allow-sign-out",
+    "allow-sync-game-locale",
     "allow-link-account",
     "allow-submit-diagnostics",
     "allow-get-push-status",

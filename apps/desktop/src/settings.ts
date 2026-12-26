@@ -55,7 +55,7 @@ export function readSettings(): ClientSettings {
     if (!parsed || typeof parsed !== "object") return result;
     for (const key of Object.keys(result) as (keyof ClientSettings)[]) {
       const value = (parsed as Record<string, unknown>)[key];
-      if (key === "language" && (value === "de" || value === "es" || value === "fr" || value === "pt" || value === "en")) result.language = value;
+      if (key === "language" && (value === "de" || value === "es" || value === "fr" || value === "pt" || value === "it" || value === "en")) result.language = value;
       else if (key === "autosaveEvery") {
         if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 100)
           result.autosaveEvery = value;
@@ -90,6 +90,14 @@ export async function syncOpenGameOnStart(enabled: boolean): Promise<void> {
     await invoke("set_open_game_on_start", { enabled });
   } catch {
     /* Desktop has no such command, and a failed write keeps the old value. */
+  }
+}
+/** Share the client language with the game origins via the ahd-locale cookie. */
+export async function syncGameLocale(language: ClientLanguage): Promise<void> {
+  try {
+    await invoke("sync_game_locale", { language });
+  } catch {
+    /* Browser and test environments have no Tauri runtime. */
   }
 }
 export function applySettings(settings: ClientSettings): void {
