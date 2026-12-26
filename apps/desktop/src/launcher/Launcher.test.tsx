@@ -119,6 +119,17 @@ describe("Launcher", () => {
     expect(screen.getByText(/turn 12/)).toBeTruthy();
   });
 
+  it("puts Continue first and primary when a world exists, like the phone title screen", () => {
+    renderLauncher({ latestWorld: world });
+    const buttons = screen.getAllByRole("button");
+    const labels = [...document.querySelectorAll(".launcher-actions button")].map((button) => button.textContent ?? "");
+    const continueIndex = labels.findIndex((label) => label.includes("Continue"));
+    const newGameIndex = labels.findIndex((label) => label.includes("New Game"));
+    expect(continueIndex).toBeGreaterThanOrEqual(0);
+    expect(newGameIndex).toBeGreaterThan(continueIndex);
+    expect(buttons.some((button) => /Continue/.test(button.textContent ?? "") && button.classList.contains("launcher-btn-primary"))).toBe(true);
+  });
+
   it("says Resume when that world's server is already running", () => {
     renderLauncher({ latestWorld: world, runningSlot: world.slot });
     expect(screen.getByRole("button", { name: /Resume/ })).toBeTruthy();
