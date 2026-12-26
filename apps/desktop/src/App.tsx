@@ -26,7 +26,7 @@ import {
 } from "./statisticsDelivery.js";
 import { LanguageProvider, useT, type ClientLanguage } from "./i18n.js";
 import { SettingsMenu } from "./SettingsMenu.js";
-import { applySettings, readSettings, syncOpenGameOnStart, writeSettings } from "./settings.js";
+import { applySettings, readSettings, syncGameLocale, syncOpenGameOnStart, writeSettings } from "./settings.js";
 import type { ClientSettings } from "./settings.js";
 import {
   cacheSingleplayerEntitlement,
@@ -240,6 +240,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
   );
   useEffect(() => {
     onLanguage(settings.language);
+    void syncGameLocale(settings.language);
   }, [settings.language]);
   useEffect(() => {
     applySettings(settings);

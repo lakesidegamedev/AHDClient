@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useT, type TranslationKey } from "./i18n.js";
 import { useDialog } from "./useDialog.js";
 import {
   clearDiagnostics,
@@ -23,10 +24,11 @@ export function DiagnosticPanel(props: Props): JSX.Element | null {
 }
 
 function DiagnosticDialog({ mobile = false, screen, game, onClose }: Props): JSX.Element {
+  const t = useT();
   const dialogRef = useRef<HTMLElement>(null);
   useDialog(dialogRef, onClose);
   const [revision, setRevision] = useState(0);
-  const [status, setStatus] = useState("");
+  const [statusKey, setStatusKey] = useState<TranslationKey | null>(null);
   const [sending, setSending] = useState(false);
   useEffect(() => subscribeDiagnostics(() => setRevision((value) => value + 1)), []);
   const runtime = useMemo(() => diagnosticRuntime(screen, game), [screen, game, revision]);
@@ -35,20 +37,20 @@ function DiagnosticDialog({ mobile = false, screen, game, onClose }: Props): JSX
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(formatDiagnosticBundle(runtime));
-      setStatus("Copied redacted diagnostics.");
+      setStatusKey("diagnostics.copied");
     } catch {
-      setStatus("Copy is unavailable here. You can select the log text below.");
+      setStatusKey("diagnostics.copyUnavailable");
     }
   };
   const send = async () => {
     if (sending) return;
     setSending(true);
-    setStatus("");
+    setStatusKey(null);
     try {
       await submitDiagnostics("manual", "Manual diagnostics from Settings.", diagnosticLines(), runtime);
-      setStatus("Diagnostics sent.");
+      setStatusKey("diagnostics.sent");
     } catch {
-      setStatus("Diagnostics could not be sent. Copy them and attach them to a report instead.");
+      setStatusKey("diagnostics.sendFailed");
     } finally {
       setSending(false);
     }
@@ -58,28 +60,28 @@ function DiagnosticDialog({ mobile = false, screen, game, onClose }: Props): JSX
     <div className={mobile ? "client-settings-backdrop client-settings-mobile" : "client-settings-backdrop"} role="presentation" onMouseDown={onClose}>
       <section ref={dialogRef} className="client-settings-dialog client-diagnostics-panel" role="dialog" aria-modal="true" aria-labelledby="developer-diagnostics-title" onMouseDown={(event) => event.stopPropagation()}>
         <header>
-          <div>{!mobile && <span className="client-settings-kicker">AHDClient</span>}<h2 id="developer-diagnostics-title">Diagnostics</h2></div>
-          <button className="client-settings-close" type="button" aria-label="Close diagnostics" onClick={onClose}>×</button>
+          <div>{!mobile && <span className="client-settings-kicker">AHDClient</span>}<h2 id="developer-diagnostics-title">{t("diagnostics.title")}</h2></div>
+          <button className="client-settings-close" type="button" aria-label={t("diagnostics.close")} onClick={onClose}>×</button>
         </header>
-        <p className="client-diagnostics-privacy">Crash, setup and update failures send a small redacted report automatically. Manual logs are sent only when you tap Send. User paths, world names, email addresses, credentials, and tokens are redacted.</p>
+        <p className="client-diagnostics-privacy">{t("diagnostics.privacy")}</p>
         <dl className="client-runtime-grid">
-          <div><dt>Version</dt><dd>{runtime.clientVersion}</dd></div>
-          <div><dt>Platform</dt><dd>{runtime.platform}</dd></div>
-          <div><dt>Screen</dt><dd>{runtime.screen}</dd></div>
-          <div><dt>Game</dt><dd>{runtime.game}</dd></div>
-          <div><dt>Network</dt><dd>{runtime.online ? "online" : "offline"}</dd></div>
-          <div><dt>Viewport</dt><dd>{runtime.viewport}</dd></div>
-          <div className="wide"><dt>Language</dt><dd>{runtime.language}</dd></div>
-          <div className="wide"><dt>User agent</dt><dd>{runtime.userAgent}</dd></div>
+          <div><dt>{t("diagnostics.version")}</dt><dd>{runtime.clientVersion}</dd></div>
+          <div><dt>{t("diagnostics.platform")}</dt><dd>{runtime.platform}</dd></div>
+          <div><dt>{t("diagnostics.screen")}</dt><dd>{runtime.screen}</dd></div>
+          <div><dt>{t("diagnostics.game")}</dt><dd>{runtime.game}</dd></div>
+          <div><dt>{t("diagnostics.network")}</dt><dd>{runtime.online ? t("diagnostics.networkOnline") : t("diagnostics.networkOffline")}</dd></div>
+          <div><dt>{t("diagnostics.viewport")}</dt><dd>{runtime.viewport}</dd></div>
+          <div className="wide"><dt>{t("diagnostics.language")}</dt><dd>{runtime.language}</dd></div>
+          <div className="wide"><dt>{t("diagnostics.userAgent")}</dt><dd>{runtime.userAgent}</dd></div>
         </dl>
-        <div className="client-console-heading"><strong>Recent console output</strong><small>{logs.length} of 200 entries</small></div>
-        <pre className="client-console-output" aria-label="Recent console output">{logs.length ? logs.map((entry) => `${entry.at.slice(11, 23)} ${entry.level.toUpperCase().padEnd(6)} ${entry.message}`).join("\n") : "No console output captured yet."}</pre>
-        {status && <p className="client-diagnostics-status" role="status">{status}</p>}
+        <div className="client-console-heading"><strong>{t("diagnostics.consoleHeading")}</strong><small>{t("diagnostics.consoleCount", { count: logs.length })}</small></div>
+        <pre className="client-console-output" aria-label={t("diagnostics.consoleHeading")}>{logs.length ? logs.map((entry) => `${entry.at.slice(11, 23)} ${entry.level.toUpperCase().padEnd(6)} ${entry.message}`).join("\n") : t("diagnostics.consoleEmpty")}</pre>
+        {statusKey && <p className="client-diagnostics-status" role="status">{t(statusKey)}</p>}
         <footer className="client-diagnostics-actions">
-          <button className="secondary" type="button" onClick={() => { clearDiagnostics(); setStatus("Console cleared."); }}>Clear</button>
+          <button className="secondary" type="button" onClick={() => { clearDiagnostics(); setStatusKey("diagnostics.cleared"); }}>{t("diagnostics.clear")}</button>
           <span />
-          <button className="secondary" type="button" onClick={() => void copy()}>Copy</button>
-          <button type="button" disabled={sending} onClick={() => void send()}>{sending ? "Sending…" : "Send"}</button>
+          <button className="secondary" type="button" onClick={() => void copy()}>{t("diagnostics.copy")}</button>
+          <button type="button" disabled={sending} onClick={() => void send()}>{sending ? t("diagnostics.sending") : t("diagnostics.send")}</button>
         </footer>
       </section>
     </div>

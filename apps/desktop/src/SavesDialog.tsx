@@ -27,9 +27,9 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 }
 
-function whenLabel(iso: string, language: "en" | "de" | "es" | "fr" | "pt"): string {
+function whenLabel(iso: string, language: "en" | "de" | "es" | "fr" | "pt" | "it"): string {
   const date = new Date(iso);
-  const locale = language === "de" ? "de-DE" : language === "es" ? "es-ES" : language === "fr" ? "fr-FR" : language === "pt" ? "pt-PT" : undefined;
+  const locale = language === "de" ? "de-DE" : language === "es" ? "es-ES" : language === "fr" ? "fr-FR" : language === "pt" ? "pt-PT" : language === "it" ? "it-IT" : undefined;
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(locale);
 }
 

@@ -64,6 +64,7 @@
     "allow-game-zoom",
     "allow-linked-account",
     "allow-sign-out",
+    "allow-sync-game-locale",
     "allow-link-account",
     "allow-set-statistics-consent",
     "allow-submit-statistics",

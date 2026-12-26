@@ -1130,6 +1130,48 @@ fn apply_saved_zoom(app: &AppHandle) {
   }
 }
 
+/// Sync the launcher language to AHDGame's `ahd-locale` cookie for live,
+/// sandbox, and local singleplayer origins.
+#[tauri::command]
+pub(crate) fn sync_game_locale(app: AppHandle, language: String) -> Result<(), String> {
+  let locale = crate::normalize_game_locale(&language)?;
+  crate::set_game_locale(&app, locale);
+  let script = crate::locale_cookie_script(locale);
+  let local_port = app.try_state::<Game>().and_then(|game| game.0.lock().ok().and_then(|inner| inner.port));
+  let mut views: Vec<tauri::Webview> = Vec::new();
+  for label in ["main", "online-embedded", "game-embedded", "online", "game"] {
+    if let Some(view) = app.get_webview(label) {
+      views.push(view);
+    }
+  }
+  for view in views {
+    for host in [ONLINE_HOST, SANDBOX_HOST] {
+      let raw = format!(
+        "{}={locale}; Domain={host}; Path=/; Max-Age=31536000; SameSite=Lax; Secure",
+        crate::LOCALE_COOKIE_NAME,
+      );
+      if let Ok(cookie) = tauri::webview::Cookie::parse(raw) {
+        let _ = crate::webview_cookies::set_cookie(&app, &view, cookie);
+      }
+    }
+    if local_port.is_some() {
+      for host in ["127.0.0.1", "localhost"] {
+        let raw = format!(
+          "{}={locale}; Domain={host}; Path=/; Max-Age=31536000; SameSite=Lax",
+          crate::LOCALE_COOKIE_NAME,
+        );
+        if let Ok(cookie) = tauri::webview::Cookie::parse(raw) {
+          let _ = crate::webview_cookies::set_cookie(&app, &view, cookie);
+        }
+      }
+    }
+    if view.label() != "main" {
+      let _ = view.eval(script.clone());
+    }
+  }
+  Ok(())
+}
+
 /// Reload whichever game view is open, on its current page.
 #[tauri::command]
 pub(crate) fn game_reload(app: AppHandle) -> Result<(), String> {
@@ -1281,6 +1323,7 @@ fn open_embedded_view(app: &AppHandle, url: Url, local_port: Option<u16>, accoun
     .user_agent(&desktop_user_agent())
     .on_download(download_handler(app.clone(), local_port))
     .initialization_script(SETTINGS_SHORTCUT_SCRIPT)
+    .initialization_script(crate::game_locale_init_script(app))
     .on_navigation(move |url| {
       if handle_settings_shortcut(&nav_app, url) { return false; }
       if is_frame_resource(url) { return true; }
@@ -1346,6 +1389,7 @@ pub(crate) async fn open_game_window(app: AppHandle, game: State<'_, Game>, path
     .user_agent(&desktop_user_agent())
     .on_download(download_handler(app.clone(), Some(port)))
     .initialization_script(SETTINGS_SHORTCUT_SCRIPT)
+    .initialization_script(crate::game_locale_init_script(&app))
     .title("A House Divided")
     .inner_size(1440.0, 900.0)
     .center()
@@ -1422,6 +1466,7 @@ async fn open_online_url(app: AppHandle, url: Url) -> Result<(), String> {
     .user_agent(&desktop_user_agent())
     .on_download(download_handler(app.clone(), None))
     .initialization_script(SETTINGS_SHORTCUT_SCRIPT)
+    .initialization_script(crate::game_locale_init_script(&app))
     .title(title)
     .inner_size(1280.0, 800.0)
     .center()
@@ -1635,6 +1680,7 @@ pub(crate) fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<t
       crate::submit_diagnostics,
       crate::linked_account,
       crate::sign_out,
+      sync_game_locale,
       link_account,
       close_embedded_game,
       set_embedded_visible,

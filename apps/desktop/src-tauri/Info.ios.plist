@@ -12,6 +12,15 @@
   <!-- Home screen name. productName stays AHDClient for binaries and release tooling. -->
   <key>CFBundleDisplayName</key>
   <string>A House Divided</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>de</string>
+    <string>es</string>
+    <string>fr</string>
+    <string>pt</string>
+    <string>it</string>
+  </array>
   <!-- No app-wide UIUserInterfaceStyle: native sheets (Ask) follow the
        system appearance. The launcher window pins itself dark at runtime
        (NativeLauncherAppearance) and the launch screen is painted the

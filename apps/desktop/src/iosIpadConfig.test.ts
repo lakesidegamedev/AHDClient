@@ -90,4 +90,18 @@ describe("iOS appearance", () => {
     const nav = read("../src-tauri/plugins/briefing-widgets/ios/Sources/NativeNav.swift");
     expect(nav).toContain("guard figures != widgetFigures else { return }");
   });
+
+  it("declares supported localizations in Info.ios.plist", () => {
+    const marker = "<key>CFBundleLocalizations</key>";
+    const start = plist.indexOf(marker);
+    expect(start).toBeGreaterThan(-1);
+    const arrayStart = plist.indexOf("<array>", start);
+    const arrayEnd = plist.indexOf("</array>", arrayStart);
+    expect(arrayStart).toBeGreaterThan(start);
+    expect(arrayEnd).toBeGreaterThan(arrayStart);
+    const block = plist.slice(arrayStart, arrayEnd);
+    for (const locale of ["en", "de", "es", "fr", "pt", "it"]) {
+      expect(block).toContain(`<string>${locale}</string>`);
+    }
+  });
 });

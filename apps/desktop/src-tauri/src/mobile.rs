@@ -395,6 +395,7 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     .title("A House Divided")
     .background_color(tauri::window::Color(0x14, 0x14, 0x1c, 0xff))
     .initialization_script(LAUNCHER_CONTROL_SCRIPT)
+    .initialization_script(crate::game_locale_init_script(app))
     .on_navigation(move |url| navigation_policy(&nav_app, url))
     .on_new_window(move |url, _features| {
       match classify_navigation(&url) {
@@ -559,6 +560,19 @@ pub(crate) async fn configure_push(app: AppHandle, enabled: bool) -> Result<serd
   }).await.map_err(|_| "Could not update push settings".to_string())?
 }
 
+/// Sync the launcher language to AHDGame's `ahd-locale` cookie. Uses a
+/// hostname-guarded script rather than wry's cookie jar calls, which can block
+/// or abort on mobile main threads.
+#[tauri::command]
+pub(crate) fn sync_game_locale(app: AppHandle, language: String) -> Result<(), String> {
+  let locale = crate::normalize_game_locale(&language)?;
+  crate::set_game_locale(&app, locale);
+  if let Some(view) = app.get_webview("main") {
+    let _ = view.eval(crate::locale_cookie_script(locale));
+  }
+  Ok(())
+}
+
 pub(crate) fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
   builder
     .manage(LauncherHome(Mutex::new(None)))
@@ -575,6 +589,7 @@ pub(crate) fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<t
       crate::submit_diagnostics,
       crate::linked_account,
       crate::sign_out,
+      sync_game_locale,
       link_account,
       open_online_window,
       open_help_destination,

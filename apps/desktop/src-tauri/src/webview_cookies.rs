@@ -56,3 +56,17 @@ pub(crate) fn delete_cookie(app: &AppHandle, view: &Webview, cookie: Cookie<'sta
     view.delete_cookie(cookie).map_err(|e| e.to_string())
   }
 }
+
+#[cfg_attr(mobile, allow(dead_code))]
+pub(crate) fn set_cookie(app: &AppHandle, view: &Webview, cookie: Cookie<'static>) -> Result<(), String> {
+  #[cfg(mobile)]
+  {
+    let _ = (app, view, cookie);
+    Ok(())
+  }
+  #[cfg(not(mobile))]
+  {
+    let _ = app;
+    view.set_cookie(cookie).map_err(|e| e.to_string())
+  }
+}
