@@ -20,7 +20,7 @@ use tauri_plugin_shell::ShellExt;
 use fs2::FileExt;
 
 use crate::{game_versions, node_path};
-use crate::{help_destination, is_frame_resource, is_online_navigation_allowed, linked_account, HelpDestination, ONLINE_URL, SANDBOX_HOST, SANDBOX_URL};
+use crate::{help_destination, is_frame_resource, is_online_navigation_allowed, linked_account, HelpDestination, ONLINE_HOST, ONLINE_URL, SANDBOX_HOST, SANDBOX_URL};
 
 const SETTINGS_SHORTCUT_SCRIPT: &str = r#"
 document.addEventListener('keydown', function (event) {

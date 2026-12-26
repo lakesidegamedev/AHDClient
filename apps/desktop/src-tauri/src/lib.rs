@@ -394,7 +394,7 @@ pub(crate) fn normalize_game_locale(language: &str) -> Result<&'static str, Stri
 pub(crate) fn current_game_locale(app: &AppHandle) -> &'static str {
   app
     .try_state::<GameLocale>()
-    .and_then(|state| state.0.lock().ok().copied())
+    .and_then(|state| state.0.lock().ok().map(|locale| *locale))
     .filter(|locale| !locale.is_empty())
     .unwrap_or("en")
 }
