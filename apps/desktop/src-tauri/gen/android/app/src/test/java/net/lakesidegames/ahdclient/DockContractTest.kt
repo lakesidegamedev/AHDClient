@@ -66,7 +66,7 @@ class DockContractTest {
       val rows = menu.flatMap { it.links }
       assertEquals("app-actions", menu.first().id)
       assertEquals("App", menu.first().title)
-      assertEquals(listOf("app-briefing", "app-ask", "app-alerts", "app-support", "app-share", "app-settings", "app-customize", "app-update"),
+      assertEquals(listOf("app-briefing", "app-ask", "app-alerts", "app-share", "app-settings", "app-customize", "app-update"),
         menu.first().links.map { it.id })
       assertEquals(AppAction.LAUNCHER, rows.last().app)
       assertEquals(links(source, "more").filterNot { it.id in topBarIds }.mapNotNull { it.href }.sorted(),
@@ -74,7 +74,7 @@ class DockContractTest {
       assertEquals(source.sheets.getValue("state").sections, source.sheets.getValue("state").forDisplay())
     }
     val guest = DockModel.fallback(false).sheets.getValue("more").forDisplay()
-    assertEquals(listOf(AppAction.SUPPORT, AppAction.SETTINGS, AppAction.CHECK_UPDATE), guest.flatMap { it.links }.map { it.app })
+    assertEquals(listOf(AppAction.SETTINGS, AppAction.CHECK_UPDATE), guest.flatMap { it.links }.map { it.app })
   }
 
   @Test fun theRealPathsLightTheRightTabs() {
@@ -116,12 +116,13 @@ class DockContractTest {
     assertEquals(
       setOf(
         "https://wiki.ahousedividedgame.com", "https://discord.gg/DmF8zJJuqN",
-        "https://lakesidegames.net/supporters", "mailto:admin@ahousedividedgame.com", "https://docs.lakesidegames.net",
+        "mailto:admin@ahousedividedgame.com", "https://docs.lakesidegames.net",
       ),
-      external.map { it.href }.filter { it != null && !it.contains("patreon") }.toSet(),
+      external.map { it.href }.toSet(),
     )
-    assertTrue(external.any { it.href?.startsWith("https://www.patreon.com/") == true })
-    assertEquals(7, external.size)
+    assertTrue(external.none { it.href?.contains("patreon") == true })
+    assertTrue(external.none { it.href?.contains("supporters") == true })
+    assertEquals(5, external.size)
     // Nothing external is a game page, and no game page is flagged.
     assertTrue(links(staff, "more").filter { !it.external }.all { it.href!!.startsWith("/") })
   }
@@ -138,7 +139,7 @@ class DockContractTest {
     val sheet = player.withApp(true).sheets.getValue("more")
     assertEquals("Everything", sheet.title)
     assertEquals(
-      listOf("Briefing", "Ask", "Phone alerts", "Support the game", "Share page", "App settings", "Customize bottom bar", "Check for updates", "Game home"),
+      listOf("Briefing", "Ask", "Phone alerts", "Share page", "App settings", "Customize bottom bar", "Check for updates", "Game home"),
       sheet.sections.first().links.map { it.label },
     )
     assertTrue(sheet.sections.first().links.all { it.icon != null && it.icon!!.width == 11 && it.icon!!.height == 11 })

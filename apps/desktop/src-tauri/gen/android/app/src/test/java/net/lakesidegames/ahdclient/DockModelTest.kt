@@ -36,11 +36,11 @@ class DockModelTest {
     val sections = DockModel.fixture().sheets.getValue("more").sections
     assertEquals("app", sections[0].id)
     assertEquals(
-      listOf("Briefing", "Ask", "Phone alerts", "Support the game", "Share page", "App settings", "Customize bottom bar", "Check for updates", "Game home"),
+      listOf("Briefing", "Ask", "Phone alerts", "Share page", "App settings", "Customize bottom bar", "Check for updates", "Game home"),
       sections[0].links.map { it.label },
     )
     assertEquals(
-      listOf(AppAction.BRIEFING, AppAction.ASK, AppAction.ALERTS, AppAction.SUPPORT, AppAction.SHARE, AppAction.SETTINGS, AppAction.CUSTOMIZE, AppAction.CHECK_UPDATE, AppAction.LAUNCHER),
+      listOf(AppAction.BRIEFING, AppAction.ASK, AppAction.ALERTS, AppAction.SHARE, AppAction.SETTINGS, AppAction.CUSTOMIZE, AppAction.CHECK_UPDATE, AppAction.LAUNCHER),
       sections[0].links.map { it.app },
     )
     assertEquals("help:community", sections[1].id)
@@ -133,9 +133,9 @@ class DockModelTest {
     assertEquals(listOf("Game", "Briefing", "Ask", "More"), signedOut.tabs.map { it.label })
     assertFalse(signedOut.fromGame)
     val links = signedOut.sheets.getValue("more").sections.single().links
-    assertEquals(listOf("Support the game", "Settings", "Check for updates"), links.map { it.label })
+    assertEquals(listOf("Settings", "Check for updates"), links.map { it.label })
     val signedIn = DockModel.fallback(signedIn = true).sheets.getValue("more").sections.single().links
-    assertEquals(listOf("Phone alerts", "Support the game", "Settings", "Check for updates", "Game home"), signedIn.map { it.label })
+    assertEquals(listOf("Phone alerts", "Settings", "Check for updates", "Game home"), signedIn.map { it.label })
     // Any game page belongs to the Game tab in the fallback.
     assertEquals("app-game", signedOut.activeTab("/anything/at/all")?.id)
   }

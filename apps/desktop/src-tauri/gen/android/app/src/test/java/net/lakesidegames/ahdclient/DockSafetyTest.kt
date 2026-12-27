@@ -77,14 +77,14 @@ class DockSafetyTest {
   @Test fun externalLinksNeedTheFlagAndAnAllowedAddress() {
     val ok = listOf(
       "https://wiki.ahousedividedgame.com", "https://wiki.ahousedividedgame.com/guides/start", "https://discord.gg/DmF8zJJuqN",
-      "https://www.patreon.com/cw/AHouseDivided", "https://lakesidegames.net/supporters", "https://docs.lakesidegames.net",
-      "mailto:admin@ahousedividedgame.com",
+      "https://docs.lakesidegames.net", "mailto:admin@ahousedividedgame.com",
     )
     for (href in ok) assertEquals(href, DockModel.safeExternal(href))
     val bad = listOf(
       "javascript:alert(1)", "data:text/html,hi", "file:///etc/passwd", "http://wiki.ahousedividedgame.com",
       "https://evil.example/", "https://discord.gg.evil.example/", "https://wiki.ahousedividedgame.com@evil.example/",
-      "https://user:pass@discord.gg/x", "https://discord.gg:8443/x", "https://patreon.com/x", "https://ahousedividedgame.com/x",
+      "https://user:pass@discord.gg/x", "https://discord.gg:8443/x", "https://patreon.com/x",
+      "https://www.patreon.com/cw/AHouseDivided", "https://lakesidegames.net/supporters", "https://ahousedividedgame.com/x",
       "mailto:someone@else.example", "mailto:admin@ahousedividedgame.com?cc=a@b.c", "//discord.gg/x", "/discord",
       "https://discord.gg/a b", "https://discord.gg/\\x", "https://disc\u00f6rd.gg/x", "ftp://discord.gg/x", "", "https://",
     )

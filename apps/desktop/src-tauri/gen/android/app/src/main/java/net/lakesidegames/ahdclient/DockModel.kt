@@ -58,7 +58,7 @@ data class DockPalette(
 }
 
 /** Things only the app can do, so only app-built menu rows carry one. */
-enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE, SUPPORT, SHARE, CHECK_UPDATE }
+enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE, SHARE, CHECK_UPDATE }
 
 data class DockLink(
   val id: String,
@@ -170,7 +170,7 @@ class DockModel(
 
     /** The only outside places a menu row may open: https on these hosts, and the support address. */
     private val EXTERNAL_HOSTS = setOf(
-      "wiki.ahousedividedgame.com", "discord.gg", "www.patreon.com", "lakesidegames.net", "docs.lakesidegames.net",
+      "wiki.ahousedividedgame.com", "discord.gg", "docs.lakesidegames.net",
     )
     const val SUPPORT_MAILTO = "mailto:admin@ahousedividedgame.com"
 
@@ -330,7 +330,6 @@ class DockModel(
     val WORLD_ICON = grid("00011111000", "00100000100", "01001100110", "01001000010", "11111111111", "01001000010", "01001100110", "01000000010", "00100000100", "00011111000", "00000000000")
     val MARKET_ICON = grid("00000000000", "00000000110", "00000001110", "00000011010", "00000110010", "00001100010", "00011000010", "01110000010", "01100000000", "11111111110", "00000000000")
     val HELP_ICON = grid("00011111000", "00100000100", "01001110010", "01010001010", "01000001010", "01000010010", "01000110010", "01000000010", "00100000100", "00011111000", "00000000000")
-    val SUPPORT_ICON = grid("00000000000", "00110001100", "01111011110", "01111111110", "01111111110", "00111111100", "00011111000", "00001110000", "00000100000", "00000000000", "00000000000")
     val SHARE_ICON = grid("00000100000", "00001110000", "00010101000", "00000100000", "01100100110", "01000100010", "01000000010", "01000000010", "01111111110", "00000000000", "00000000000")
 
     private fun grid(vararg rows: String) = PixelIcon(rows.toList())
@@ -340,7 +339,6 @@ class DockModel(
       if (fromGame) links.add(DockLink("app-briefing", Texts.s(R.string.dock_briefing), null, BRIEFING_ICON, AppAction.BRIEFING))
       if (fromGame) links.add(DockLink("app-ask", Texts.s(R.string.dock_ask), null, ASK_ICON, AppAction.ASK))
       if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_phone_alerts), null, ALERTS_ICON, AppAction.ALERTS))
-      links.add(DockLink("app-support", Texts.s(R.string.dock_support), null, SUPPORT_ICON, AppAction.SUPPORT))
       if (fromGame) links.add(DockLink("app-share", Texts.s(R.string.dock_share), null, SHARE_ICON, AppAction.SHARE))
       val settingsLabel = if (fromGame) R.string.dock_app_settings else R.string.dock_settings
       links.add(DockLink("app-settings", Texts.s(settingsLabel), null, SETTINGS_ICON, AppAction.SETTINGS))
