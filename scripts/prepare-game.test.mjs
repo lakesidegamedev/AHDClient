@@ -32,6 +32,13 @@ describe("prepare-game payload allowlist", () => {
     expect(shouldKeepStagedGamePath(".next/static/app.js")).toBe(true);
     expect(shouldKeepStagedGamePath("node_modules/mongodb-438b504308ffa4be/index.js")).toBe(true);
     expect(shouldKeepStagedGamePath("src/data/npp-images.json")).toBe(true);
+    // Runtime fs reads (AHDGame payloadAllowlist NESTED_KEEP additions).
+    expect(shouldKeepStagedGamePath("src/lib/countries/uk/data/ukLawCatalog.json")).toBe(true);
+    expect(shouldKeepStagedGamePath("src/lib/countries/us/data/usLawCatalog.json")).toBe(true);
+    expect(shouldKeepStagedGamePath("src/lib/countries/dd/data/ddLawCatalog.json")).toBe(true);
+    expect(shouldKeepStagedGamePath("src/lib/countries/us/data/countyPopulationHistory.json")).toBe(true);
+    expect(shouldKeepStagedGamePath("src/lib/resetLegislation/openingLawReferences.json")).toBe(true);
+    expect(shouldKeepStagedGamePath("src/lib/countries/uk/data/ukLaws.ts")).toBe(false);
     expect(shouldKeepStagedGamePath(".next/static/app.js.map")).toBe(false);
     expect(shouldKeepStagedGamePath("node_modules/mongodb/README.md")).toBe(false);
     expect(shouldKeepStagedGamePath("AGENTS.md")).toBe(false);
