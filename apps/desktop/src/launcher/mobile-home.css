@@ -111,7 +111,7 @@
   margin: 16px auto 0;
 }
 
-.mobile-home-primary, .mobile-home-secondary, .mobile-home-support {
+.mobile-home-primary, .mobile-home-secondary {
   display: flex;
   min-height: 44px;
   align-items: center;
@@ -126,7 +126,7 @@
   cursor: pointer;
   transition: transform .12s ease, opacity .12s ease;
 }
-.mobile-home-primary:active, .mobile-home-secondary:active, .mobile-home-support:active, .mobile-home-settings:active {
+.mobile-home-primary:active, .mobile-home-secondary:active, .mobile-home-settings:active {
   transform: scale(0.98);
   opacity: .9;
 }
@@ -143,13 +143,6 @@
   min-width: 90px;
   border-color: var(--border);
   background: var(--panel);
-  color: var(--text);
-}
-
-.mobile-home-support {
-  flex: 0 0 100%;
-  border-color: color-mix(in srgb, var(--game-primary) 45%, var(--border));
-  background: color-mix(in srgb, var(--game-primary) 14%, var(--panel));
   color: var(--text);
 }
 

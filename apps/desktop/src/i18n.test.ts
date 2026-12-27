@@ -28,16 +28,16 @@ describe("client language", () => {
     expect(translate("de", "runtime.label")).toBe("Spielversion");
     expect(translate("es", "settings.title")).toBe("Ajustes");
     expect(translate("es", "launcher.newGame")).toBe("Nueva partida");
-    expect(translate("es", "mobileHome.support")).toBe("Apoyar el juego");
+    expect(translate("es", "mobileHome.explore")).toBe("Explorar");
     expect(translate("fr", "settings.title")).toBe("Paramètres");
     expect(translate("fr", "launcher.newGame")).toBe("Nouvelle partie");
-    expect(translate("fr", "mobileHome.support")).toBe("Soutenir le jeu");
+    expect(translate("fr", "mobileHome.explore")).toBe("Explorer");
     expect(translate("pt", "settings.title")).toBe("Definições");
     expect(translate("pt", "launcher.newGame")).toBe("Novo jogo");
-    expect(translate("pt", "mobileHome.support")).toBe("Apoiar o jogo");
+    expect(translate("pt", "mobileHome.explore")).toBe("Explorar");
     expect(translate("it", "settings.title")).toBe("Impostazioni");
     expect(translate("it", "launcher.newGame")).toBe("Nuova partita");
-    expect(translate("it", "mobileHome.support")).toBe("Sostieni il gioco");
+    expect(translate("it", "mobileHome.explore")).toBe("Esplora");
   });
 
   it("fills placeholders and keeps them identical across all languages", () => {

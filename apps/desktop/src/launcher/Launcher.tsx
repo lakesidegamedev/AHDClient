@@ -17,8 +17,8 @@ const DESKTOP_MODES: readonly Mode[] = ["sp", "mp", "sandbox", "worldsim"];
 /** Phones and tablets run no local game: the live site and the sandbox only. */
 const MOBILE_MODES: readonly Mode[] = ["mp", "sandbox"];
 /**
- * Store builds sell nothing in-app, so a mode unlocked by an outside purchase
- * is shown only to accounts that already have it (App Store 3.1.3(b)).
+ * Store builds sell nothing in-app, so a mode unlocked by account supporter
+ * status is shown only to accounts that already have it (App Store 3.1.3(b)).
  */
 const MOBILE_MODES_WITHOUT_SANDBOX: readonly Mode[] = ["mp"];
 
@@ -95,7 +95,6 @@ interface Props {
   /** Mobile only: false hides the sandbox mode entirely. */
   sandboxAvailable?: boolean;
   onLinkAccount?: () => void;
-  onUpgradeSupporter?: (() => void) | undefined;
   /** Entry-gate refusal: the error box offers Link account next to Dismiss. */
   errorOffersLink?: boolean;
 }
@@ -150,7 +149,6 @@ export function Launcher({
   sandboxGate = null,
   sandboxAvailable = true,
   onLinkAccount,
-  onUpgradeSupporter,
   errorOffersLink = false,
 }: Props): JSX.Element {
   const contextLanguage = useLanguage();
@@ -333,11 +331,6 @@ export function Launcher({
               {mode === "sandbox" && sandboxGate === "upgrade" && (
                 <span className="launcher-sandbox-gate">
                   <strong>{t("launcher.sandboxUpgrade")}</strong>
-                  {onUpgradeSupporter && (
-                    <button onClick={onUpgradeSupporter}>
-                      {t("launcher.viewSupporter")}
-                    </button>
-                  )}
                 </span>
               )}
             </div>
