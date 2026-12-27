@@ -217,6 +217,9 @@ jobs:
       # release named for the tag; manual dispatches need release_tag.
       - uses: tauri-apps/tauri-action@v0.6.2
         env:
+          # tauri-action v0.6.2 reads the token from the environment, not only
+          # from its githubToken input; without this it fails after building.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
