@@ -239,6 +239,12 @@ export function shouldKeepStagedGamePath(relPosix) {
   const top = relPosix.split("/")[0];
   if (STAGED_TOP_DIRS.has(top)) return true;
   if (relPosix.startsWith("src/data/") && relPosix.endsWith(".json")) return true;
+  // Runtime fs reads added by the game after the src/data rule was written.
+  // Mirror NESTED_KEEP in AHDGame's scripts/singleplayer/payloadAllowlist.mjs;
+  // dropping these makes the bundled game fail its first request (HTTP 500).
+  if (relPosix.startsWith("src/lib/countries/") && relPosix.endsWith("LawCatalog.json")) return true;
+  if (relPosix.startsWith("src/lib/countries/us/data/countyPopulationHistory") && relPosix.endsWith(".json")) return true;
+  if (relPosix.startsWith("src/lib/resetLegislation/openingLawReferences") && relPosix.endsWith(".json")) return true;
   if (relPosix.startsWith("content/changelog/public/") && relPosix.endsWith(".md")) return true;
   if (relPosix.startsWith("content/changelog/legacy/") && relPosix.endsWith(".md")) return true;
   return false;
