@@ -459,7 +459,6 @@ describe("iOS dock preview fixture", () => {
     for (const file of [
       "NativeNav.swift",
       "NativeLoad.swift",
-      "NativeSupport.swift",
       "NativeDock.swift",
       "NativeDockCore.swift",
       "NativeDockModel.swift",

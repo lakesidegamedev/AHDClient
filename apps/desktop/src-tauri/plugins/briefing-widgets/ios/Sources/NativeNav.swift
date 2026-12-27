@@ -233,10 +233,6 @@ final class NativeNavController: NSObject {
     model.onHistoryForward = { [weak self] in self?.goForward() }
     model.onReloadPage = { [weak self] in self?.reload() }
     model.onSharePage = { [weak self] in self?.shareCurrentPage() }
-    observers.append(NotificationCenter.default.addObserver(forName: .ahdSupporterStatusChanged, object: nil, queue: .main) { [weak self] _ in
-      self?.refreshStatus(maxAge: 0)
-      self?.refreshLayout(maxAge: 0)
-    })
     model.$panel.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] panel in
       guard let self, self.model.expanded else { return }
       UIAccessibility.post(notification: .screenChanged, argument: self.model.title(of: panel))
@@ -252,12 +248,10 @@ final class NativeNavController: NSObject {
     // Silences the floating AHD button mobile.rs keeps as a fallback for a
     // dock that never attached. The flag carries no data and no capability.
     let flag = "window.__ahdclientNativeTabs = true;"
-    let supportBridge = "window.__ahdOpenSupport = function(){ try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage('open-support'); return true; } catch(e){ return false; } };"
     webView.configuration.userContentController.addUserScript(
-      WKUserScript(source: flag + "\n" + supportBridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    webView.evaluateJavaScript(flag + "\n" + supportBridge, completionHandler: nil)
+      WKUserScript(source: flag, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    webView.evaluateJavaScript(flag, completionHandler: nil)
 
-    NativeSupportController.shared.startListening()
     bridgeTurnComplete(on: webView)
     bridgeMobileOverlay(on: webView)
     announceNativeStatus(on: webView)
@@ -759,9 +753,6 @@ final class NativeNavController: NSObject {
       if let url = URL(string: Self.launcher) { webView.load(URLRequest(url: url)) }
     case .settings:
       if let url = URL(string: Self.launcher + "?screen=settings") { webView.load(URLRequest(url: url)) }
-    case .support:
-      openSupport()
-      return
     case .share:
       shareCurrentPage()
       return
@@ -893,11 +884,6 @@ final class NativeNavController: NSObject {
   func goForward() { if webView?.canGoForward == true { webView?.goForward() } }
   func closePanel() { model.close() }
   var panelIsOpen: Bool { model.expanded }
-
-  fileprivate func openSupport() {
-    model.close()
-    NativeSupportController.shared.present(from: topController(), palette: model.palette)
-  }
 
   private func shareCurrentPage() {
     guard let url = webView?.url, Self.isGamePageURL(url), let presenter = topController() else { return }
@@ -1470,10 +1456,6 @@ private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
       let allowed = (url.scheme == "tauri" && url.host == "localhost") ||
         (url.scheme == "https" && (url.port == nil || url.port == 443) && url.host.map { NativeNavController.gameHosts.contains($0) } == true)
       if allowed { controller?.setModalOpen(body == "modal-open") }
-    } else if body == "open-support" {
-      let allowed = (url.scheme == "tauri" && url.host == "localhost") ||
-        (url.scheme == "https" && (url.port == nil || url.port == 443) && url.host.map { NativeNavController.gameHosts.contains($0) } == true)
-      if allowed { controller?.openSupport() }
     } else if body == "turn-complete", let host = url.host, NativeNavController.gameHosts.contains(host) {
       controller?.turnCompleted()
     } else if body.hasPrefix("page-title:"), let host = url.host, NativeNavController.gameHosts.contains(host) {
