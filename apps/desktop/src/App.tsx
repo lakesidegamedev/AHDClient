@@ -1174,17 +1174,37 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
     return (
       <>
         <main>
-          <nav className="client-game-toolbar" aria-label="Client controls">
-            <button onClick={() => void returnToLauncher().catch(fail)}>
-              {t("worldsim.launcher")}
+          <nav className="client-game-toolbar" aria-label={t("toolbar.aria")}>
+            <button type="button" className="client-toolbar-quiet" onClick={() => void returnToLauncher().catch(fail)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 6-6 6 6 6M8 12h12" /></svg>
+              {t("toolbar.launcher")}
+            </button>
+            <button
+              type="button"
+              className="client-toolbar-quiet"
+              onClick={() => void ask.open().catch(fail)}
+              title={t("toolbar.askTitle")}
+              aria-label={t("toolbar.askAria")}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
+              {t("toolbar.ask")}
             </button>
             <strong>
               {screen === "linking"
                 ? t("app.linkTitle")
                 : "A House Divided"}
             </strong>
-            <button title={t("app.pipTitle")} onClick={() => void briefing.popOut().catch(fail)}>PiP</button>
-            <button onClick={() => setSettingsOpen(true)}>{t("settings.title")}</button>
+            <button type="button" className="client-toolbar-quiet" title={t("app.pipTitle")} aria-label={t("app.pipTitle")} onClick={() => void briefing.popOut().catch(fail)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2" /><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none" /></svg>
+              PiP
+            </button>
+            <button type="button" className="client-toolbar-quiet" onClick={() => setSettingsOpen(true)} aria-label={t("settings.title")}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M10 3h4l.6 2.5a7 7 0 0 1 1.6.9l2.5-.7 2 3.5-1.9 1.8v2l1.9 1.8-2 3.5-2.5-.7a7 7 0 0 1-1.6.9L14 21h-4l-.6-2.5a7 7 0 0 1-1.6-.9l-2.5.7-2-3.5 1.9-1.8v-2L3.3 9.2l2-3.5 2.5.7a7 7 0 0 1 1.6-.9z" />
+                <circle cx="12" cy="12" r="2.7" />
+              </svg>
+              {t("settings.title")}
+            </button>
           </nav>
         </main>
         {supportOpen && (

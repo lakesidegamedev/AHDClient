@@ -445,8 +445,33 @@ export function Launcher({
               </>
             ) : (
               <>
+                {latestWorld && !choosingEra && (
+                  <button
+                    className="launcher-btn launcher-btn-continue launcher-btn-primary"
+                    onClick={() => onContinue(latestWorld.slot)}
+                    disabled={continueBusy}
+                    aria-busy={continueBusy}
+                    title={`${latestWorld.name}${latestWorld.turn != null ? ` · ${t("world.turn", { turn: latestWorld.turn })}` : ""}`}
+                  >
+                    <span>
+                      {continueBusy
+                        ? t("launcher.starting")
+                        : latestRunning
+                          ? t("launcher.resume")
+                          : t("launcher.continue")}
+                      <small>
+                        {latestWorld.name}
+                        {latestEra ? ` · ${latestEra.label}` : ""}
+                        {latestWorld.turn != null
+                          ? ` · ${t("world.turn", { turn: latestWorld.turn })}`
+                          : ""}
+                      </small>
+                    </span>
+                    <span aria-hidden="true">&#8594;</span>
+                  </button>
+                )}
                 <button
-                  className="launcher-btn launcher-btn-primary"
+                  className={latestWorld && !choosingEra ? "launcher-btn launcher-btn-secondary" : "launcher-btn launcher-btn-primary"}
                   onClick={() =>
                     choosingEra
                       ? mode === "worldsim"
@@ -476,31 +501,6 @@ export function Launcher({
                     disabled={continueBusy}
                   >
                     {t("launcher.loadGame")}
-                  </button>
-                )}
-                {latestWorld && !choosingEra && (
-                  <button
-                    className="launcher-btn launcher-btn-secondary launcher-btn-continue"
-                    onClick={() => onContinue(latestWorld.slot)}
-                    disabled={continueBusy}
-                    aria-busy={continueBusy}
-                    title={`${latestWorld.name}${latestWorld.turn != null ? ` · ${t("world.turn", { turn: latestWorld.turn })}` : ""}`}
-                  >
-                    <span>
-                      {continueBusy
-                        ? t("launcher.starting")
-                        : latestRunning
-                          ? t("launcher.resume")
-                          : t("launcher.continue")}
-                      <small>
-                        {latestWorld.name}
-                        {latestEra ? ` · ${latestEra.label}` : ""}
-                        {latestWorld.turn != null
-                          ? ` · ${t("world.turn", { turn: latestWorld.turn })}`
-                          : ""}
-                      </small>
-                    </span>
-                    <span aria-hidden="true">&#8594;</span>
                   </button>
                 )}
               </>

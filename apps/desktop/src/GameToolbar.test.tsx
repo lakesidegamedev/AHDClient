@@ -102,6 +102,12 @@ describe("GameToolbar", () => {
     await waitFor(() => expect(screen.queryByRole("status", { name: "Running turn" })).toBeNull());
   });
 
+  it("shows the current turn as a chip while idle, like the phone top bar clock", async () => {
+    prepare({ hasWorld: true, turn: 7, hasCharacter: true, characterName: "Ada", mode: "normal" });
+    render(<GameToolbar {...base} worldsim={false} />);
+    expect(await screen.findByText("Turn 7", { selector: ".client-toolbar-turnchip" })).toBeTruthy();
+  });
+
   it("enables End turn for worldsim without a character and advances one turn", async () => {
     prepare({ hasWorld: true, turn: 40, hasCharacter: false, characterName: null, mode: "worldsim" });
     const onViewStats = vi.fn();

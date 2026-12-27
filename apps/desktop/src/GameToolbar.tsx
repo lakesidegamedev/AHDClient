@@ -412,6 +412,9 @@ export function GameToolbar({
         {t("toolbar.ask")}
       </button>
       <strong title={worldName}>{worldName}</strong>
+      {!endingTurn && turnState?.turn != null && (
+        <small className="client-toolbar-turnchip">{t("toolbar.turnNow", { turn: turnState.turn })}</small>
+      )}
       {onOpenUpdates && <UpdateChip onClick={onOpenUpdates} />}
       {endingTurn && (
         <span className="client-toolbar-progress" role="status" aria-label={t("toolbar.runningTurn")}>

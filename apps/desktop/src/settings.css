@@ -65,10 +65,12 @@ img.client-account-avatar { display: block; }
 html[data-animations="off"] .client-toolbar-end-turn { transition: none; }
 @media (prefers-reduced-motion: reduce) { .client-toolbar-end-turn { transition: none; } }
 .client-toolbar-mode { flex: none; color: #adb0c0; font-size: 11px; white-space: nowrap; }
+.client-toolbar-turnchip { flex: none; color: #adb0c0; font-size: 11px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 600px) {
   .client-game-toolbar { gap: 8px; padding: 8px 10px; }
   .client-game-toolbar > button { padding: 8px 10px; font-size: 12px; }
   .client-toolbar-mode { display: none; }
+  .client-toolbar-turnchip { display: none; }
 }
 .client-toolbar-error { color: #f3a3a8; font-size: 12px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .client-toolbar-overflow { position: relative; }
