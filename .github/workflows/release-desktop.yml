@@ -13,12 +13,18 @@ on:
         type: choice
         options: [auto, adhoc]
         default: auto
+      release_tag:
+        description: "Publish bundles to this tag as a draft release (manual re-runs); empty skips upload"
+        required: false
+        type: string
   push:
     tags:
       - "v*"
 
+# Bundle jobs create and upload to the draft release; publish it by hand once
+# every platform is present (gh release edit <tag> --draft=false).
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   game-ref:
@@ -206,6 +212,9 @@ jobs:
           else
             echo "::warning::APPLE_API_KEY_CONTENT missing, build will be signed but not notarized"
           fi
+      # Without tagName the action builds bundles and skips every upload, so
+      # a green run used to publish nothing. Tag pushes upload to a draft
+      # release named for the tag; manual dispatches need release_tag.
       - uses: tauri-apps/tauri-action@v0.6.2
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -213,6 +222,9 @@ jobs:
         with:
           projectPath: apps/desktop
           args: ${{ matrix.args }}
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+          releaseName: AHDClient ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+          releaseDraft: true
 
       - name: Verify packaged macOS Node runtime
         if: startsWith(matrix.platform, 'macos')
