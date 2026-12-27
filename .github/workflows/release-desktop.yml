@@ -170,12 +170,20 @@ jobs:
           fi
           cert_file="$RUNNER_TEMP/apple-cert.p12"
           printf '%s' "$APPLE_CERTIFICATE" | tr -d ' \t\r\n' | base64 -d > "$cert_file" 2>/dev/null
-          if ! openssl pkcs12 -in "$cert_file" -passin env:APPLE_CERTIFICATE_PASSWORD -nodes -noout >/dev/null 2>&1; then
-            echo "::warning::APPLE_CERTIFICATE does not open with APPLE_CERTIFICATE_PASSWORD; building ad-hoc signed instead of failing the Mac bundle"
+          # Probe with the same import Tauri runs at codesign time. An openssl
+          # check accepted a certificate security import then rejected, which
+          # let a bad password reach the bundler and fail the Mac jobs.
+          keychain="$RUNNER_TEMP/ahd-signing-check.keychain-db"
+          rm -f "$keychain"
+          security create-keychain -p "ahdclient-check" "$keychain" >/dev/null 2>&1
+          if ! security import "$cert_file" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1; then
+            echo "::warning::APPLE_CERTIFICATE does not import with APPLE_CERTIFICATE_PASSWORD; building ad-hoc signed instead of failing the Mac bundle"
+            security delete-keychain "$keychain" >/dev/null 2>&1 || true
             rm -f "$cert_file"
             adhoc
             exit 0
           fi
+          security delete-keychain "$keychain" >/dev/null 2>&1 || true
           rm -f "$cert_file"
           echo "Developer ID signing enabled"
           # Only export the certificate when it exists: Tauri tries to import
