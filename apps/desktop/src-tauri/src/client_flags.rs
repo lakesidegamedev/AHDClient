@@ -56,7 +56,7 @@ impl Default for ClientFlags {
       version: 1,
       features: ClientFeatures {
         world: ClientFeatureFlag {
-          enabled: false,
+          enabled: true,
           url: WORLD_URL.to_string(),
           label: "World Divided".to_string(),
         },
@@ -207,7 +207,7 @@ pub(crate) fn is_world_enabled() -> bool {
     .lock()
     .ok()
     .and_then(|guard| guard.as_ref().map(|cached| cached.flags.features.world.enabled))
-    .unwrap_or(false)
+    .unwrap_or(true)
 }
 
 pub(crate) fn is_sandbox_enabled() -> bool {
@@ -299,10 +299,10 @@ mod tests {
   use super::{parse_flags_json, ClientFlags};
 
   #[test]
-  fn defaults_both_flags_off() {
+  fn defaults_world_on_and_sandbox_off() {
     let flags = ClientFlags::default();
     assert_eq!(flags.version, 1);
-    assert!(!flags.features.world.enabled);
+    assert!(flags.features.world.enabled);
     assert!(!flags.features.sandbox.enabled);
     assert_eq!(flags.features.world.url, "https://world.ahousedividedgame.com");
     assert_eq!(flags.features.sandbox.url, "https://sandbox.ahousedividedgame.com");

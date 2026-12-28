@@ -554,6 +554,13 @@ struct DockSheetContent: View {
     let showBriefing = !model.tabs.contains { $0.id == "briefing" }
     let showAsk = !model.tabs.contains { $0.id == "ask" }
     if model.usingGameTabs { sectionHeader("App") }
+    if model.worldEnabled {
+      if model.onWorldDivided {
+        appRow(.game, DockAppIcons.game, "A House Divided")
+      } else {
+        appRow(.worldDivided, DockAppIcons.worldDivided, "World Divided")
+      }
+    }
     if showBriefing { appRow(.briefing, DockAppIcons.briefing, localizedAppLabel("briefing")) }
     if showAsk { appRow(.ask, DockAppIcons.ask, localizedAppLabel("ask")) }
     if model.signedIn { appRow(.alerts, DockAppIcons.alerts, localizedAppLabel("alerts")) }

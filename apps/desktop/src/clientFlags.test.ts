@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_CLIENT_FLAGS, normalizeClientFlags } from "./clientFlags.js";
 
 describe("clientFlags", () => {
-  it("fails closed on missing or invalid payloads", () => {
+  it("defaults world on and sandbox off on missing or invalid payloads", () => {
     expect(normalizeClientFlags(null)).toEqual(DEFAULT_CLIENT_FLAGS);
     expect(normalizeClientFlags({ version: 2, features: {} })).toEqual(DEFAULT_CLIENT_FLAGS);
-    expect(DEFAULT_CLIENT_FLAGS.features.world.enabled).toBe(false);
+    expect(DEFAULT_CLIENT_FLAGS.features.world.enabled).toBe(true);
     expect(DEFAULT_CLIENT_FLAGS.features.sandbox.enabled).toBe(false);
   });
 

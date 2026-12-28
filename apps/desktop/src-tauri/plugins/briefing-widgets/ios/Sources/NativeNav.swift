@@ -285,6 +285,7 @@ final class NativeNavController: NSObject {
     observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
       self?.model.sceneActive = true
       self?.refreshStatus()
+      self?.refreshClientFlags()
       self?.refreshTurnStatusFallback(maxAge: 60)
       if let url = self?.webView?.url, NativeLoadView.isGamePage(url) {
         NativeAlerts.shared.clearDelivered(viewing: DockTabs.path(url))
@@ -293,6 +294,7 @@ final class NativeNavController: NSObject {
       self?.refreshLayout(maxAge: 30)
     })
     refreshLocale()
+    refreshClientFlags(maxAge: 0)
     // Paint the last known figures and the cached tabs at once, then ask for fresh ones.
     apply(BriefingStore.read())
     refreshStatus()
@@ -942,7 +944,36 @@ final class NativeNavController: NSObject {
     loadView.applyPalette(next)
   }
 
+  private var flagsFetchedAt: Date?
+  private var flagsInFlight = false
+
+  private func refreshClientFlags(maxAge: TimeInterval = 300) {
+    if flagsInFlight { return }
+    if let last = flagsFetchedAt, Date().timeIntervalSince(last) < maxAge { return }
+    guard let url = URL(string: Self.site + "/api/client-flags") else { return }
+    flagsInFlight = true
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+    request.setValue("application/json", forHTTPHeaderField: "Accept")
+    URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
+      defer { DispatchQueue.main.async { self?.flagsInFlight = false } }
+      guard let self,
+            let http = response as? HTTPURLResponse, http.statusCode == 200,
+            let data, data.count <= 16_384,
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            (json["version"] as? Int) == 1,
+            let features = json["features"] as? [String: Any],
+            let world = features["world"] as? [String: Any],
+            let enabled = world["enabled"] as? Bool else { return }
+      DispatchQueue.main.async {
+        self.flagsFetchedAt = Date()
+        self.model.worldEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: "ahdWorldEnabled")
+      }
+    }.resume()
+  }
+
   private func follow(_ url: URL?) {
+    model.onWorldDivided = (url?.host?.lowercased() == Self.worldHost)
     guard Self.isOurPage(url), let url else { return }
     model.setModalOpen(false)
     let isGame = url.scheme == "https"
@@ -1023,6 +1054,7 @@ final class NativeNavController: NSObject {
       }
     }
     refreshLocale()
+    refreshClientFlags(maxAge: 0)
   }
 
   /// Keep the live page for the next launch. Signed-in only, live host only,

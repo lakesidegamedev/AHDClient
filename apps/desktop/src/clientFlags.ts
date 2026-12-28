@@ -20,7 +20,7 @@ export const SANDBOX_ORIGIN = "https://sandbox.ahousedividedgame.com";
 export const DEFAULT_CLIENT_FLAGS: ClientFlags = {
   version: 1,
   features: {
-    world: { enabled: false, url: WORLD_ORIGIN, label: "World Divided" },
+    world: { enabled: true, url: WORLD_ORIGIN, label: "World Divided" },
     sandbox: { enabled: false, url: SANDBOX_ORIGIN, label: "Sandbox" },
   },
 };

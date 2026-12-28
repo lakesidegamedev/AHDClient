@@ -84,8 +84,9 @@ final class DockModel: ObservableObject {
     UserDefaults.standard.object(forKey: "ahdTopBarShowSearch") as? Bool ?? true
   }()
   @Published var worldEnabled: Bool = {
-    UserDefaults.standard.bool(forKey: "ahdWorldEnabled")
+    UserDefaults.standard.object(forKey: "ahdWorldEnabled") as? Bool ?? true
   }() { didSet { applyCustomTabs() } }
+  @Published var onWorldDivided = false
   @Published var reduceTransparency = UIAccessibility.isReduceTransparencyEnabled
   @Published var sceneActive = true
   @Published var menuLocale = "en"
