@@ -562,12 +562,6 @@ struct DockSheetContent: View {
     case ("fr", "home"): return "Accueil du jeu"
     case ("pt", "home"): return "Início do jogo"
     case ("it", "home"): return "Home del gioco"
-    case ("de", "support"): return "Spiel unterstützen"
-    case ("es", "support"): return "Apoyar el juego"
-    case ("fr", "support"): return "Soutenir le jeu"
-    case ("pt", "support"): return "Apoiar o jogo"
-    case ("it", "support"): return "Sostieni il gioco"
-    case (_, "support"): return "Support the game"
     case ("de", "share"): return "Seite teilen"
     case ("es", "share"): return "Compartir página"
     case ("fr", "share"): return "Partager la page"
@@ -585,7 +579,6 @@ struct DockSheetContent: View {
     if showBriefing { appRow(.briefing, DockAppIcons.briefing, localizedAppLabel("briefing")) }
     if showAsk { appRow(.ask, DockAppIcons.ask, localizedAppLabel("ask")) }
     if model.signedIn { appRow(.alerts, DockAppIcons.alerts, localizedAppLabel("alerts")) }
-    appRow(.support, DockAppIcons.support, localizedAppLabel("support"))
     if model.showsTopBar { appRow(.share, DockAppIcons.share, localizedAppLabel("share")) }
     let label = model.usingGameTabs ? localizedAppLabel("appSettings") : localizedAppLabel("settings")
     appRow(.settings, DockAppIcons.settings, label)

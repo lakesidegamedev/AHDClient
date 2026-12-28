@@ -376,9 +376,10 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(nav).toContain("Intent.ACTION_VIEW");
     // The WebView loads game paths only.
     expect(nav).toContain("else -> DockModel.safePath(link.href)?.let { openGame(site + it) }");
-    for (const host of ["wiki.ahousedividedgame.com", "discord.gg", "www.patreon.com", "lakesidegames.net", "docs.lakesidegames.net"]) {
+    for (const host of ["wiki.ahousedividedgame.com", "discord.gg", "docs.lakesidegames.net"]) {
       expect(model).toContain(`"${host}"`);
     }
+    expect(model).toContain('"wiki.ahousedividedgame.com", "discord.gg", "docs.lakesidegames.net"');
     expect(model).toContain('const val SUPPORT_MAILTO = "mailto:admin@ahousedividedgame.com"');
   });
 

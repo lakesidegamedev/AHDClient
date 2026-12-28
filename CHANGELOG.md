@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.14.1] - 2026-12-28
+
+### Player notes
+
+- Removed the in-app purchase surface from AHDClient. There is no Supporter purchase screen, purchase button, restore flow, or subscription prompt.
+- Supporter status comes only from the linked game account, as it does on the web.
+
+### Developer notes
+
+- Deleted `NativeSupport.swift` and removed the iOS StoreKit framework link, purchase history privacy declaration, and purchase screen wiring.
+- Removed the Support the game modal, mobile home support button, launcher Supporter tiers button, related i18n keys, dock Support actions, external Patreon and supporter dock links, and the client help routes for those purchase pages.
+- The sandbox perk gate remains on server-side `account.supporter` state.
+- Version bumped to 2.14.1 across root/desktop packages, package lock, Tauri config, Cargo manifest and lock.
+
 ## [2.14.0] - 2026-12-26
 
 ### Player notes

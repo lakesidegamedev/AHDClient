@@ -30,7 +30,7 @@ struct DockPalette: Equatable {
 
 /// Somewhere the app itself can take the player.
 enum DockApp: String {
-  case game, briefing, inbox, ask, alerts, launcher, settings, support, share
+  case game, briefing, inbox, ask, alerts, launcher, settings, share
 }
 
 struct DockTab: Identifiable, Equatable {
@@ -86,10 +86,6 @@ enum DockAppIcons {
   static let more = DockIcon(name: "apps", grid: [
     "00000000000", "01111011110", "01111011110", "01111011110", "01111011110", "00000000000",
     "01111011110", "01111011110", "01111011110", "01111011110", "00000000000",
-  ])
-  static let support = DockIcon(name: "support", grid: [
-    "00000000000", "00110001100", "01111011110", "01111111110", "01111111110", "00111111100",
-    "00011111000", "00001110000", "00000100000", "00000000000", "00000000000",
   ])
   static let share = DockIcon(name: "share", grid: [
     "00000100000", "00001110000", "00010101000", "00000100000", "01100100110", "01000100010",

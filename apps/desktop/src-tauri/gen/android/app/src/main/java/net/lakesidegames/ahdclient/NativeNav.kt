@@ -742,10 +742,9 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         link.app == AppAction.LAUNCHER -> { webView.loadUrl(LAUNCHER) }
         link.app == AppAction.SETTINGS -> { webView.loadUrl("$LAUNCHER?screen=settings") }
         link.app == AppAction.CUSTOMIZE -> openCustomize()
-        link.app == AppAction.SUPPORT -> openExternal("https://lakesidegames.net/supporters")
         link.app == AppAction.SHARE -> shareCurrentPage()
         link.app == AppAction.CHECK_UPDATE -> AppUpdate.checkNow(activity)
-        // Wiki, Discord, Patreon, support mail: outside the game WebView, never loaded in it.
+        // Wiki, Discord and support mail: outside the game WebView, never loaded in it.
         link.external -> openExternal(link.href)
         else -> DockModel.safePath(link.href)?.let { openGame(site + it) }
       }

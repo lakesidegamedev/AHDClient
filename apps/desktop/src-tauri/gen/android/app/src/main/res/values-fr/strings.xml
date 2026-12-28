@@ -262,7 +262,6 @@
     <string name="dock_spoken_liquid">Liquidités %1$s</string>
     <string name="dock_spoken_net_worth">Valeur nette %1$s</string>
     <string name="dock_strip_switch">Liquidités et valeur nette</string>
-    <string name="dock_support">Soutenir le jeu</string>
     <string name="dock_share">Partager la page</string>
     <string name="dock_check_update">Vérifier les mises à jour</string>
     <string name="update_checking">Vérification des mises à jour…</string>

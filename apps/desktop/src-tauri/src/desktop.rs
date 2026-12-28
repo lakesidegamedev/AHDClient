@@ -59,7 +59,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(900);
 const LOG_TAIL: usize = 40;
 
 /// The local game window may only navigate within its own loopback origin.
-/// Anything else (wiki, Discord, a supporter link) goes to the system browser.
+/// Anything else (wiki, Discord, an outside link) goes to the system browser.
 fn is_local_game_url(url: &Url, port: u16) -> bool {
   url.scheme() == "http"
     && matches!(url.host_str(), Some("127.0.0.1") | Some("localhost"))
