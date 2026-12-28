@@ -145,8 +145,8 @@ final class DockModel: ObservableObject {
   }
 
   /// Only on a game page, never on the launcher or the Briefing, and only for
-  /// a signed-in player with a character.
-  var showsStrip: Bool { onStripPage && selectedID != "briefing" && status?.showable == true }
+  /// a signed-in player with a character when enabled in Settings.
+  var showsStrip: Bool { showStatusStrip && onStripPage && selectedID != "briefing" && status?.showable == true }
   var usingGameTabs: Bool { layout != nil }
   var profiles: DockProfiles? { layout?.profiles }
 

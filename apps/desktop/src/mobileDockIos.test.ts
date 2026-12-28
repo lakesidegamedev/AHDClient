@@ -26,8 +26,8 @@ describe("iOS dock source contract", () => {
     expect(nav).toContain("NativeLauncherAppearance.apply(to: webView)");
     expect(nav).toContain("if !isGame { applyPalette(.standard) }");
     expect(nav).toContain("var page = NativeDockPreview.standInPage");
-    expect(view).toContain(".fill(palette.base.opacity(0.55))");
-    expect(view).toContain(".glassEffect(.regular");
+    expect(view).toContain("SleekSurfaceModifier");
+    expect(view).not.toContain(".glassEffect(.regular");
     expect(view).toContain("selected ? palette.selection");
     expect(view).toContain(".foregroundColor(palette.badgeText)");
   });
@@ -651,7 +651,7 @@ describe("iOS game links", () => {
     expect(layout).toContain("decodeProfiles(wire.profiles)");
     expect(model).toContain("var profiles: DockProfiles?");
     expect(model).toContain("var onSwitchCharacter:");
-    expect(topBar).toContain("if let profiles = model.profiles, profiles.hasControls");
+    expect(topBar).toContain("model.topBarShowCharacter, let profiles = model.profiles, profiles.hasControls");
     expect(topBar).toContain("Create Second Profile");
     expect(topBar).toContain("model.onSwitchCharacter(char.switchHref)");
     expect(nav).toContain('path.hasPrefix("/api/auth/active-character")');

@@ -16,7 +16,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::{help_destination, is_ask_navigation_allowed, is_embed_only, is_frame_scheme, is_online_navigation_allowed, linked_account, HelpDestination, ONLINE_URL, SANDBOX_HOST, SANDBOX_URL};
+use crate::{help_destination, is_ask_navigation_allowed, is_embed_only, is_frame_scheme, is_online_navigation_allowed, linked_account, HelpDestination, ONLINE_URL, SANDBOX_HOST, SANDBOX_URL, WORLD_HOST, WORLD_URL};
 
 /// Appended to the platform WebView user agent (Android, in MainActivity.kt)
 /// or used as the WebKit-shaped custom agent (iOS). The site keys ad slots,
@@ -280,16 +280,21 @@ fn is_sheet_link(url: &Url) -> bool {
     && url.password().is_none()
 }
 
-/// The sandbox is a supporter perk bought outside the App Store, so the
-/// iPhone app never shows it (guideline 3.1.1) and a sandbox link opens in
-/// the browser there. Android is distributed outside Google Play and keeps
-/// the sandbox for linked supporters.
+/// Optional game hosts (`world` and `sandbox`) are gated by server-driven
+/// client flags so either can be toggled without shipping an app update.
+/// There are zero in-app purchase links on any platform.
 fn is_app_navigation_allowed(url: &Url) -> bool {
-  (is_app_origin(url) || is_online_navigation_allowed(url))
-    && (SANDBOX_IN_APP || url.host_str() != Some(SANDBOX_HOST))
+  if !(is_app_origin(url) || is_online_navigation_allowed(url)) {
+    return false;
+  }
+  if url.host_str() == Some(SANDBOX_HOST) && !crate::client_flags::is_sandbox_enabled() {
+    return false;
+  }
+  if url.host_str() == Some(WORLD_HOST) && !crate::client_flags::is_world_enabled() {
+    return false;
+  }
+  true
 }
-
-const SANDBOX_IN_APP: bool = cfg!(target_os = "android");
 
 fn is_native_ask_request(url: &Url) -> bool {
   (url.scheme() == "ahdclient" && url.host_str() == Some("ask")) || is_ask_navigation_allowed(url)
@@ -459,20 +464,29 @@ fn schedule_auto_open(app: &AppHandle) {
   });
 }
 
-/// `target` is "live". The sandbox is desktop-only: it is a supporter perk
-/// bought outside the App Store, so the phone app does not unlock it.
+/// `target` is "live", "world", or "sandbox". Both "world" and "sandbox" are
+/// gated by server-driven feature flags.
 #[tauri::command]
 pub(crate) async fn open_online_window(app: AppHandle, target: Option<String>) -> Result<(), String> {
+  let flags = crate::client_flags::current_flags(&app);
   let base = match target.as_deref() {
     None | Some("live") => ONLINE_URL,
-    Some("sandbox") if SANDBOX_IN_APP => {
+    Some("world") => {
+      if !flags.features.world.enabled {
+        return Err("World Divided is currently unavailable.".into());
+      }
+      WORLD_URL
+    }
+    Some("sandbox") => {
+      if !flags.features.sandbox.enabled {
+        return Err("Sandbox is currently unavailable.".into());
+      }
       let account = linked_account(app.clone()).await?;
       if !account.is_some_and(|account| account.linked && account.supporter) {
         return Err("Sandbox requires supporter access. Link your supporter game account in Settings.".into());
       }
       SANDBOX_URL
     }
-    Some("sandbox") => return Err("The sandbox is available in the desktop app.".into()),
     Some(other) => return Err(format!("unknown online target {other:?}")),
   };
   let url: Url = base.parse().map_err(|e| format!("bad online URL: {e}"))?;
@@ -581,6 +595,8 @@ pub(crate) fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<t
       crate::linked_account,
       crate::sign_out,
       sync_game_locale,
+      crate::client_flags::get_client_flags,
+      crate::client_flags::refresh_client_flags,
       link_account,
       open_online_window,
       open_help_destination,
@@ -588,6 +604,7 @@ pub(crate) fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<t
       crate::launch::set_open_game_on_start,
     ])
     .setup(|app| {
+      crate::client_flags::warm(app.handle().clone());
       create_main_window(app.handle())?;
       schedule_auto_open(app.handle());
       Ok(())

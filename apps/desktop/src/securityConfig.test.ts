@@ -171,19 +171,24 @@ describe("desktop security configuration", () => {
     expect(mobile).toContain("|| is_ask_navigation_allowed(url)");
     expect(mobile).toContain("ahdclient://ask");
     expect(mobile).toContain("https://ahousedividedgame.com/");
-    // The sandbox is a supporter perk bought outside the App Store, so the
-    // iPhone app neither offers it nor keeps it in the webview (3.1.1).
-    // Android ships outside Google Play and keeps it for linked supporters,
-    // still with no purchase link.
+    // Optional game surfaces (world & sandbox) are gated by server-driven
+    // client flags with zero purchase links on any platform.
     expect(mobile).not.toContain("action('Sandbox'");
-    expect(mobile).toContain('const SANDBOX_IN_APP: bool = cfg!(target_os = "android");');
-    expect(mobile).toContain("(SANDBOX_IN_APP || url.host_str() != Some(SANDBOX_HOST))");
-    expect(mobile).toContain('Some("sandbox") if SANDBOX_IN_APP => {');
+    expect(mobile).toContain("crate::client_flags::is_sandbox_enabled()");
+    expect(mobile).toContain("crate::client_flags::is_world_enabled()");
+    expect(mobile).toContain('Some("world") => {');
+    expect(mobile).toContain('Some("sandbox") => {');
     expect(mobile).toContain("account.linked && account.supporter");
-    expect(mobile).toContain('Some("sandbox") => return Err(');
     expect(mobile).not.toContain("patreon.com");
+    const desktop = read("../src-tauri/src/desktop.rs");
+    expect(desktop).not.toContain("patreon.com");
+    expect(desktop).toContain('Some("world") => {');
+    expect(desktop).toContain("flags.features.sandbox.enabled");
+    const androidDockModel = read("../src-tauri/gen/android/app/src/main/java/net/lakesidegames/ahdclient/DockModel.kt");
+    expect(androidDockModel).not.toContain("patreon.com");
     const app = read("./App.tsx");
-    expect(app).toContain('onSandbox={platform === "android" && account?.supporter');
+    expect(app).toContain("clientFlags.features.world.enabled");
+    expect(app).toContain("clientFlags.features.sandbox.enabled");
   });
 
   it("lets iOS swipe back and keeps the AHD button off the game's bottom bar", () => {
@@ -410,6 +415,8 @@ describe("desktop security configuration", () => {
         "allow-linked-account",
         "allow-sign-out",
         "allow-sync-game-locale",
+        "allow-get-client-flags",
+        "allow-refresh-client-flags",
         "allow-link-account",
         "allow-submit-diagnostics",
         "allow-get-push-status",

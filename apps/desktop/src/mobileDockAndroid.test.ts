@@ -311,9 +311,10 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(settings).toContain("autoHideBars: false");
     expect(settings).toContain("autoHideDelaySeconds: 4");
     expect(settings).toContain("AUTO_HIDE_DELAY_MIN");
-    expect(settings).toContain("autoHideDelaySeconds = Math.round(value)");
-    expect(menu).toContain("auto-hide:${settings.autoHideBars ? 1 : 0}:${settings.autoHideDelaySeconds}");
-    expect(menu).toContain("app.ahdDock ?? app.webkit?.messageHandlers?.ahdDock");
+    expect(settings).toContain("Number.isInteger(value)");
+    expect(menu).toContain("syncNativeSettings(settings)");
+    expect(settings).toContain("auto-hide:${settings.autoHideBars ? 1 : 0}:${settings.autoHideDelaySeconds}");
+    expect(settings).toContain("app.ahdDock ?? app.webkit?.messageHandlers?.ahdDock");
     expect(menu).toContain('t("settings.autoHide")');
     expect(menu).toContain("AUTO_HIDE_DELAY_MAX");
     for (const lang of ["en", "de", "es", "fr", "pt"]) {

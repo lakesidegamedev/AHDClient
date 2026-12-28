@@ -145,12 +145,18 @@ struct BriefingStatus: Codable {
     }
   }
 
+  private static let preciseISOFormatter: ISO8601DateFormatter = {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return formatter
+  }()
+
+  private static let basicISOFormatter = ISO8601DateFormatter()
+
   /// When the next turn is scheduled, if the server sent a valid time.
   var nextTurn: Date? {
     guard let text = turn?.nextAt else { return nil }
-    let precise = ISO8601DateFormatter()
-    precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    return precise.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+    return Self.preciseISOFormatter.date(from: text) ?? Self.basicISOFormatter.date(from: text)
   }
 }
 

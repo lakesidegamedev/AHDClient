@@ -1,0 +1,13 @@
+# Automatically generated - do not edit!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-refresh-client-flags"
+description = "Enables the refresh_client_flags command without any pre-configured scope."
+commands.allow = ["refresh_client_flags"]
+
+[[permission]]
+identifier = "deny-refresh-client-flags"
+description = "Denies the refresh_client_flags command without any pre-configured scope."
+commands.deny = ["refresh_client_flags"]

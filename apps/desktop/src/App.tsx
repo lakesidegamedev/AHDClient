@@ -25,8 +25,9 @@ import {
 } from "./statisticsDelivery.js";
 import { LanguageProvider, useT, type ClientLanguage } from "./i18n.js";
 import { SettingsMenu } from "./SettingsMenu.js";
-import { applySettings, readSettings, syncGameLocale, syncOpenGameOnStart, writeSettings } from "./settings.js";
+import { applySettings, readSettings, syncGameLocale, syncNativeSettings, syncOpenGameOnStart, writeSettings } from "./settings.js";
 import type { ClientSettings } from "./settings.js";
+import { DEFAULT_CLIENT_FLAGS, getClientFlags, type ClientFlags } from "./clientFlags.js";
 import {
   cacheSingleplayerEntitlement,
   hasCachedSingleplayerEntitlement,
@@ -141,6 +142,24 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
   const [allWorlds, setAllWorlds] = useState<WorldMeta[]>([]);
   const [info, setInfo] = useState<GameInfo>(IDLE);
   const [capabilities, setCapabilities] = useState<Capabilities | undefined>(undefined);
+  const [clientFlags, setClientFlags] = useState<ClientFlags>(DEFAULT_CLIENT_FLAGS);
+  useEffect(() => {
+    let active = true;
+    void getClientFlags().then((next) => {
+      if (!active) return;
+      setClientFlags(next);
+      if (mobile) {
+        type DockBridge = { postMessage?: (body: string) => void };
+        const win = window as Window & {
+          ahdDock?: DockBridge;
+          webkit?: { messageHandlers?: { ahdDock?: DockBridge } };
+        };
+        const bridge = win.ahdDock ?? win.webkit?.messageHandlers?.ahdDock;
+        bridge?.postMessage?.(`client-flags:${JSON.stringify(next)}`);
+      }
+    });
+    return () => { active = false; };
+  }, [mobile]);
   useEffect(() => {
     if (mobile) return;
     let live = true;
@@ -263,6 +282,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
     // leave previously queued reports available for transmission.
     if (!next.shareStatistics) void setStatisticsConsent(false).catch(() => {});
     setSettings(next);
+    if (mobile) syncNativeSettings(next);
     try {
       writeSettings(next);
     } catch {
@@ -1014,6 +1034,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
       mobile={mobile}
       open={settingsOpen}
       settings={settings}
+      clientFlags={clientFlags}
       onChange={changeSettings}
       onClose={() => setSettingsOpen(false)}
       onReportIssue={() =>
@@ -1368,7 +1389,8 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
         briefing={briefingControl}
         error={error}
         onPlay={() => handlePlayOnline("live")}
-        onSandbox={platform === "android" && account?.supporter ? () => handlePlayOnline("sandbox") : undefined}
+        onWorld={clientFlags.features.world.enabled ? () => handlePlayOnline("world") : undefined}
+        onSandbox={clientFlags.features.sandbox.enabled && account?.supporter ? () => handlePlayOnline("sandbox") : undefined}
       /> : <Launcher
         language={settings.language}
         settingsControl={settingsControl}
@@ -1376,6 +1398,8 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
         askControl={askControl}
         briefingControl={briefingControl}
         capabilities={capabilities}
+        worldAvailable={clientFlags.features.world.enabled}
+        sandboxAvailable={clientFlags.features.sandbox.enabled}
         classicAvailable={!mobile && classic?.version != null}
         classicInstalled={classic?.installed === true}
         classicSizeLabel={formatDownloadSize(classic?.sizeBytes)}

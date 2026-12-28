@@ -34,6 +34,7 @@ mod mobile;
 #[cfg(desktop)]
 mod node_path;
 mod briefing;
+mod client_flags;
 #[cfg_attr(desktop, allow(dead_code))]
 mod launch;
 mod links;
@@ -50,8 +51,10 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Url};
 
 const ONLINE_URL: &str = "https://ahousedividedgame.com";
+const WORLD_URL: &str = "https://world.ahousedividedgame.com";
 const SANDBOX_URL: &str = "https://sandbox.ahousedividedgame.com";
 const ONLINE_HOST: &str = "ahousedividedgame.com";
+const WORLD_HOST: &str = "world.ahousedividedgame.com";
 const SANDBOX_HOST: &str = "sandbox.ahousedividedgame.com";
 const AUXILIARY_ONLINE_HOSTS: &[&str] = &[
   "www.ahousedividedgame.com",
@@ -81,6 +84,7 @@ const ASK_NAVIGATION_HOSTS: &[&str] = &[
   "auth.lakesidegames.net",
   "ahousedividedgame.com",
   "www.ahousedividedgame.com",
+  "world.ahousedividedgame.com",
   "sandbox.ahousedividedgame.com",
   "discord.com",
   "accounts.google.com",
@@ -125,7 +129,7 @@ fn help_destination(route_id: &str) -> Option<HelpDestination> {
 
 fn is_online_origin(url: &Url) -> bool {
   url.scheme() == "https"
-    && matches!(url.host_str(), Some(ONLINE_HOST) | Some(SANDBOX_HOST))
+    && matches!(url.host_str(), Some(ONLINE_HOST) | Some(WORLD_HOST) | Some(SANDBOX_HOST))
     && url.port_or_known_default() == Some(443)
 }
 
@@ -254,6 +258,7 @@ async fn linked_account(app: AppHandle) -> Result<Option<LinkedAccount>, String>
 const SIGN_OUT_HOSTS: &[&str] = &[
   ONLINE_HOST,
   "www.ahousedividedgame.com",
+  WORLD_HOST,
   SANDBOX_HOST,
   "auth.ahousedividedgame.com",
   "auth.lakesidegames.net",
@@ -265,6 +270,7 @@ const SIGN_OUT_HOSTS: &[&str] = &[
 const SIGN_OUT_PROBE_URLS: &[&str] = &[
   "https://ahousedividedgame.com/",
   "https://www.ahousedividedgame.com/",
+  "https://world.ahousedividedgame.com/",
   "https://sandbox.ahousedividedgame.com/",
   "https://auth.ahousedividedgame.com/",
   "https://auth.lakesidegames.net/",
@@ -304,7 +310,7 @@ async fn sign_out(app: AppHandle) -> Result<(), String> {
   let Some(primary) = views.first().cloned() else { return Err("launcher is missing".into()) };
 
   // Server-side revocation first, with the cookies the site would send.
-  for base in [ONLINE_URL, SANDBOX_URL] {
+  for base in [ONLINE_URL, WORLD_URL, SANDBOX_URL] {
     let Ok(url) = format!("{base}/").parse::<Url>() else { continue };
     let header = webview_cookies::cookies_for_url(&app, &primary, url)
       .unwrap_or_default()
@@ -408,7 +414,7 @@ pub(crate) fn set_game_locale(app: &AppHandle, locale: &'static str) {
 pub(crate) fn locale_cookie_script(locale: &str) -> String {
   let safe = normalize_game_locale(locale).unwrap_or("en");
   format!(
-    "(function(){{var h=window.location.hostname;if(h===\"{ONLINE_HOST}\"||h===\"{SANDBOX_HOST}\"||h===\"127.0.0.1\"||h===\"localhost\"){{var s=window.location.protocol===\"https:\"?\"; Secure\":\"\";document.cookie=\"{LOCALE_COOKIE_NAME}={safe}; path=/; max-age=31536000; SameSite=Lax\"+s;}}}})();"
+    "(function(){{var h=window.location.hostname;if(h===\"{ONLINE_HOST}\"||h===\"{WORLD_HOST}\"||h===\"{SANDBOX_HOST}\"||h===\"127.0.0.1\"||h===\"localhost\"){{var s=window.location.protocol===\"https:\"?\"; Secure\":\"\";document.cookie=\"{LOCALE_COOKIE_NAME}={safe}; path=/; max-age=31536000; SameSite=Lax\"+s;}}}})();"
   )
 }
 
@@ -481,6 +487,7 @@ mod tests {
       let script = locale_cookie_script(lang);
       assert!(script.contains(&format!("ahd-locale={lang}; path=/;")));
       assert!(script.contains("ahousedividedgame.com"));
+      assert!(script.contains("world.ahousedividedgame.com"));
       assert!(script.contains("sandbox.ahousedividedgame.com"));
       assert!(script.contains("127.0.0.1"));
       assert!(script.contains("localhost"));
@@ -587,8 +594,10 @@ mod tests {
     let subdomain: Url = "https://accounts.ahousedividedgame.com/".parse().unwrap();
     let unrelated: Url = "https://example.com/".parse().unwrap();
     let sandbox: Url = "https://sandbox.ahousedividedgame.com/play".parse().unwrap();
+    let world: Url = "https://world.ahousedividedgame.com/".parse().unwrap();
 
     assert!(is_online_origin(&allowed));
+    assert!(is_online_origin(&world));
     assert!(is_online_origin(&sandbox));
     assert!(!is_online_origin(&http));
     assert!(!is_online_origin(&custom_port));

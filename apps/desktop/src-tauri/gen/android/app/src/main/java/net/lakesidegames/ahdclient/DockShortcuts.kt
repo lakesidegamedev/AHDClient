@@ -9,14 +9,14 @@ import android.view.KeyEvent
  */
 object DockShortcuts {
   sealed class Action {
-    /** Ctrl+1 to Ctrl+5: the dock tab at this zero based position. */
+    /** Ctrl+1 to Ctrl+6: the dock tab at this zero based position. */
     data class Tab(val index: Int) : Action()
     object Ask : Action()
     object Reload : Action()
     object Back : Action()
   }
 
-  const val TAB_COUNT = 5
+  const val TAB_COUNT = 6
 
   fun resolve(keyCode: Int, ctrl: Boolean, alt: Boolean, shift: Boolean = false): Action? {
     if (shift) return null

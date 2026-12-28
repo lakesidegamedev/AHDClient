@@ -58,7 +58,7 @@ data class DockPalette(
 }
 
 /** Things only the app can do, so only app-built menu rows carry one. */
-enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE, SHARE, CHECK_UPDATE }
+enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE, SHARE, CHECK_UPDATE, WORLD_DIVIDED }
 
 data class DockLink(
   val id: String,
@@ -328,6 +328,7 @@ class DockModel(
     val UPDATE_ICON = grid("00000100000", "00001110000", "00011111000", "00111111100", "00001110000", "00001110000", "00001110000", "00000000000", "01111111110", "00000000000", "00000000000")
     val CHEVRON_ICON = grid("00000000000", "00000000000", "00000000000", "00000100000", "00001010000", "00010001000", "00100000100", "01000000010", "00000000000", "00000000000", "00000000000")
     val WORLD_ICON = grid("00011111000", "00100000100", "01001100110", "01001000010", "11111111111", "01001000010", "01001100110", "01000000010", "00100000100", "00011111000", "00000000000")
+    val WORLD_DIVIDED_ICON = grid("00011011000", "00100000100", "01000000010", "01011011010", "11011011011", "11000000011", "11011011011", "01011011010", "01000000010", "00100000100", "00011011000")
     val MARKET_ICON = grid("00000000000", "00000000110", "00000001110", "00000011010", "00000110010", "00001100010", "00011000010", "01110000010", "01100000000", "11111111110", "00000000000")
     val HELP_ICON = grid("00011111000", "00100000100", "01001110010", "01010001010", "01000001010", "01000010010", "01000110010", "01000000010", "00100000100", "00011111000", "00000000000")
     val SHARE_ICON = grid("00000100000", "00001110000", "00010101000", "00000100000", "01100100110", "01000100010", "01000000010", "01000000010", "01111111110", "00000000000", "00000000000")
@@ -424,8 +425,7 @@ class DockModel(
              {"id":"portfolio","label":"Portfolio","href":"/portfolio","icon":{"grid":$G_BANK}},
              {"id":"settings","label":"Settings","href":"/settings","icon":{"grid":$G_GEAR}}]},
            {"id":"help:community","title":"Community","links":[
-             {"id":"discord","label":"Discord","href":"https://discord.gg/DmF8zJJuqN","external":true,"icon":{"grid":$G_CHAT}},
-             {"id":"patreon","label":"Patreon","href":"https://www.patreon.com/cw/AHouseDivided","external":true,"icon":{"grid":$G_HEART}}]},
+             {"id":"discord","label":"Discord","href":"https://discord.gg/DmF8zJJuqN","external":true,"icon":{"grid":$G_CHAT}}]},
            {"id":"help:support","title":"Support","links":[
              {"id":"support","label":"Email support","href":"mailto:admin@ahousedividedgame.com","external":true,"icon":{"grid":$G_BOOK}},
              {"id":"privacy","label":"Privacy","href":"/privacy"}]}]}}}

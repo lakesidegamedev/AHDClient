@@ -1,0 +1,13 @@
+# Automatically generated - do not edit!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-get-client-flags"
+description = "Enables the get_client_flags command without any pre-configured scope."
+commands.allow = ["get_client_flags"]
+
+[[permission]]
+identifier = "deny-get-client-flags"
+description = "Denies the get_client_flags command without any pre-configured scope."
+commands.deny = ["get_client_flags"]

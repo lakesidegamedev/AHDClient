@@ -25,6 +25,8 @@ final class NativeNavController: NSObject {
   static let shared = NativeNavController()
 
   static let site = "https://ahousedividedgame.com"
+  static let worldSite = "https://world.ahousedividedgame.com"
+  static let worldHost = "world.ahousedividedgame.com"
   static let sandboxHost = "sandbox.ahousedividedgame.com"
   static let launcher = "tauri://localhost/"
   static let background = UIColor(red: 0x14 / 255, green: 0x14 / 255, blue: 0x1c / 255, alpha: 1)
@@ -33,7 +35,7 @@ final class NativeNavController: NSObject {
   /// that actually attached the dock sends it, so an older app, or a dock that
   /// never attached, keeps the web footer.
   static let statusMarker = "AHDClientNativeStatus/1"
-  static let gameHosts = ["ahousedividedgame.com", "www.ahousedividedgame.com", sandboxHost]
+  static let gameHosts = ["ahousedividedgame.com", "www.ahousedividedgame.com", worldHost, sandboxHost]
   /// Pages the web status footer is not drawn on; the strip follows suit.
   private static let bareGamePaths: Set<String> = ["", "/login", "/register", "/banned"]
 
@@ -274,7 +276,14 @@ final class NativeNavController: NSObject {
       guard UIApplication.shared.applicationState == .active else { return }
       self?.refreshStatus()
     })
+    observers.append(NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.model.sceneActive = false
+    })
+    observers.append(NotificationCenter.default.addObserver(forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.model.reduceTransparency = UIAccessibility.isReduceTransparencyEnabled
+    })
     observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.model.sceneActive = true
       self?.refreshStatus()
       self?.refreshTurnStatusFallback(maxAge: 60)
       if let url = self?.webView?.url, NativeLoadView.isGamePage(url) {
@@ -749,6 +758,8 @@ final class NativeNavController: NSObject {
     case .alerts:
       NativeAlerts.shared.showManager(from: topController())
       return
+    case .worldDivided:
+      if model.worldEnabled, let url = URL(string: Self.worldSite) { webView.load(URLRequest(url: url)) }
     case .launcher:
       if let url = URL(string: Self.launcher) { webView.load(URLRequest(url: url)) }
     case .settings:
@@ -1110,6 +1121,65 @@ final class NativeNavController: NSObject {
     }
   }
 
+  fileprivate func applySettingsV2(_ json: String) {
+    guard json.utf8.count <= 4096,
+          let data = json.data(using: .utf8),
+          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+    let defaults = UserDefaults.standard
+    DispatchQueue.main.async { [weak self] in
+      guard let model = self?.model else { return }
+      if let raw = object["surfaceStyle"] as? String, let style = DockSurfaceStyle(rawValue: raw) {
+        model.surfaceStyle = style
+        defaults.set(style.rawValue, forKey: "ahdSurfaceStyle")
+      }
+      if let raw = object["density"] as? String, let density = DockDensity(rawValue: raw) {
+        model.density = density
+        defaults.set(density.rawValue, forKey: "ahdDensity")
+      }
+      if let value = object["seasonalEffects"] as? Bool {
+        model.seasonalEffects = value
+        defaults.set(value, forKey: "ahdSeasonalEffects")
+      }
+      if let value = object["showTabLabels"] as? Bool {
+        model.showTabLabels = value
+        defaults.set(value, forKey: "ahdShowTabLabels")
+      }
+      if let value = object["showStatusStrip"] as? Bool {
+        model.showStatusStrip = value
+        defaults.set(value, forKey: "ahdShowStatusStrip")
+      }
+      if let raw = object["topBarClockStyle"] as? String, let style = DockClockStyle(rawValue: raw) {
+        model.topBarClockStyle = style
+        defaults.set(style.rawValue, forKey: "ahdTopBarClockStyle")
+      }
+      if let value = object["topBarShowDate"] as? Bool {
+        model.topBarShowDate = value
+        defaults.set(value, forKey: "ahdTopBarShowDate")
+      }
+      if let value = object["topBarShowCharacter"] as? Bool {
+        model.topBarShowCharacter = value
+        defaults.set(value, forKey: "ahdTopBarShowCharacter")
+      }
+      if let value = object["topBarShowSearch"] as? Bool {
+        model.topBarShowSearch = value
+        defaults.set(value, forKey: "ahdTopBarShowSearch")
+      }
+    }
+  }
+
+  fileprivate func applyClientFlags(_ json: String) {
+    guard json.utf8.count <= 8192,
+          let data = json.data(using: .utf8),
+          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let features = object["features"] as? [String: Any] else { return }
+    let world = (features["world"] as? [String: Any])?["enabled"] as? Bool
+    DispatchQueue.main.async { [weak self] in
+      guard let model = self?.model, let world else { return }
+      model.worldEnabled = world
+      UserDefaults.standard.set(world, forKey: "ahdWorldEnabled")
+    }
+  }
+
   fileprivate func scrollActivity() {
     DispatchQueue.main.async { [weak self] in
       self?.model.noteScrollActivity()
@@ -1443,6 +1513,17 @@ private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
       let parts = body.split(separator: ":")
       if allowed, parts.count >= 3 {
         controller?.autoHideChanged(enabled: parts[1] == "1", seconds: Double(parts[2]) ?? 4)
+      }
+    } else if body.hasPrefix("settings-v2:") {
+      let allowed = (url.scheme == "tauri" && url.host == "localhost") ||
+        (url.scheme == "https" && (url.port == nil || url.port == 443) && url.host.map { NativeNavController.gameHosts.contains($0) } == true)
+      if allowed {
+        controller?.applySettingsV2(String(body.dropFirst("settings-v2:".count)))
+      }
+    } else if body.hasPrefix("client-flags:") {
+      let allowed = (url.scheme == "tauri" && url.host == "localhost")
+      if allowed {
+        controller?.applyClientFlags(String(body.dropFirst("client-flags:".count)))
       }
     } else if body == "scroll-activity", let host = url.host, NativeNavController.gameHosts.contains(host) {
       controller?.scrollActivity()

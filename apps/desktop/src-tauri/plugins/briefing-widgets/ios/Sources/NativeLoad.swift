@@ -82,7 +82,7 @@ final class NativeLoadView: NSObject {
   private let retry = UIButton(type: .system)
   private let back = UIButton(type: .system)
   private let screen = UIView()
-  private let indicator = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+  private let indicator = UIView()
   private let orbit = CAShapeLayer()
   private var revealWork: DispatchWorkItem?
   private var failedURL: URL?
@@ -145,20 +145,23 @@ final class NativeLoadView: NSObject {
     stack.spacing = 8
     stack.translatesAutoresizingMaskIntoConstraints = false
     indicator.translatesAutoresizingMaskIntoConstraints = false
-    indicator.layer.cornerRadius = 19
+    indicator.layer.cornerRadius = 18
     indicator.layer.borderWidth = 1
-    indicator.clipsToBounds = true
+    indicator.layer.shadowColor = UIColor.black.cgColor
+    indicator.layer.shadowOpacity = 0.25
+    indicator.layer.shadowRadius = 8
+    indicator.layer.shadowOffset = CGSize(width: 0, height: 3)
     indicator.isUserInteractionEnabled = false
     indicator.isHidden = true
-    indicator.contentView.addSubview(stack)
+    indicator.addSubview(stack)
     host.insertSubview(indicator, aboveSubview: screen)
     NSLayoutConstraint.activate([
       glyph.widthAnchor.constraint(equalToConstant: 24),
       glyph.heightAnchor.constraint(equalToConstant: 24),
-      stack.topAnchor.constraint(equalTo: indicator.contentView.topAnchor, constant: 7),
-      stack.bottomAnchor.constraint(equalTo: indicator.contentView.bottomAnchor, constant: -7),
-      stack.leadingAnchor.constraint(equalTo: indicator.contentView.leadingAnchor, constant: 12),
-      stack.trailingAnchor.constraint(equalTo: indicator.contentView.trailingAnchor, constant: -12),
+      stack.topAnchor.constraint(equalTo: indicator.topAnchor, constant: 7),
+      stack.bottomAnchor.constraint(equalTo: indicator.bottomAnchor, constant: -7),
+      stack.leadingAnchor.constraint(equalTo: indicator.leadingAnchor, constant: 12),
+      stack.trailingAnchor.constraint(equalTo: indicator.trailingAnchor, constant: -12),
       indicator.centerXAnchor.constraint(equalTo: host.centerXAnchor),
       indicator.bottomAnchor.constraint(equalTo: above, constant: -16),
     ])
@@ -185,8 +188,8 @@ final class NativeLoadView: NSObject {
     globe.strokeColor = colors.ui(colors.selected).cgColor
     orbit.fillColor = colors.ui(colors.foreground).cgColor
     label.textColor = colors.ui(colors.foreground)
-    indicator.contentView.backgroundColor = colors.ui(colors.card).withAlphaComponent(0.55)
-    indicator.layer.borderColor = colors.ui(colors.border).withAlphaComponent(0.65).cgColor
+    indicator.backgroundColor = DockDesign.elevatedUIColor(from: colors)
+    indicator.layer.borderColor = colors.ui(colors.border).withAlphaComponent(0.9).cgColor
     indicator.overrideUserInterfaceStyle = colors.appearance
     screen.backgroundColor = colors.ui(colors.page)
     title.textColor = colors.ui(colors.foreground)

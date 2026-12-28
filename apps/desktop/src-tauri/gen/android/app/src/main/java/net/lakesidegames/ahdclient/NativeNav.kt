@@ -35,7 +35,9 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
 
   companion object {
     private const val LAUNCHER = "http://tauri.localhost/"
-    private const val SITE_HOSTS = "ahousedividedgame.com|www.ahousedividedgame.com|sandbox.ahousedividedgame.com"
+    private const val SITE_HOSTS = "ahousedividedgame.com|www.ahousedividedgame.com|world.ahousedividedgame.com|sandbox.ahousedividedgame.com"
+    private const val WORLD_HOST = "world.ahousedividedgame.com"
+    private const val WORLD_ORIGIN = "https://world.ahousedividedgame.com"
     private const val SANDBOX_HOST = "sandbox.ahousedividedgame.com"
 
     /** What the preview shows behind the dock in place of a game page: plain, dark and labelled. */
@@ -868,10 +870,14 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
 
   // ---- pages -----------------------------------------------------------------
 
-  /** The sandbox keeps its own pages while the player is in it. */
+  /** World Divided and sandbox keep their own origins while the player is in them. */
   private fun siteOrigin(): String {
     val host = webView.url?.let { Uri.parse(it).host }
-    return if (host == SANDBOX_HOST) "https://$host" else BriefingWidgets.ORIGIN
+    return when (host) {
+      WORLD_HOST -> WORLD_ORIGIN
+      SANDBOX_HOST -> "https://$host"
+      else -> BriefingWidgets.ORIGIN
+    }
   }
 
   /** The tab the page on screen belongs to, in the model now showing. */

@@ -201,12 +201,29 @@ enum NativeAskMarkdown {
 
   /// Desktop fmtCell: thousands separators for long integers and an arrow for
   /// signed percentages.
+  private static let integerFormatter: NumberFormatter = {
+    let formatter = NumberFormatter()
+    formatter.numberStyle = .decimal
+    return formatter
+  }()
+
+  private static func decimalFormatter(fractionDigits: Int) -> NumberFormatter {
+    let formatter = NumberFormatter()
+    formatter.numberStyle = .decimal
+    formatter.maximumFractionDigits = fractionDigits
+    return formatter
+  }
+
+  private static let chartFormatters: [Int: NumberFormatter] = [
+    0: decimalFormatter(fractionDigits: 0),
+    1: decimalFormatter(fractionDigits: 1),
+    2: decimalFormatter(fractionDigits: 2),
+  ]
+
   static func formatCell(_ cell: String) -> String {
     let text = cell.trimmingCharacters(in: .whitespaces)
     if text.range(of: "^[+-]?\\d{7,}$", options: .regularExpression) != nil, let value = Int(text) {
-      let formatter = NumberFormatter()
-      formatter.numberStyle = .decimal
-      return formatter.string(from: NSNumber(value: value)) ?? text
+      return Self.integerFormatter.string(from: NSNumber(value: value)) ?? text
     }
     if text.range(of: "^[+-]\\d[\\d.,]*%", options: .regularExpression) != nil {
       return (text.hasPrefix("+") ? "▲ " : "▼ ") + text.dropFirst()
@@ -308,10 +325,8 @@ enum NativeAskMarkdown {
   }
 
   static func number(_ value: Double) -> String {
-    let formatter = NumberFormatter()
-    formatter.numberStyle = .decimal
-    formatter.maximumFractionDigits = abs(value) >= 100 ? 0 : (abs(value) >= 10 ? 1 : 2)
-    return formatter.string(from: NSNumber(value: value)) ?? String(value)
+    let digits = abs(value) >= 100 ? 0 : (abs(value) >= 10 ? 1 : 2)
+    return Self.chartFormatters[digits]?.string(from: NSNumber(value: value)) ?? String(value)
   }
 }
 
