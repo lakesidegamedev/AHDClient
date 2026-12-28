@@ -56,6 +56,38 @@ final class DockMotion: ObservableObject {
 
 final class DockModel: ObservableObject {
   @Published var palette = DockPalette.standard
+  @Published var surfaceStyle: DockSurfaceStyle = {
+    DockSurfaceStyle(rawValue: UserDefaults.standard.string(forKey: "ahdSurfaceStyle") ?? "") ?? .solid
+  }()
+  @Published var density: DockDensity = {
+    DockDensity(rawValue: UserDefaults.standard.string(forKey: "ahdDensity") ?? "") ?? .comfortable
+  }()
+  @Published var seasonalEffects: Bool = {
+    UserDefaults.standard.object(forKey: "ahdSeasonalEffects") as? Bool ?? true
+  }()
+  @Published var showTabLabels: Bool = {
+    UserDefaults.standard.object(forKey: "ahdShowTabLabels") as? Bool ?? true
+  }()
+  @Published var showStatusStrip: Bool = {
+    UserDefaults.standard.object(forKey: "ahdShowStatusStrip") as? Bool ?? true
+  }() { didSet { stripMayHaveChanged() } }
+  @Published var topBarClockStyle: DockClockStyle = {
+    DockClockStyle(rawValue: UserDefaults.standard.string(forKey: "ahdTopBarClockStyle") ?? "") ?? .chip
+  }()
+  @Published var topBarShowDate: Bool = {
+    UserDefaults.standard.object(forKey: "ahdTopBarShowDate") as? Bool ?? true
+  }()
+  @Published var topBarShowCharacter: Bool = {
+    UserDefaults.standard.object(forKey: "ahdTopBarShowCharacter") as? Bool ?? true
+  }()
+  @Published var topBarShowSearch: Bool = {
+    UserDefaults.standard.object(forKey: "ahdTopBarShowSearch") as? Bool ?? true
+  }()
+  @Published var worldEnabled: Bool = {
+    UserDefaults.standard.bool(forKey: "ahdWorldEnabled")
+  }() { didSet { applyCustomTabs() } }
+  @Published var reduceTransparency = UIAccessibility.isReduceTransparencyEnabled
+  @Published var sceneActive = true
   @Published var menuLocale = "en"
   var menuGerman: Bool { menuLocale == "de" }
   @Published private(set) var layout: DockLayout?
@@ -213,7 +245,16 @@ final class DockModel: ObservableObject {
   }
 
   func measured(_ heights: [String: CGFloat]) {
-    if heights != natural { natural = heights }
+    var next = natural
+    var changed = false
+    for (key, value) in heights where value > 1 {
+      let existing = next[key] ?? 0
+      if abs(existing - value) > 0.5 {
+        next[key] = value
+        changed = true
+      }
+    }
+    if changed { natural = next }
   }
 
   func setCap(_ value: CGFloat) { capHeight = value }
