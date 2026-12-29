@@ -56,6 +56,12 @@ final class DockMotion: ObservableObject {
 
 final class DockModel: ObservableObject {
   @Published var palette = DockPalette.standard
+  /// "game" follows the page's own theme, "dark" and "light" pin the bars.
+  var themeMode = UserDefaults.standard.string(forKey: "ahdThemeMode") ?? "game"
+  /// Which status strip figures show: funds, actions, cash. Never empty.
+  @Published var pinnedMetrics: Set<String> = {
+    Set(UserDefaults.standard.stringArray(forKey: "ahdPinnedMetrics") ?? ["funds", "actions", "cash"])
+  }()
   @Published var surfaceStyle: DockSurfaceStyle = {
     DockSurfaceStyle(rawValue: UserDefaults.standard.string(forKey: "ahdSurfaceStyle") ?? "") ?? .solid
   }()

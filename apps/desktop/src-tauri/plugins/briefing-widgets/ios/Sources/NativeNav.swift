@@ -928,11 +928,21 @@ final class NativeNavController: NSObject {
     applyPalette(palette)
   }
 
+  /// The page's own theme; the bars may be pinned to another one in Settings.
+  private var pagePalette = DockPalette.standard
+
+  private func applyBarPalette() {
+    let bars = DockPalette.bars(over: pagePalette, themeMode: model.themeMode)
+    guard bars != model.palette else { return }
+    model.palette = bars
+    hosting?.overrideUserInterfaceStyle = bars.appearance
+    topHosting?.overrideUserInterfaceStyle = bars.appearance
+  }
+
   private func applyPalette(_ next: DockPalette) {
-    guard next != model.palette else { return }
-    model.palette = next
-    hosting?.overrideUserInterfaceStyle = next.appearance
-    topHosting?.overrideUserInterfaceStyle = next.appearance
+    guard next != pagePalette else { return }
+    pagePalette = next
+    applyBarPalette()
     host?.overrideUserInterfaceStyle = next.appearance
     if let webView {
       webView.overrideUserInterfaceStyle = next.appearance
@@ -977,7 +987,7 @@ final class NativeNavController: NSObject {
     guard Self.isOurPage(url), let url else { return }
     model.setModalOpen(false)
     let isGame = url.scheme == "https"
-    if !isGame { applyPalette(.standard) }
+    if !isGame { applyPalette(.bars(over: .standard, themeMode: model.themeMode)) }
     let path = DockTabs.path(url)
     setTopBarVisible(isGame && !Self.bareGamePaths.contains(path))
     let inbox = isGame && path == "/notifications"
@@ -1163,6 +1173,18 @@ final class NativeNavController: NSObject {
       if let raw = object["surfaceStyle"] as? String, let style = DockSurfaceStyle(rawValue: raw) {
         model.surfaceStyle = style
         defaults.set(style.rawValue, forKey: "ahdSurfaceStyle")
+      }
+      if let mode = object["themeMode"] as? String, ["game", "dark", "light"].contains(mode) {
+        model.themeMode = mode
+        defaults.set(mode, forKey: "ahdThemeMode")
+        self?.applyBarPalette()
+      }
+      if let list = object["pinnedMetrics"] as? [String] {
+        let picked = Set(list).intersection(["funds", "actions", "cash"])
+        if !picked.isEmpty {
+          model.pinnedMetrics = picked
+          defaults.set(picked.sorted(), forKey: "ahdPinnedMetrics")
+        }
       }
       if let raw = object["density"] as? String, let density = DockDensity(rawValue: raw) {
         model.density = density

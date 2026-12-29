@@ -11,6 +11,10 @@
 - Completed removal of all in-app purchase surfaces and leftovers across every platform.
 - Dedicated iOS performance pass: eliminated duplicate hidden view-tree measuring, replaced heavy GPU blur/glass passes, paused idle `TimelineView` loops when hidden or backgrounded, cached date/number formatters, and wired dynamic server flag & Settings v2 updates.
 - Fixed on desktop before release: the globe can be dragged, the mode tabs and globe labels no longer overlap, all eight eras fit on screen, and small windows are centered.
+- On Android, More now has the World Divided row, and the bars follow every new Settings choice: style, theme, spacing, labels, status strip, clock, date, character and search.
+- Android keeps your auto-hide choice after the update instead of going back to the old one.
+- On Android, the character switcher stays in the top bar after you customize the bottom bar.
+- Pinned numbers and Theme now change the phone bars. The pinned numbers are funds, actions and personal cash, the ones the status strip shows.
 - The new Settings options and World Divided text are translated into German, Spanish, French, Italian and Portuguese.
 
 ### Developer notes

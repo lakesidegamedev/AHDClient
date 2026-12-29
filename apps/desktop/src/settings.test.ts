@@ -69,7 +69,7 @@ describe("client preferences", () => {
         topBarClockStyle: "ring",
         showTabLabels: false,
         showStatusStrip: false,
-        pinnedMetrics: ["turn", "actions", "bad-metric", "turn"],
+        pinnedMetrics: ["turn", "actions", "bad-metric", "income", "cash"],
       }),
     );
     const loaded = readSettings();
@@ -81,7 +81,7 @@ describe("client preferences", () => {
     expect(loaded.topBarClockStyle).toBe("ring");
     expect(loaded.showTabLabels).toBe(false);
     expect(loaded.showStatusStrip).toBe(false);
-    expect(loaded.pinnedMetrics).toEqual(["turn", "actions"]);
+    expect(loaded.pinnedMetrics).toEqual(["actions", "cash"]);
   });
 
   it("rejects invalid v2 enum values", () => {

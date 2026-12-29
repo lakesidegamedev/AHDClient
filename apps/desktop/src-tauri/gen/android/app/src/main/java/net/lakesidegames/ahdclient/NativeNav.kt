@@ -36,6 +36,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   companion object {
     private const val LAUNCHER = "http://tauri.localhost/"
     private const val SITE_HOSTS = "ahousedividedgame.com|www.ahousedividedgame.com|world.ahousedividedgame.com|sandbox.ahousedividedgame.com"
+    private const val FLAGS_GAP_MS = 15 * 60_000L
     private const val WORLD_HOST = "world.ahousedividedgame.com"
     private const val WORLD_ORIGIN = "https://world.ahousedividedgame.com"
     private const val SANDBOX_HOST = "sandbox.ahousedividedgame.com"
@@ -129,7 +130,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     private const val AUTO_HIDE_BRIDGE =
       "(function(){if(window.__ahdAutoHideBridge)return;" +
         "if(location.hostname!=='tauri.localhost'&&location.protocol!=='tauri:')return;" +
-        "window.__ahdAutoHideBridge=1;function sync(){try{var raw=localStorage.getItem('ahdclient.settings.v1');" +
+        "window.__ahdAutoHideBridge=1;function sync(){try{var raw=localStorage.getItem('ahdclient.settings.v2')||localStorage.getItem('ahdclient.settings.v1');" +
         "var s=raw?JSON.parse(raw):null;var enabled=!!(s&&s.autoHideBars===true);" +
         "var delay=s&&Number(s.autoHideDelaySeconds);if(!isFinite(delay)||delay<1)delay=4;if(delay>60)delay=60;" +
         "if(window.ahdDock&&window.ahdDock.postMessage)window.ahdDock.postMessage('auto-hide:'+(enabled?'1':'0')+':'+Math.round(delay));" +
@@ -156,8 +157,12 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     fun sectionOf(path: String?): String? = path?.trim('/')?.substringBefore('/')?.takeIf { it.isNotEmpty() }
   }
 
-  private var palette = DockPalette.DEFAULT
-  var dock = NativeDock(activity, this)
+  private val prefs = DockPrefs(activity)
+  private var settings = prefs.nativeSettings
+  /** The page's own theme. The bars may be pinned to another one: see [barPalette]. */
+  private var palette = settings.palette(DockPalette.DEFAULT)
+  private val barPalette: DockPalette get() = settings.palette(palette)
+  var dock = NativeDock(activity, this, barPalette, settings)
     private set
   private val topBarListener = object : NativeTopBar.Listener {
     override fun onSearch() = this@NativeNav.onSearch()
@@ -169,11 +174,10 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     }
     override fun onSwitchProfile() = openProfileSwitcher()
   }
-  var topBar = NativeTopBar(activity, topBarListener, palette)
+  var topBar = NativeTopBar(activity, topBarListener, barPalette, settings)
     private set
   private val handler = Handler(Looper.getMainLooper())
   private var lastGameUrl: String? = null
-  private val prefs = DockPrefs(activity)
   private var customOrder: List<String>? = prefs.customOrder()
   private var customizeSheet: DockCustomizeSheet? = null
   private var profileDialog: android.app.AlertDialog? = null
@@ -339,6 +343,11 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   /** On the sandbox site: its pages are not the live account's, so the dock shows the fallback tabs. */
   private var sandbox = false
 
+  /** On World Divided: More offers the way back to the main game instead of the way in. */
+  private var onWorld = false
+  private var worldEnabled = prefs.worldEnabled
+  private var flagsFetchedAt = 0L
+
   /** The game's models (without the app section) for this account, by [DockKey.sub]. */
   private val models = HashMap<String, DockModel>()
   private var statusNow: DockStatus? = null
@@ -486,6 +495,12 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
           handler.post { CompanionSafety.run("dock auto hide setting") { configureAutoHide(parsed.first, parsed.second) } }
         }
       }
+      if ((fromGame || fromLauncher) && data.startsWith(NativeSettings.MESSAGE)) {
+        handler.post { CompanionSafety.run("dock settings") { configureSettings(data.removePrefix(NativeSettings.MESSAGE)) } }
+      }
+      if (fromLauncher && data.startsWith(ClientFlags.MESSAGE)) {
+        handler.post { CompanionSafety.run("dock client flags") { applyWorldFlag(data.removePrefix(ClientFlags.MESSAGE)) } }
+      }
     }
     if (supportsScripts) {
       WebViewCompat.addDocumentStartJavaScript(webView, TURN_BRIDGE, gameOrigins)
@@ -514,6 +529,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
       CompanionSafety.run("dock foreground refresh") {
         requestRefresh(force = true)
         refreshTurnStatusFallback(maxAgeMs = STATUS_GAP_MS)
+        refreshClientFlags()
       }
     }
     handler.postDelayed(fetch, STATUS_INTERVAL_MS)
@@ -582,11 +598,11 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     oldTop.pause()
     content.removeView(oldTop)
     // Add top bar before dock so expanded dock sheets always draw over it.
-    topBar = NativeTopBar(activity, topBarListener, palette)
+    topBar = NativeTopBar(activity, topBarListener, barPalette, settings)
     topBar.visibility = if (topBarVisible) View.VISIBLE else View.GONE
     content.addView(topBar, FrameLayout.LayoutParams(
       ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
-    dock = NativeDock(activity, this, palette)
+    dock = NativeDock(activity, this, barPalette, settings)
     content.addView(dock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
       ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM))
     dock.resume()
@@ -742,6 +758,8 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
         link.app == AppAction.UPDATE -> AppUpdate.available(activity)?.let { AppUpdate.installOrOpen(activity, it) }
         link.app == AppAction.ASK -> net.lakesidegames.briefing.NativeAskController.present()
         link.app == AppAction.LAUNCHER -> { webView.loadUrl(LAUNCHER) }
+        link.app == AppAction.WORLD_DIVIDED -> openGame("$WORLD_ORIGIN/")
+        link.app == AppAction.GAME -> openGame("${BriefingWidgets.ORIGIN}/")
         link.app == AppAction.SETTINGS -> { webView.loadUrl("$LAUNCHER?screen=settings") }
         link.app == AppAction.CUSTOMIZE -> openCustomize()
         link.app == AppAction.SHARE -> shareCurrentPage()
@@ -811,7 +829,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val origin = siteOrigin()
     val account = identity
     searchSheet?.dismiss()
-    searchSheet = DockSearchSheet(activity, origin, palette, searchReturn.take(SystemClock.elapsedRealtime()),
+    searchSheet = DockSearchSheet(activity, origin, barPalette, searchReturn.take(SystemClock.elapsedRealtime()),
       recentPages = recentPages.toList(),
       remember = { term ->
         if (accountLive() && account == identity && siteOrigin() == origin) {
@@ -903,27 +921,30 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     val now = pageOf(url) ?: return
     dock.setHistoryState(webView.canGoBack(), webView.canGoForward())
     if (now != Page.SITE) {
-      applyPalette(DockPalette.DEFAULT)
+      applyPalette(settings.palette(DockPalette.DEFAULT))
       setModalHidden(false)
     }
     val uri = if (now == Page.SITE) Uri.parse(url) else null
     val path = uri?.path
     if (now == Page.SITE) lastGameUrl = url
     val nextSandbox = uri?.host == SANDBOX_HOST
+    val nextOnWorld = uri?.host == WORLD_HOST
     val nextAuth = now == Page.SITE && DockRouting.isAuthPath(path)
     val nextCountry = if (now == Page.SITE && !nextAuth) DockRouting.countryOf(path) else null
     val authChanged = nextAuth != authPage
     val sandboxChanged = nextSandbox != sandbox
+    val worldChanged = nextOnWorld != onWorld
     val countryChanged = nextCountry != country
     if (sandboxChanged || nextAuth && authChanged) forgetSearch()
     authPage = nextAuth
     sandbox = nextSandbox
+    onWorld = nextOnWorld
     country = nextCountry
     // Signing in or out: the previous account's tabs are gone at once, and so is what was saved for it.
     if (authChanged && nextAuth) dropAccountModels()
     val tab = tabFor(now, path)
     val inbox = now == Page.SITE && path?.trimEnd('/') == "/notifications"
-    val moved = now != page || tab != tabId || inbox != onInbox || authChanged || sandboxChanged || countryChanged
+    val moved = now != page || tab != tabId || inbox != onInbox || authChanged || sandboxChanged || worldChanged || countryChanged
     val showTopBar = now == Page.SITE && !nextAuth && path?.trimEnd('/') != "/banned"
     setTopBarVisible(showTopBar)
     if (now == Page.SITE && !nextAuth) {
@@ -938,7 +959,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     page = now
     onInbox = inbox
     if (now == Page.SITE) section = sectionOf(path)
-    if (authChanged || sandboxChanged || countryChanged) {
+    if (authChanged || sandboxChanged || worldChanged || countryChanged) {
       // A different set of tabs may apply (fallback on sign-in pages and the sandbox, another country's Nation).
       applyModel()
     }
@@ -1066,7 +1087,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     if (previewing) return
     val base = currentBaseModel()
     val next = if (base.fromGame && customOrder != null) {
-      DockModel(DockCustomize.visibleTabs(base.tabs, customOrder), base.sheets, base.fromGame)
+      DockModel(DockCustomize.visibleTabs(base.tabs, customOrder), base.sheets, base.fromGame, base.profiles)
     } else base
     appliedModel = next
     dock.setModel(next)
@@ -1188,7 +1209,50 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
   private fun currentBaseModel(): DockModel {
     val live = accountLive()
     val update = AppUpdate.available(activity)?.versionName
-    return (if (live) gameModelNow() else null)?.withApp(live, update) ?: DockModel.fallback(live, update)
+    val other = if (onWorld) AppAction.GAME else if (worldEnabled) AppAction.WORLD_DIVIDED else null
+    return (if (live) gameModelNow() else null)?.withApp(live, update, other) ?: DockModel.fallback(live, update, other)
+  }
+
+  /** The bars read their settings once when built, so a real change builds them again. */
+  private fun configureSettings(raw: String) {
+    val next = NativeSettings.parse(raw) ?: return
+    if (next == settings) return
+    settings = next
+    prefs.setNativeSettings(raw)
+    rebuildDock()
+  }
+
+  private fun applyWorldFlag(raw: String) {
+    val enabled = ClientFlags.worldEnabled(raw) ?: return
+    if (enabled == worldEnabled) return
+    worldEnabled = enabled
+    prefs.worldEnabled = enabled
+    applyModel()
+  }
+
+  /** The launcher passes the flags on too, but a player can go straight into the game without it. */
+  private fun refreshClientFlags() {
+    val now = SystemClock.elapsedRealtime()
+    if (flagsFetchedAt > 0L && now - flagsFetchedAt < FLAGS_GAP_MS) return
+    flagsFetchedAt = now
+    Thread {
+      val body = fetchText("client flags fetch", "${BriefingWidgets.ORIGIN}/api/client-flags") ?: return@Thread
+      handler.post { CompanionSafety.run("client flags apply") { applyWorldFlag(body) } }
+    }.start()
+  }
+
+  /** A small public JSON reply from the game, or null. Worker threads only. */
+  private fun fetchText(label: String, target: String): String? = CompanionSafety.get(label, null as String?) {
+    val conn = java.net.URL(target).openConnection() as java.net.HttpURLConnection
+    try {
+      conn.connectTimeout = 8000
+      conn.readTimeout = 8000
+      conn.instanceFollowRedirects = false
+      if (conn.responseCode != 200) return@get null
+      conn.inputStream.bufferedReader().use { it.readText().take(8192) }
+    } finally {
+      conn.disconnect()
+    }
   }
 
   private fun updatePageTitle(raw: String) {
@@ -1224,18 +1288,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     turnStatusFetchedAt = now
     val target = "${siteOrigin()}/api/game/turn/status"
     Thread {
-      val body = CompanionSafety.get("turn status fetch", null as String?) {
-        val conn = java.net.URL(target).openConnection() as java.net.HttpURLConnection
-        try {
-          conn.connectTimeout = 8000
-          conn.readTimeout = 8000
-          conn.instanceFollowRedirects = false
-          if (conn.responseCode != 200) return@get null
-          conn.inputStream.bufferedReader().use { it.readText().take(8192) }
-        } finally {
-          conn.disconnect()
-        }
-      } ?: return@Thread
+      val body = fetchText("turn status fetch", target) ?: return@Thread
       handler.post { CompanionSafety.run("turn status apply") { updateTurnStatus(body) } }
     }.start()
   }
@@ -1339,7 +1392,7 @@ class NativeNav(private val activity: MainActivity, private val webView: WebView
     cancelAutoHide()
     customizeSheet = DockCustomizeSheet(
       activity = activity,
-      palette = palette,
+      palette = barPalette,
       baseTabs = base.tabs,
       startOrder = start,
       inboxUnread = statusNow?.notifications ?: inboxNow?.first ?: 0,

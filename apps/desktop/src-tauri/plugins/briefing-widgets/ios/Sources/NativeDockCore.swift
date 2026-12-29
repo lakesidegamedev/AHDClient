@@ -8,6 +8,15 @@ import Foundation
 /// The game sends ten opaque sRGB colors with a light/dark flag.
 struct DockPalette: Equatable {
   static let standard = DockPalette("theme-v1:D14141c1d1d2a2a2a3de8e8ee8f8f9d4f46e5ffffffa5b4fc22c55eef4c4d")!
+  static let standardLight = DockPalette("theme-v1:Lf8fafcffffffe2e8f00f172a4755695b4bdbffffff5b4bdb15803db91c1c")!
+
+  /// The colors the bars use over a page whose own theme is `page`, for the Theme setting.
+  static func bars(over page: DockPalette, themeMode: String) -> DockPalette {
+    if themeMode == "light" && !page.light { return .standardLight }
+    if themeMode == "dark" && page.light { return .standard }
+    return page
+  }
+
   let light: Bool
   let page, card, border, foreground, secondary, primary, onPrimary, selected, gain, loss: UInt32
 

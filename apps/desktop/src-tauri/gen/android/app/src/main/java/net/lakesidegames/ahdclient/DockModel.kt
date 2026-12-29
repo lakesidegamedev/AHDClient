@@ -58,7 +58,7 @@ data class DockPalette(
 }
 
 /** Things only the app can do, so only app-built menu rows carry one. */
-enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE, SHARE, CHECK_UPDATE, WORLD_DIVIDED }
+enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE, SHARE, CHECK_UPDATE, WORLD_DIVIDED, GAME }
 
 data class DockLink(
   val id: String,
@@ -143,13 +143,13 @@ class DockModel(
    * Portfolio, Wallet, Settings) live in the web header, so More keeps only
    * app-exclusive actions plus the game navigation sections.
    */
-  fun withApp(signedIn: Boolean, update: String? = null): DockModel {
+  fun withApp(signedIn: Boolean, update: String? = null, otherWorld: AppAction? = null): DockModel {
     val existing = sheets["more"]
     val game = existing?.sections.orEmpty().mapNotNull { section ->
       val links = section.links.filter { !signedIn || it.id !in TOP_BAR_LINK_IDS }
       if (links.isEmpty()) null else if (links.size == section.links.size) section else DockSection(section.id, section.title, links)
     }
-    val sections = listOf(appSection(signedIn, update, fromGame)) + game
+    val sections = listOf(appSection(signedIn, update, fromGame, otherWorld)) + game
     val merged = sheets + ("more" to DockSheet(existing?.title ?: Texts.s(R.string.dock_more), sections))
     return DockModel(tabs, merged, fromGame, profiles)
   }
@@ -335,8 +335,11 @@ class DockModel(
 
     private fun grid(vararg rows: String) = PixelIcon(rows.toList())
 
-    fun appSection(signedIn: Boolean, update: String? = null, fromGame: Boolean = false): DockSection {
+    /** [otherWorld] is the game the player can switch to from here, or null when only one is offered. */
+    fun appSection(signedIn: Boolean, update: String? = null, fromGame: Boolean = false, otherWorld: AppAction? = null): DockSection {
       val links = ArrayList<DockLink>()
+      if (otherWorld == AppAction.WORLD_DIVIDED) links.add(DockLink("app-world-divided", "World Divided", null, WORLD_DIVIDED_ICON, AppAction.WORLD_DIVIDED))
+      if (otherWorld == AppAction.GAME) links.add(DockLink("app-main-game", "A House Divided", null, GAME_ICON, AppAction.GAME))
       if (fromGame) links.add(DockLink("app-briefing", Texts.s(R.string.dock_briefing), null, BRIEFING_ICON, AppAction.BRIEFING))
       if (fromGame) links.add(DockLink("app-ask", Texts.s(R.string.dock_ask), null, ASK_ICON, AppAction.ASK))
       if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_phone_alerts), null, ALERTS_ICON, AppAction.ALERTS))
@@ -354,14 +357,14 @@ class DockModel(
      * Signed out, offline, or a game that predates the endpoint: Game, Briefing,
      * Ask and More, so the player is never stuck. More holds the app section only.
      */
-    fun fallback(signedIn: Boolean, update: String? = null): DockModel {
+    fun fallback(signedIn: Boolean, update: String? = null, otherWorld: AppAction? = null): DockModel {
       val tabs = listOf(
         DockTab("app-game", Texts.s(R.string.dock_game), GAME_ICON, href = "/", activePrefixes = listOf("/")),
         DockTab("app-briefing", Texts.s(R.string.dock_briefing), BRIEFING_ICON, app = AppAction.BRIEFING),
         DockTab("app-ask", Texts.s(R.string.dock_ask), ASK_ICON, app = AppAction.ASK),
         DockTab("app-more", Texts.s(R.string.dock_more), MORE_ICON, sheet = "more"),
       )
-      return DockModel(tabs, emptyMap(), fromGame = false).withApp(signedIn, update)
+      return DockModel(tabs, emptyMap(), fromGame = false).withApp(signedIn, update, otherWorld)
     }
 
     /**

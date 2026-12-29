@@ -52,10 +52,9 @@ function Toggle({ title, detail, checked, onChange }: { title: string; detail: s
 }
 
 const METRIC_LABELS: Record<StatusMetricKey, TranslationKey> = {
-  turn: "settings.metricTurn",
   funds: "settings.metricFunds",
   actions: "settings.metricActions",
-  income: "settings.metricIncome",
+  cash: "settings.metricCash",
 };
 
 /**

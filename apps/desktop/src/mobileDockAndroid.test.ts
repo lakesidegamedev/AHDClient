@@ -41,7 +41,7 @@ describe("Android mobile dock (2.10.0)", () => {
   it("replaces the stock Material tab bar with the custom dock", () => {
     expect(nav).not.toContain("BottomNavigationView");
     expect(dock).not.toContain("BottomNavigationView");
-    expect(nav).toContain("var dock = NativeDock(activity, this)");
+    expect(nav).toContain("var dock = NativeDock(activity, this, barPalette, settings)");
   });
 
   it("marks only the mobile WebView with the native status user agent, once the dock is on screen, then reloads the page once", () => {
@@ -62,6 +62,14 @@ describe("Android mobile dock (2.10.0)", () => {
     }
   });
 
+  it("obeys the 2.15 Settings and offers World Divided", () => {
+    // Settings moved to the v2 key; the old one must not put auto-hide back.
+    expect(nav).toContain("localStorage.getItem('ahdclient.settings.v2')||localStorage.getItem('ahdclient.settings.v1')");
+    expect(nav).toContain("data.startsWith(NativeSettings.MESSAGE)");
+    expect(nav).toContain('link.app == AppAction.WORLD_DIVIDED -> openGame("$WORLD_ORIGIN/")');
+    expect(nav).toContain("base.sheets, base.fromGame, base.profiles)");
+  });
+
   it("draws the game's own tabs from /api/mobile-dock and falls back to Game, Briefing, Ask, More", () => {
     expect(store).toContain("/api/mobile-dock");
     expect(model).toContain("if (raw == null || raw.optInt(\"version\", -1) != 1) return null");
@@ -72,7 +80,7 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(string("dock_game")).toBe("Game");
     expect(string("dock_more")).toBe("More");
     expect(nav).toContain("DockPalette.parse(message.data)");
-    expect(nav).toContain("applyPalette(DockPalette.DEFAULT)");
+    expect(nav).toContain("applyPalette(settings.palette(DockPalette.DEFAULT))");
     expect(dock).toContain("badge.setTextColor(palette.onPrimary)");
     expect(dock).toContain("if (value) palette.selected else palette.muted");
     expect(dock).toContain("menu.forDisplay()");
@@ -105,7 +113,7 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(store).toContain("status == 401 || status == 403");
     expect(store).toContain("Outcome.FAILED");
     expect(nav).toContain("DockModelStore.refresh(context, key)");
-    expect(nav).toContain("DockModel.fallback(live, update)");
+    expect(nav).toContain("DockModel.fallback(live, update, other)");
   });
 
   it("refreshes status on foreground, tab return, finished turns and a timer that never beats a minute", () => {
@@ -240,7 +248,7 @@ describe("Android mobile dock (2.10.0)", () => {
   it("draws the native Material 3 top bar with title, date, turn ring, search, bell and winter effects", () => {
     const topbar = android("NativeTopBar.kt");
     const model = android("DockTopBar.kt");
-    expect(nav).toContain("NativeTopBar(activity, topBarListener, palette)");
+    expect(nav).toContain("NativeTopBar(activity, topBarListener, barPalette, settings)");
     expect(nav).toContain("var topBar = NativeTopBar");
     expect(topbar).toContain("DockM3.topBarTop(palette)");
     expect(topbar).toContain("DockM3.topBarBottom(palette)");

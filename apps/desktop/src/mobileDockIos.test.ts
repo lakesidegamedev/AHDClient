@@ -24,7 +24,7 @@ describe("iOS dock source contract", () => {
     expect(nav).toContain("let palette = DockPalette(body)");
     expect(nav).toContain("webView.overrideUserInterfaceStyle = next.appearance");
     expect(nav).toContain("NativeLauncherAppearance.apply(to: webView)");
-    expect(nav).toContain("if !isGame { applyPalette(.standard) }");
+    expect(nav).toContain("if !isGame { applyPalette(.bars(over: .standard, themeMode: model.themeMode)) }");
     expect(nav).toContain("var page = NativeDockPreview.standInPage");
     expect(view).toContain("SleekSurfaceModifier");
     expect(view).not.toContain(".glassEffect(.regular");

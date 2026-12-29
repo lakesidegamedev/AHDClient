@@ -64,7 +64,12 @@ import kotlin.math.roundToInt
  * shows and does; the dock only draws, animates and reports taps through
  * [Listener].
  */
-class NativeDock(context: Context, private val listener: Listener, private val palette: DockPalette = DockPalette.DEFAULT) : FrameLayout(context) {
+class NativeDock(
+  context: Context,
+  private val listener: Listener,
+  private val palette: DockPalette = DockPalette.DEFAULT,
+  private val settings: NativeSettings = NativeSettings(),
+) : FrameLayout(context) {
   interface Listener {
     /** A page or app tab was tapped (menu tabs open their sheet here instead). [again] is true when it was already selected. */
     fun onTab(tab: DockTab, again: Boolean)
@@ -105,6 +110,10 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   private val density = resources.displayMetrics.density
   private fun dp(value: Float) = (value * density + 0.5f).toInt()
   private fun dp(value: Int) = dp(value.toFloat())
+  /** Room above and below a tab's icon and label; icon-only tabs stay centered and tall enough to tap. */
+  private val tabPad = dp(if (!settings.showTabLabels) 10 else if (settings.compact) 4 else 6)
+  private val tabHeight = dp(if (settings.compact || !settings.showTabLabels) 48 else TAB_HEIGHT_DP)
+  private val stripHeight = dp(if (settings.compact) 44 else STRIP_HEIGHT_DP)
 
   private val handler = Handler(Looper.getMainLooper())
   private val scrim = View(context)
@@ -281,7 +290,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     panel.animate().cancel()
     importantForAccessibility = if (hidden) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
       else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-    val targetY = if (hidden) (panel.height.coerceAtLeast(dp(TAB_HEIGHT_DP)) + dp(48)).toFloat() else 0f
+    val targetY = if (hidden) (panel.height.coerceAtLeast(tabHeight) + dp(48)).toFloat() else 0f
     val targetAlpha = if (hidden) 0f else 1f
     if (animate && !reducedMotion()) {
       panel.animate().translationY(targetY).alpha(targetAlpha).setDuration(220).start()
@@ -317,7 +326,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     status = next
     strip.bind(next, previous != null && !reducedMotion())
     tabRow.setActionWarning(next?.actionCapWarning == true)
-    if (menuId == null || compact) bindSheet(animate = menuId == null && previous != null && !reducedMotion())
+    if (menuId == null || statusInMenu) bindSheet(animate = menuId == null && previous != null && !reducedMotion())
     applyStripVisibility()
     updateTickText()
   }
@@ -371,7 +380,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
   private fun openSheet(menu: String?, animate: Boolean) {
     val tab = model.tab(menu)
     if (menu != null && (tab?.sheet == null || model.sheets[tab.sheet] == null)) return
-    if (menu == null && !(strip.visibility == View.VISIBLE && status?.hasStrip == true)) return
+    if (menu == null && !statusAvailable) return
     val switching = targetExpanded && menuId != menu
     menuId = menu
     bindSheet(animate = false)
@@ -404,17 +413,23 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     val tab = model.tab(id)
     val menu = tab?.sheet?.let { model.sheets[it] }
     if (id != null && menu != null) {
-      sheet.bindMenu(menu, tab.label, inboxUnread, if (compact) status else null)
+      sheet.bindMenu(menu, tab.label, inboxUnread, if (statusInMenu) status else null)
     } else {
       sheet.bindStatus(status, animate)
     }
   }
 
+  /** No strip to show the figures (a short window, or switched off in Settings): More carries them. */
+  private val statusInMenu: Boolean get() = compact || !settings.showStatusStrip
+
+  /** The status sheet still opens from the top bar clock when Settings hides the strip. */
+  private val statusAvailable: Boolean get() = stripAllowed && !compact && status?.hasStrip == true
+
   private fun applyStripVisibility() {
-    val show = stripAllowed && !compact && status?.hasStrip == true
+    val show = statusAvailable && settings.showStatusStrip
     val wanted = if (show) View.VISIBLE else View.GONE
     if (strip.visibility != wanted) strip.visibility = wanted
-    if (!show && targetExpanded && menuId == null) closeSheet(animate = false)
+    if (!statusAvailable && targetExpanded && menuId == null) closeSheet(animate = false)
     // The page ends above the dock, so a new height needs a new layout pass.
     post {
       val before = reportedHeight
@@ -521,6 +536,8 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       outlineProvider = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
           outline.setRoundRect(0, 0, view.width, view.height, dp(24).toFloat())
+          // A shadow would show through a see-through panel as a dark smudge.
+          if (settings.translucent) outline.alpha = 0f
         }
       }
       elevation = dp(10).toFloat()
@@ -531,7 +548,10 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       if (w > 0 && h > 0) {
         fill.shader = LinearGradient(
           0f, 0f, 0f, h.toFloat(),
-          intArrayOf(DockM3.dockTop(palette), DockM3.dockBottom(palette)),
+          intArrayOf(
+            settings.surface(DockM3.dockTop(palette), palette.light),
+            settings.surface(DockM3.dockBottom(palette), palette.light),
+          ),
           floatArrayOf(0f, 1f),
           Shader.TileMode.CLAMP
         )
@@ -1109,7 +1129,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     }
 
     init {
-      minimumHeight = dp(STRIP_HEIGHT_DP)
+      minimumHeight = stripHeight
       setPadding(dp(14), 0, dp(14), 0)
       for (view in listOf<View>(fundsIcon, funds, actionsIcon, actions, cycleIcon, cycle)) {
         addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -1215,9 +1235,9 @@ class NativeDock(context: Context, private val listener: Listener, private val p
 
     fun bind(next: DockStatus?, animate: Boolean) {
       current = next
-      val fundsOn = next?.funds != null
-      val actionsOn = next?.actions != null
-      val cycleOn = next != null && (next.personalLiquid != null || next.netWorth != null)
+      val fundsOn = next?.funds != null && "funds" in settings.metrics
+      val actionsOn = next?.actions != null && "actions" in settings.metrics
+      val cycleOn = next != null && "cash" in settings.metrics && (next.personalLiquid != null || next.netWorth != null)
       funds.visibility = if (fundsOn) View.VISIBLE else View.GONE
       fundsIcon.visibility = if (fundsOn) View.VISIBLE else View.GONE
       actions.visibility = if (actionsOn) View.VISIBLE else View.GONE
@@ -1241,7 +1261,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       val hasNet = next?.netWorth != null
       val hasLiquid = next?.personalLiquid != null
       val useNet = showNetWorth && hasNet || !hasLiquid
-      val value = if (useNet) next?.netWorth else next?.personalLiquid
+      val value = if ("cash" !in settings.metrics) null else if (useNet) next?.netWorth else next?.personalLiquid
       if (value == null) {
         cycleSpoken = ""
         describe(next)
@@ -1276,8 +1296,8 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     private fun describe(next: DockStatus?) {
       if (next == null) { contentDescription = ""; return }
       val parts = ArrayList<String>()
-      next.funds?.spoken?.let { parts.add(it) }
-      next.actions?.spoken?.let { parts.add(it) }
+      if ("funds" in settings.metrics) next.funds?.spoken?.let { parts.add(it) }
+      if ("actions" in settings.metrics) next.actions?.spoken?.let { parts.add(it) }
       if (cycleSpoken.isNotEmpty()) parts.add(cycleSpoken)
       contentDescription = Texts.s(R.string.dock_status_prefix, parts.joinToString(". "))
     }
@@ -1359,11 +1379,11 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     }
 
     init {
-      minimumHeight = dp(TAB_HEIGHT_DP)
+      minimumHeight = tabHeight
       indicator.background = GradientDrawable().apply { setColor(DockM3.activePill(palette)); cornerRadius = dp(16).toFloat() }
       indicator.alpha = 0f
       indicator.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-      addView(indicator, LayoutParams(dp(56), dp(30)).also { it.topMargin = dp(4) })
+      addView(indicator, LayoutParams(dp(56), dp(30)).also { it.topMargin = tabPad - dp(2) })
       row.orientation = LinearLayout.HORIZONTAL
       addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
@@ -1472,8 +1492,8 @@ class NativeDock(context: Context, private val listener: Listener, private val p
     init {
       orientation = VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL
-      setPadding(0, dp(6), 0, dp(6))
-      minimumHeight = dp(TAB_HEIGHT_DP)
+      setPadding(0, tabPad, 0, tabPad)
+      minimumHeight = tabHeight
       minimumWidth = dp(48)
       isClickable = true
       isFocusable = true
@@ -1510,6 +1530,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       addView(holder, LayoutParams(dp(48), dp(28)))
 
       label.text = tab.label
+      label.visibility = if (settings.showTabLabels) View.VISIBLE else View.GONE
       // Large text: a long single word ("Company") must still fit its tab, so the label steps down
       // (the scale still applies: 8sp at 1.6x reads about as large as 12.8sp) instead of breaking mid-word.
       label.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (resources.configuration.fontScale > 1.3f) 8f else 11f)
@@ -1519,7 +1540,7 @@ class NativeDock(context: Context, private val listener: Listener, private val p
       label.ellipsize = TextUtils.TruncateAt.END
       label.gravity = Gravity.CENTER
       label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-      addView(label, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(2) })
+      addView(label, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).also { it.topMargin = if (settings.compact) 0 else dp(2) })
       describe()
       ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
         override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {

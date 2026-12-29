@@ -331,7 +331,8 @@ struct DockView: View {
             status: model.status ?? DockStatus(),
             motion: model.motion,
             active: model.expanded && model.panel == .status,
-            reduce: model.reduceMotion
+            reduce: model.reduceMotion,
+            metrics: model.pinnedMetrics
           )
           .padding(.horizontal, 16)
           .frame(minHeight: rowHeight)
@@ -354,8 +355,8 @@ struct DockView: View {
     guard let status = model.status else { return "Status" }
     var parts = ["Status"]
     if let next = status.nextTurn { parts.append("Next turn " + DockFormat.spokenCountdown(to: next, now: Date())) }
-    if let funds = status.funds { parts.append("Funds " + DockFormat.spoken(funds)) }
-    if let actions = status.actions {
+    if model.pinnedMetrics.contains("funds"), let funds = status.funds { parts.append("Funds " + DockFormat.spoken(funds)) }
+    if model.pinnedMetrics.contains("actions"), let actions = status.actions {
       parts.append(String(Int(actions)) + (status.actionCap.map { " of " + String(Int($0)) } ?? "") + " actions")
     }
     return parts.joined(separator: ". ")

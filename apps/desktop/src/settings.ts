@@ -6,7 +6,7 @@ export type ThemeMode = "game" | "dark" | "light";
 export type UiDensity = "comfortable" | "compact";
 export type StartupTarget = "live" | "world" | "last";
 export type ClockStyle = "chip" | "ring";
-export type StatusMetricKey = "turn" | "funds" | "actions" | "income";
+export type StatusMetricKey = "funds" | "actions" | "cash";
 
 export interface ClientSettings {
   language: ClientLanguage;
@@ -55,7 +55,7 @@ export interface ClientSettings {
 /** What Settings offers; the game accepts any whole number up to 100. */
 export const AUTOSAVE_CHOICES = [1, 2, 5, 10, 0] as const;
 export const UI_SCALE_CHOICES = [90, 100, 110, 125] as const;
-export const STATUS_METRICS: readonly StatusMetricKey[] = ["turn", "funds", "actions", "income"];
+export const STATUS_METRICS: readonly StatusMetricKey[] = ["funds", "actions", "cash"];
 export const AUTO_HIDE_DELAY_MIN = 1;
 export const AUTO_HIDE_DELAY_MAX = 60;
 
@@ -82,7 +82,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
   topBarShowDate: true,
   topBarShowCharacter: true,
   topBarShowSearch: true,
-  pinnedMetrics: ["turn", "funds", "actions", "income"],
+  pinnedMetrics: ["funds", "actions", "cash"],
 };
 
 const KEY_V2 = "ahdclient.settings.v2";
@@ -101,12 +101,9 @@ function parseMetrics(raw: unknown): StatusMetricKey[] | null {
   if (!Array.isArray(raw)) return null;
   const out: StatusMetricKey[] = [];
   for (const item of raw) {
-    if (
-      (item === "turn" || item === "funds" || item === "actions" || item === "income") &&
-      !out.includes(item)
-    ) {
-      out.push(item);
-    }
+    // Early 2.15.0 builds called the personal cash figure "income".
+    const key = item === "income" ? "cash" : item;
+    if ((key === "funds" || key === "actions" || key === "cash") && !out.includes(key)) out.push(key);
   }
   return out;
 }
