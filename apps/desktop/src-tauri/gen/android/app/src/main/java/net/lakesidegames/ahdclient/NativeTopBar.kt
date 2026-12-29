@@ -397,7 +397,9 @@ class NativeTopBar(
   /** Positions the bar under the status bar; mirrors the dock's width rules. */
   fun fit(left: Int, top: Int, right: Int, bottom: Int, keyboard: Boolean) {
     if (keyboard && isEffectivelyHidden()) return
-    val available = if (width > 0) width else resources.displayMetrics.widthPixels
+    // The window's width, never this view's own: fit() sets that, so measuring it would shrink the bar on every call.
+    val window = (parent as? View)?.width ?: 0
+    val available = if (window > 0) window else resources.displayMetrics.widthPixels
     val wide = DockShortcuts.isWide(resources.configuration.screenWidthDp)
     val sideGap = dp(SIDE_GAP_DP)
     val usable = max(0, available - left - right - sideGap * 2)

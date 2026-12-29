@@ -183,7 +183,8 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          # swiftshader_indirect takes the whole emulator down while the app's WebView draws.
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
           # Then walk the player's sign-in path: a UI-thread deadlock there
           # froze the app on Continue with Discord (ticket 1450).
           script: |

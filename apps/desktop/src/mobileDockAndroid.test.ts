@@ -252,6 +252,9 @@ describe("Android mobile dock (2.10.0)", () => {
     expect(nav).toContain("var topBar = NativeTopBar");
     expect(topbar).toContain("DockM3.topBarTop(palette)");
     expect(topbar).toContain("DockM3.topBarBottom(palette)");
+    // fit() sets this view's width, so measuring itself made the bar 20dp narrower on every layout pass.
+    expect(topbar).toContain("(parent as? View)?.width");
+    expect(topbar).not.toContain("if (width > 0) width");
     expect(topbar).toContain("TurnRingView");
     expect(topbar).toContain("WinterView");
     expect(topbar).toContain("SeasonOrbView");

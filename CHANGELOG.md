@@ -14,6 +14,7 @@
 - On Android, More now has the World Divided row, and the bars follow every new Settings choice: style, theme, spacing, labels, status strip, clock, date, character and search.
 - Android keeps your auto-hide choice after the update instead of going back to the old one.
 - On Android, the character switcher stays in the top bar after you customize the bottom bar.
+- On Android, the top bar keeps its full width. It used to get narrower as you used the app and could cut off the bell.
 - Pinned numbers and Theme now change the phone bars. The pinned numbers are funds, actions and personal cash, the ones the status strip shows.
 - The new Settings options and World Divided text are translated into German, Spanish, French, Italian and Portuguese.
 
@@ -24,6 +25,7 @@
 - Upgrades `src/settings.ts` and `src/SettingsMenu.tsx` to `ahdclient.settings.v2` with lossless `v1` migration.
 - Adds `DockDesignTokens.swift`, updates `NativeDockView.swift`, `NativeDockTopBar.swift`, `NativeDockModel.swift`, `NativeDockCore.swift`, `NativeLoad.swift`, `NativeNav.swift`, `BriefingStore.swift`, and `NativeAskMarkdown.swift`.
 - Updates `CommandGlobe.tsx`, `Launcher.tsx`, `launcher.css`, `MobileHome.tsx`, `mobile-home.css`, `tokens.css`, `AndroidManifest.xml`, `DockShortcuts.kt`, `DockModel.kt`, and `NativeNav.kt`.
+- `NativeTopBar.fit` measures the window instead of itself. The Android launch check bounds every device call, tells an emulator crash from an app crash, and runs on `swangle_indirect`.
 
 ## [2.14.1] - 2026-12-28
 
