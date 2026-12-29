@@ -53,7 +53,7 @@ describe("SettingsMenu", () => {
     );
     expect(screen.getByText("Push notifications")).toBeTruthy();
     expect(screen.getByText("Appearance")).toBeTruthy();
-    expect(screen.getByText("Navigation & Dock")).toBeTruthy();
+    expect(screen.getByText("Top bar and dock")).toBeTruthy();
     expect(screen.getByText("Open straight into the game")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Report a problem" })).toBeTruthy();
     expect(screen.getByText("Diagnostics")).toBeTruthy();
@@ -125,6 +125,9 @@ describe("SettingsMenu", () => {
     );
     expect(screen.getByText("Beim Anmelden starten")).toBeTruthy();
     expect(screen.getByText("Oberflächengröße")).toBeTruthy();
+    // The 2.15.0 appearance rows shipped in English for every language.
+    expect(screen.getByText("Darstellung")).toBeTruthy();
+    expect(screen.getByText("Saisoneffekte")).toBeTruthy();
   });
 
   it("lets mobile players adjust the auto-hide delay via slider and preset chips", () => {

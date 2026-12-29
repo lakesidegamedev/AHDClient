@@ -1034,7 +1034,6 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
       mobile={mobile}
       open={settingsOpen}
       settings={settings}
-      clientFlags={clientFlags}
       onChange={changeSettings}
       onClose={() => setSettingsOpen(false)}
       onReportIssue={() =>

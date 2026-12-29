@@ -667,6 +667,7 @@ export function CommandGlobe({
     canvas.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
 
     return () => {
       if (pendingResize !== null) cancelAnimationFrame(pendingResize);
@@ -676,6 +677,7 @@ export function CommandGlobe({
       canvas.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
     };
   }, [eraId, activeWorld]);
 

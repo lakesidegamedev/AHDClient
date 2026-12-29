@@ -334,7 +334,7 @@ export function Launcher({
                   {mode === "sandbox"
                     ? t("launcher.sandboxBody")
                     : mode === "world"
-                      ? "Live Cold War & global edition at world.ahousedividedgame.com"
+                      ? t("launcher.worldBody")
                       : mobile
                       ? t("launcher.mobileBody")
                       : t("launcher.onlineBody")}
@@ -448,7 +448,7 @@ export function Launcher({
                   {mode === "sandbox"
                     ? t("launcher.enterSandbox")
                     : mode === "world"
-                      ? "Enter World Divided"
+                      ? t("launcher.enterWorld")
                       : t("launcher.enterMultiplayer")}{" "}
                   <span aria-hidden="true">&#8599;</span>
                 </button>

@@ -3,7 +3,7 @@ import desktopPackage from "../package.json";
 import { GameVersionSetting } from "./GameVersionBar.js";
 import { PushControl } from "./PushControl.js";
 import { AutostartControl, StorageControls } from "./DesktopControls.js";
-import { defaultLanguage, LanguageProvider, useT } from "./i18n.js";
+import { defaultLanguage, LanguageProvider, useT, type TranslationKey } from "./i18n.js";
 import { invoke } from "@tauri-apps/api/core";
 import {
   AUTOSAVE_CHOICES,
@@ -16,7 +16,6 @@ import {
   syncNativeSettings,
 } from "./settings.js";
 import type { ClientSettings, ClockStyle, StatusMetricKey, SurfaceStyle, ThemeMode, UiDensity } from "./settings.js";
-import type { ClientFlags } from "./clientFlags.js";
 import { TrayControl } from "./TrayControl.js";
 import { TurnReminderControl } from "./TurnReminderControl.js";
 import { UpdateControl } from "./UpdateControl.js";
@@ -28,7 +27,6 @@ interface Props {
   mobile?: boolean;
   open: boolean;
   settings: ClientSettings;
-  clientFlags?: ClientFlags | undefined;
   onChange: (settings: ClientSettings) => void;
   onClose: () => void;
   onReportIssue: () => void;
@@ -53,11 +51,11 @@ function Toggle({ title, detail, checked, onChange }: { title: string; detail: s
   );
 }
 
-const METRIC_LABELS: Record<StatusMetricKey, string> = {
-  turn: "Turn",
-  funds: "Funds",
-  actions: "Actions",
-  income: "Income",
+const METRIC_LABELS: Record<StatusMetricKey, TranslationKey> = {
+  turn: "settings.metricTurn",
+  funds: "settings.metricFunds",
+  actions: "settings.metricActions",
+  income: "settings.metricIncome",
 };
 
 /**
@@ -67,7 +65,7 @@ export function SettingsMenu(props: Props): JSX.Element | null {
   return props.open ? <LanguageProvider language={props.settings.language}><SettingsDialog {...props} /></LanguageProvider> : null;
 }
 
-function SettingsDialog({ mobile = false, settings, clientFlags, onChange, onClose, onReportIssue, onOpenDiagnostics }: Props): JSX.Element {
+function SettingsDialog({ mobile = false, settings, onChange, onClose, onReportIssue, onOpenDiagnostics }: Props): JSX.Element {
   const dialogRef = useRef<HTMLElement>(null);
   useDialog(dialogRef, onClose);
   const t = useT();
@@ -122,42 +120,42 @@ function SettingsDialog({ mobile = false, settings, clientFlags, onChange, onClo
           <button className="client-settings-close" type="button" aria-label={t("settings.close")} onClick={onClose}>×</button>
         </header>
         <div className="client-settings-body">
-          <Section id="client-settings-appearance" title="Appearance" description="Sleek tonal surfaces that follow the active game theme by default.">
+          <Section id="client-settings-appearance" title={t("settings.appearance")} description={t("settings.appearanceDetail")}>
             <label className="client-settings-row">
-              <span><strong>Surface finish</strong><small>Solid keeps chrome razor-sharp; translucent softly tints behind bars.</small></span>
+              <span><strong>{t("settings.surface")}</strong><small>{t("settings.surfaceDetail")}</small></span>
               <select
-                aria-label="Surface finish"
+                aria-label={t("settings.surface")}
                 value={settings.surfaceStyle}
                 onChange={(event) => set({ surfaceStyle: (event.target.value === "translucent" ? "translucent" : "solid") as SurfaceStyle })}
               >
-                <option value="solid">Sleek solid</option>
-                <option value="translucent">Subtle translucent</option>
+                <option value="solid">{t("settings.surfaceSolid")}</option>
+                <option value="translucent">{t("settings.surfaceTranslucent")}</option>
               </select>
             </label>
             <label className="client-settings-row">
-              <span><strong>Theme source</strong><small>Follow the active game palette or lock client chrome light or dark.</small></span>
+              <span><strong>{t("settings.theme")}</strong><small>{t("settings.themeDetail")}</small></span>
               <select
-                aria-label="Theme source"
+                aria-label={t("settings.theme")}
                 value={settings.themeMode}
                 onChange={(event) => {
                   const v = event.target.value;
                   set({ themeMode: (v === "dark" || v === "light" ? v : "game") as ThemeMode });
                 }}
               >
-                <option value="game">Follow game theme</option>
-                <option value="dark">Obsidian dark</option>
-                <option value="light">Crisp light</option>
+                <option value="game">{t("settings.themeGame")}</option>
+                <option value="dark">{t("settings.themeDark")}</option>
+                <option value="light">{t("settings.themeLight")}</option>
               </select>
             </label>
             <label className="client-settings-row">
-              <span><strong>Density</strong><small>Tighten spacing for dense dashboards and smaller screens.</small></span>
+              <span><strong>{t("settings.density")}</strong><small>{t("settings.densityDetail")}</small></span>
               <select
-                aria-label="Density"
+                aria-label={t("settings.density")}
                 value={settings.density}
                 onChange={(event) => set({ density: (event.target.value === "compact" ? "compact" : "comfortable") as UiDensity })}
               >
-                <option value="comfortable">Comfortable</option>
-                <option value="compact">Compact</option>
+                <option value="comfortable">{t("settings.densityComfortable")}</option>
+                <option value="compact">{t("settings.densityCompact")}</option>
               </select>
             </label>
             {!mobile && (
@@ -175,8 +173,8 @@ function SettingsDialog({ mobile = false, settings, clientFlags, onChange, onClo
               onChange={(animations) => set({ animations })}
             />
             <Toggle
-              title="Seasonal effects"
-              detail="Show winter bulbs and snow on the top bar when a seasonal event is active."
+              title={t("settings.seasonal")}
+              detail={t("settings.seasonalDetail")}
               checked={settings.seasonalEffects}
               onChange={(seasonalEffects) => set({ seasonalEffects })}
             />
@@ -217,23 +215,23 @@ function SettingsDialog({ mobile = false, settings, clientFlags, onChange, onClo
           </Section>
 
           {mobile && (
-            <Section id="client-settings-navigation" title="Navigation & Dock" description="Customize native bar density, widgets, and auto-hide timing.">
+            <Section id="client-settings-navigation" title={t("settings.navigation")} description={t("settings.navigationDetail")}>
               <Toggle
-                title="Show tab labels"
-                detail="Keep concise text labels under bottom dock icons."
+                title={t("settings.tabLabels")}
+                detail={t("settings.tabLabelsDetail")}
                 checked={settings.showTabLabels}
                 onChange={(showTabLabels) => set({ showTabLabels })}
               />
               <Toggle
-                title="Show status strip"
-                detail="Display turn timer, funds, and actions above the bottom bar."
+                title={t("settings.statusStrip")}
+                detail={t("settings.statusStripDetail")}
                 checked={settings.showStatusStrip}
                 onChange={(showStatusStrip) => set({ showStatusStrip })}
               />
               {settings.showStatusStrip && (
                 <div className="client-settings-row">
-                  <span><strong>Pinned metrics</strong><small>Choose at least one metric to keep visible.</small></span>
-                  <div className="client-auto-hide-presets" role="group" aria-label="Pinned metrics">
+                  <span><strong>{t("settings.metrics")}</strong><small>{t("settings.metricsDetail")}</small></span>
+                  <div className="client-auto-hide-presets" role="group" aria-label={t("settings.metrics")}>
                     {STATUS_METRICS.map((metric) => {
                       const active = settings.pinnedMetrics.includes(metric);
                       return (
@@ -243,7 +241,7 @@ function SettingsDialog({ mobile = false, settings, clientFlags, onChange, onClo
                           className={active ? "client-auto-hide-chip is-active" : "client-auto-hide-chip"}
                           onClick={() => toggleMetric(metric)}
                         >
-                          {METRIC_LABELS[metric]}
+                          {t(METRIC_LABELS[metric])}
                         </button>
                       );
                     })}
@@ -251,31 +249,31 @@ function SettingsDialog({ mobile = false, settings, clientFlags, onChange, onClo
                 </div>
               )}
               <label className="client-settings-row">
-                <span><strong>Top bar clock style</strong><small>Compact pill chip or radial countdown ring.</small></span>
+                <span><strong>{t("settings.clock")}</strong><small>{t("settings.clockDetail")}</small></span>
                 <select
-                  aria-label="Top bar clock style"
+                  aria-label={t("settings.clock")}
                   value={settings.topBarClockStyle}
                   onChange={(event) => set({ topBarClockStyle: (event.target.value === "ring" ? "ring" : "chip") as ClockStyle })}
                 >
-                  <option value="chip">Pill chip</option>
-                  <option value="ring">Radial ring</option>
+                  <option value="chip">{t("settings.clockChip")}</option>
+                  <option value="ring">{t("settings.clockRing")}</option>
                 </select>
               </label>
               <Toggle
-                title="Show in-game date"
-                detail="Display the current turn week and year beneath the title."
+                title={t("settings.showDate")}
+                detail={t("settings.showDateDetail")}
                 checked={settings.topBarShowDate}
                 onChange={(topBarShowDate) => set({ topBarShowDate })}
               />
               <Toggle
-                title="Show character switcher"
-                detail="Show the quick profile switch pill when you hold multiple characters."
+                title={t("settings.showCharacter")}
+                detail={t("settings.showCharacterDetail")}
                 checked={settings.topBarShowCharacter}
                 onChange={(topBarShowCharacter) => set({ topBarShowCharacter })}
               />
               <Toggle
-                title="Show search button"
-                detail="Keep the quick search icon in the native top bar."
+                title={t("settings.showSearch")}
+                detail={t("settings.showSearchDetail")}
                 checked={settings.topBarShowSearch}
                 onChange={(topBarShowSearch) => set({ topBarShowSearch })}
               />
@@ -398,26 +396,16 @@ function SettingsDialog({ mobile = false, settings, clientFlags, onChange, onClo
                 />
               )}
             </div>
-            {clientFlags && (
-              <div className="client-support-control">
-                <div>
-                  <strong>Server feature flags</strong>
-                  <small>
-                    World Divided: {clientFlags.features.world.enabled ? "Enabled" : "Off"} · Sandbox: {clientFlags.features.sandbox.enabled ? "Enabled" : "Off"}
-                  </small>
-                </div>
-              </div>
-            )}
             <div className="client-support-control">
               <div><strong>{t("settings.diagnostics")}</strong><small>{t("settings.diagnosticsDetail")}</small></div>
               <button type="button" className="secondary" onClick={onOpenDiagnostics}>{t("settings.open")}</button>
             </div>
             <div className="client-support-control">
               <div>
-                <strong>Reset layout &amp; appearance</strong>
-                <small>Restore default surfaces, theme, density, and bar options without changing gameplay or privacy.</small>
+                <strong>{t("settings.resetLook")}</strong>
+                <small>{t("settings.resetLookDetail")}</small>
               </div>
-              <button type="button" className="secondary" onClick={resetAppearance}>Reset look</button>
+              <button type="button" className="secondary" onClick={resetAppearance}>{t("settings.resetLookButton")}</button>
             </div>
             <div className="client-support-control">
               <div>

@@ -10,6 +10,8 @@
 - Overhauled Settings & Customization (v2) with surface finish (sleek solid vs subtle translucent), theme source (follow game / dark / light), density, seasonal effects toggle, top-bar clock style & widgets, pinned status metrics, range-slider auto-hide delay, and scoped appearance reset.
 - Completed removal of all in-app purchase surfaces and leftovers across every platform.
 - Dedicated iOS performance pass: eliminated duplicate hidden view-tree measuring, replaced heavy GPU blur/glass passes, paused idle `TimelineView` loops when hidden or backgrounded, cached date/number formatters, and wired dynamic server flag & Settings v2 updates.
+- Fixed on desktop before release: the globe can be dragged, the mode tabs and globe labels no longer overlap, all eight eras fit on screen, and small windows are centered.
+- The new Settings options and World Divided text are translated into German, Spanish, French, Italian and Portuguese.
 
 ### Developer notes
 
