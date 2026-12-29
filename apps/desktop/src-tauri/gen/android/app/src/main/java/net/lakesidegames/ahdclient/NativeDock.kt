@@ -314,7 +314,7 @@ class NativeDock(
     }
   }
 
-  /** Ctrl+1 to Ctrl+5: acts like tapping the tab at [index]. */
+  /** Ctrl+1 to Ctrl+6: acts like tapping the tab at [index]. */
   fun pressTab(index: Int): Boolean {
     val tab = model.tabs.getOrNull(index) ?: return false
     tabRow.activate(tab)

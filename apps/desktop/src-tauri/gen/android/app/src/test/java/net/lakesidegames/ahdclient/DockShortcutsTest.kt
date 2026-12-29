@@ -11,7 +11,8 @@ class DockShortcutsTest {
   @Test fun ctrlDigitsPickTabs() {
     assertEquals(DockShortcuts.Action.Tab(0), DockShortcuts.resolve(KeyEvent.KEYCODE_1, ctrl = true, alt = false))
     assertEquals(DockShortcuts.Action.Tab(4), DockShortcuts.resolve(KeyEvent.KEYCODE_5, ctrl = true, alt = false))
-    assertNull(DockShortcuts.resolve(KeyEvent.KEYCODE_6, ctrl = true, alt = false))
+    assertEquals(DockShortcuts.Action.Tab(5), DockShortcuts.resolve(KeyEvent.KEYCODE_6, ctrl = true, alt = false))
+    assertNull(DockShortcuts.resolve(KeyEvent.KEYCODE_7, ctrl = true, alt = false))
   }
 
   @Test fun namedShortcuts() {
