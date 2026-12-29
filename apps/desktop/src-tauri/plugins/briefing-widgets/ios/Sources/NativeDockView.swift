@@ -45,7 +45,7 @@ struct DockView: View {
       let cap = isSearch
         ? min(max(180, available * 0.46), 270)
         : max(0, geo.size.height * 0.62)
-      let extent = isSearch ? cap : min(model.natural[model.panel.key] ?? 0, cap)
+      let extent = isSearch ? cap : min(model.natural[model.panel.key] ?? 260, cap)
       ZStack(alignment: .bottom) {
         DockScrimView(motion: model.motion, expanded: model.expanded, reduceMotion: model.reduceMotion) {
           model.close()
@@ -128,11 +128,10 @@ struct DockView: View {
       .background(
         GeometryReader { proxy in Color.clear.preference(key: DockBaseHeightKey.self, value: proxy.size.height) }
       )
-      .background(measuring, alignment: .top)
       .contentShape(Rectangle())
       .simultaneousGesture(dragGesture)
     }
-    .modifier(DockSurfaceModifier(palette: palette))
+    .modifier(DockSurfaceModifier(palette: palette, style: model.surfaceStyle, reduceTransparency: model.reduceTransparency))
   }
 
   // MARK: Drag
@@ -167,38 +166,16 @@ struct DockView: View {
 
   // MARK: Panel
 
-  /// Invisible copies at natural height, one per panel, so each knows how far
-  /// to grow before it is ever shown.
-  private var measuring: some View {
-    ZStack(alignment: .top) {
-      ForEach(measuredPanels, id: \.key) { panel in
-        panelContent(panel)
-          .fixedSize(horizontal: false, vertical: true)
-          .background(
-            GeometryReader { proxy in
-              Color.clear.preference(key: DockPanelHeightKey.self, value: [panel.key: proxy.size.height])
-            }
-          )
-          .opacity(0)
-          .allowsHitTesting(false)
-          .accessibilityHidden(true)
-      }
-    }
-  }
-
-  private var measuredPanels: [DockPanel] {
-    var list = [DockPanel]()
-    if model.showsStrip { list.append(.status) }
-    for tab in model.tabs {
-      if case .sheet(let key) = tab.kind { list.append(.sheet(key)) }
-    }
-    return list
-  }
-
+  /// Lazily measure only the active panel instead of keeping invisible copies of
+  /// every sheet mounted in the view tree continuously.
   @ViewBuilder private func panelContent(_ panel: DockPanel) -> some View {
     switch panel {
-    case .status: statusContent
-    case .sheet(let key): DockSheetContent(model: model, key: key)
+    case .status:
+      statusContent
+        .background(activeHeightReader(for: panel.key))
+    case .sheet(let key):
+      DockSheetContent(model: model, key: key)
+        .background(activeHeightReader(for: panel.key))
     case .search:
       if let origin = model.searchOrigin, let cookieStore = model.searchCookieStore {
         DockSearchView(
@@ -214,6 +191,12 @@ struct DockView: View {
         )
         .id(model.searchSessionID)
       }
+    }
+  }
+
+  private func activeHeightReader(for key: String) -> some View {
+    GeometryReader { proxy in
+      Color.clear.preference(key: DockPanelHeightKey.self, value: [key: proxy.size.height])
     }
   }
 
@@ -305,7 +288,7 @@ struct DockView: View {
   }
 
   private var turnProgressBanner: some View {
-    TimelineView(.periodic(from: Date(), by: 1)) { context in
+    TimelineView(.periodic(from: Date(), by: (model.sceneActive && !model.barsHidden && !model.modalOpen) ? 1 : 60)) { context in
       let total = max(1, (model.turnEstimateMs ?? 30_000) / 1000)
       let started = model.processingStartedAt ?? context.date
       let elapsed = max(0, context.date.timeIntervalSince(started))
@@ -348,7 +331,8 @@ struct DockView: View {
             status: model.status ?? DockStatus(),
             motion: model.motion,
             active: model.expanded && model.panel == .status,
-            reduce: model.reduceMotion
+            reduce: model.reduceMotion,
+            metrics: model.pinnedMetrics
           )
           .padding(.horizontal, 16)
           .frame(minHeight: rowHeight)
@@ -371,8 +355,8 @@ struct DockView: View {
     guard let status = model.status else { return "Status" }
     var parts = ["Status"]
     if let next = status.nextTurn { parts.append("Next turn " + DockFormat.spokenCountdown(to: next, now: Date())) }
-    if let funds = status.funds { parts.append("Funds " + DockFormat.spoken(funds)) }
-    if let actions = status.actions {
+    if model.pinnedMetrics.contains("funds"), let funds = status.funds { parts.append("Funds " + DockFormat.spoken(funds)) }
+    if model.pinnedMetrics.contains("actions"), let actions = status.actions {
       parts.append(String(Int(actions)) + (status.actionCap.map { " of " + String(Int($0)) } ?? "") + " actions")
     }
     return parts.joined(separator: ". ")
@@ -387,7 +371,9 @@ struct DockView: View {
           open: model.expanded && model.displayedID == tab.id,
           badge: tab.id == "more" ? max(model.badge, tab.badge) : tab.badge,
           attentionDot: tab.id == "actions" && model.actionCapWarning,
-          reduce: model.reduceMotion, compact: compact, namespace: pill) { model.onTab(tab) }
+          reduce: model.reduceMotion,
+          compact: compact || !model.showTabLabels || model.density == .compact,
+          namespace: pill) { model.onTab(tab) }
       }
       if !model.showsTopBar {
         Button {
@@ -416,29 +402,22 @@ struct DockView: View {
 
 // MARK: - Surface and motion shells
 
-/// Single glass layer on iOS 26+ (avoiding duplicate borders, top-gradient
-/// pills, or stacked shadows on top of Liquid Glass), with a translucent
-/// material fallback on older iOS releases.
+/// Sleek architectural surface shared by the dock and top bar (no generic
+/// Liquid Glass haze or heavy stacked blur over the game WebView).
 private struct DockSurfaceModifier: ViewModifier {
   let palette: DockPalette
+  let style: DockSurfaceStyle
+  let reduceTransparency: Bool
 
   func body(content: Content) -> some View {
-    let shape = RoundedRectangle(cornerRadius: DockStyle.radius, style: .continuous)
-    if #available(iOS 26.0, *) {
-      content
-        .clipShape(shape)
-        .glassEffect(.regular, in: shape)
-    } else {
-      content
-        .background(
-          shape
-            .fill(palette.base.opacity(0.55))
-            .background(.ultraThinMaterial, in: shape)
-        )
-        .clipShape(shape)
-        .overlay(shape.stroke(palette.hairline, lineWidth: 1))
-        .shadow(color: Color.black.opacity(0.35), radius: 16, x: 0, y: 6)
-    }
+    content.modifier(
+      SleekSurfaceModifier(
+        palette: palette,
+        radius: DockDesign.dockRadius,
+        style: style,
+        reduceTransparency: reduceTransparency
+      )
+    )
   }
 }
 
@@ -562,12 +541,6 @@ struct DockSheetContent: View {
     case ("fr", "home"): return "Accueil du jeu"
     case ("pt", "home"): return "Início do jogo"
     case ("it", "home"): return "Home del gioco"
-    case ("de", "support"): return "Spiel unterstützen"
-    case ("es", "support"): return "Apoyar el juego"
-    case ("fr", "support"): return "Soutenir le jeu"
-    case ("pt", "support"): return "Apoiar o jogo"
-    case ("it", "support"): return "Sostieni il gioco"
-    case (_, "support"): return "Support the game"
     case ("de", "share"): return "Seite teilen"
     case ("es", "share"): return "Compartir página"
     case ("fr", "share"): return "Partager la page"
@@ -582,10 +555,16 @@ struct DockSheetContent: View {
     let showBriefing = !model.tabs.contains { $0.id == "briefing" }
     let showAsk = !model.tabs.contains { $0.id == "ask" }
     if model.usingGameTabs { sectionHeader("App") }
+    if model.worldEnabled {
+      if model.onWorldDivided {
+        appRow(.game, DockAppIcons.game, "A House Divided")
+      } else {
+        appRow(.worldDivided, DockAppIcons.worldDivided, "World Divided")
+      }
+    }
     if showBriefing { appRow(.briefing, DockAppIcons.briefing, localizedAppLabel("briefing")) }
     if showAsk { appRow(.ask, DockAppIcons.ask, localizedAppLabel("ask")) }
     if model.signedIn { appRow(.alerts, DockAppIcons.alerts, localizedAppLabel("alerts")) }
-    appRow(.support, DockAppIcons.support, localizedAppLabel("support"))
     if model.showsTopBar { appRow(.share, DockAppIcons.share, localizedAppLabel("share")) }
     let label = model.usingGameTabs ? localizedAppLabel("appSettings") : localizedAppLabel("settings")
     appRow(.settings, DockAppIcons.settings, label)
@@ -760,10 +739,18 @@ struct DockTabButton: View {
       VStack(spacing: 3) {
         ZStack {
           if selected {
+            let pillFill = palette.accent.opacity(palette.light ? 0.16 : 0.22)
+            let pillStroke = palette.selection.opacity(palette.light ? 0.45 : 0.35)
             if reduce {
-              Capsule().fill(palette.selection.opacity(0.12)).transition(.opacity)
+              Capsule()
+                .fill(pillFill)
+                .overlay(Capsule().strokeBorder(pillStroke, lineWidth: 0.75))
+                .transition(.opacity)
             } else {
-              Capsule().fill(palette.selection.opacity(0.12)).matchedGeometryEffect(id: "dock-pill", in: namespace)
+              Capsule()
+                .fill(pillFill)
+                .overlay(Capsule().strokeBorder(pillStroke, lineWidth: 0.75))
+                .matchedGeometryEffect(id: "dock-pill", in: namespace)
             }
           }
           icon

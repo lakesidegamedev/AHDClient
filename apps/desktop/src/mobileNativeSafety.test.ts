@@ -92,13 +92,16 @@ describe("mobile native companion safety", () => {
     expect(ios.indexOf("host.addSubview(container)")).toBeLessThan(ios.indexOf("let flag ="));
   });
 
-  it("floats the iOS dock over the page with a liquid glass surface and content inset", () => {
+  it("floats the iOS dock over the page with a sleek architectural surface and content inset", () => {
     const nav = read("../src-tauri/plugins/briefing-widgets/ios/Sources/NativeNav.swift");
     const view = read("../src-tauri/plugins/briefing-widgets/ios/Sources/NativeDockView.swift");
+    const tokens = read("../src-tauri/plugins/briefing-widgets/ios/Sources/DockDesignTokens.swift");
     expect(nav).toContain("webView.scrollView.contentInset.bottom = height");
     expect(nav).toContain("document.documentElement.style.setProperty('--native-dock-height'");
-    expect(view).toContain(".glassEffect(.regular");
-    expect(view).toContain(".ultraThinMaterial");
+    expect(view).toContain("SleekSurfaceModifier");
+    expect(view).toContain("DockDesign.dockRadius");
+    expect(view).not.toContain(".glassEffect(.regular");
+    expect(tokens).toContain("enum DockDesign");
   });
 
   it("attaches the iOS tab bar from the plugin with iPad keyboard shortcuts", () => {

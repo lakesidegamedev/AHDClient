@@ -28,6 +28,8 @@ fn main() {
       "linked_account",
       "sign_out",
       "sync_game_locale",
+      "get_client_flags",
+      "refresh_client_flags",
       "link_account",
       "close_embedded_game",
       "set_embedded_visible",

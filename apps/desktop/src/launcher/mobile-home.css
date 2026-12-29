@@ -92,12 +92,12 @@
 
 .mobile-home-stage h1 {
   position: relative;
-  margin: -24px 0 0;
+  margin: -22px 0 0;
   color: var(--text);
-  font: 700 clamp(36px, 10.5vw, 54px)/.88 ui-serif, Georgia, serif;
-  letter-spacing: -.05em;
+  font: 700 clamp(34px, 10vw, 48px)/.92 var(--font-ui);
+  letter-spacing: -.045em;
   text-align: center;
-  text-shadow: 0 2px 6px var(--bg);
+  text-shadow: 0 2px 8px var(--bg);
   text-wrap: balance;
 }
 
@@ -111,7 +111,7 @@
   margin: 16px auto 0;
 }
 
-.mobile-home-primary, .mobile-home-secondary, .mobile-home-support {
+.mobile-home-primary, .mobile-home-secondary {
   display: flex;
   min-height: 44px;
   align-items: center;
@@ -126,7 +126,7 @@
   cursor: pointer;
   transition: transform .12s ease, opacity .12s ease;
 }
-.mobile-home-primary:active, .mobile-home-secondary:active, .mobile-home-support:active, .mobile-home-settings:active {
+.mobile-home-primary:active, .mobile-home-secondary:active, .mobile-home-settings:active {
   transform: scale(0.98);
   opacity: .9;
 }
@@ -135,22 +135,23 @@
   flex: 0 0 100%;
   min-height: 48px;
   background: var(--game-primary);
+  border-color: rgb(255 255 255 / 0.14);
+  box-shadow: var(--shadow-control);
   color: #fff;
 }
 
 .mobile-home-secondary {
   flex: 1 1 0;
   min-width: 90px;
-  border-color: var(--border);
-  background: var(--panel);
+  border-color: var(--hairline-strong);
+  background: var(--surface-fill);
+  box-shadow: var(--shadow-control);
   color: var(--text);
 }
 
-.mobile-home-support {
-  flex: 0 0 100%;
-  border-color: color-mix(in srgb, var(--game-primary) 45%, var(--border));
-  background: color-mix(in srgb, var(--game-primary) 14%, var(--panel));
-  color: var(--text);
+.mobile-home-world {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
 }
 
 .mobile-home-account, .mobile-home-shortcuts {

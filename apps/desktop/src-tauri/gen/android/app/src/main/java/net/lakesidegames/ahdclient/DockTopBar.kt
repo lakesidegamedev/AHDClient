@@ -137,6 +137,19 @@ object TopBarFormat {
     return "-"
   }
 
+  /** The next turn as a ring: share of the hour left and a short label. Null when there is no countdown to draw. */
+  fun idleRing(status: DockStatus?, now: Long): Pair<Float, String>? {
+    val next = status?.takeIf { it.turnActive }?.nextTurnAt ?: return null
+    val remaining = next - now
+    if (remaining <= 0L) return null
+    val label = when {
+      remaining < 60_000L -> "${ceil(remaining / 1000.0).toInt()}s"
+      remaining < 6_000_000L -> "${ceil(remaining / 60_000.0).toInt()}m"
+      else -> "${ceil(remaining / 3_600_000.0).toInt()}h"
+    }
+    return Pair((remaining / 3_600_000.0).coerceIn(0.06, 1.0).toFloat(), label)
+  }
+
   /** True when under 5 minutes remain before the next turn fires. */
   fun isTurnSoon(status: DockStatus?, now: Long): Boolean {
     val next = status?.takeIf { it.turnActive }?.nextTurnAt ?: return false
@@ -363,7 +376,19 @@ class DockPrefs(context: android.content.Context) {
     get() = AutoHideRules.clamp(prefs.getInt(KEY_AUTO_HIDE_DELAY, AutoHideRules.DEFAULT_DELAY_SECONDS))
     set(value) { prefs.edit().putInt(KEY_AUTO_HIDE_DELAY, AutoHideRules.clamp(value)).apply() }
 
+  /** The launcher's last settings message, kept as sent so the bars look right before the launcher loads. */
+  val nativeSettings: NativeSettings
+    get() = NativeSettings.parse(prefs.getString(KEY_SETTINGS, null)) ?: NativeSettings()
+
+  fun setNativeSettings(raw: String) = prefs.edit().putString(KEY_SETTINGS, raw).apply()
+
+  var worldEnabled: Boolean
+    get() = prefs.getBoolean(KEY_WORLD, true)
+    set(value) { prefs.edit().putBoolean(KEY_WORLD, value).apply() }
+
   companion object {
+    private const val KEY_SETTINGS = "ahdNativeSettingsV2"
+    private const val KEY_WORLD = "ahdWorldEnabled"
     private const val KEY_CUSTOM_ORDER = "ahdDockCustomOrderV1"
     private const val KEY_AUTO_HIDE = "ahdDockAutoHideBars"
     private const val KEY_AUTO_HIDE_DELAY = "ahdDockAutoHideDelaySeconds"

@@ -52,7 +52,8 @@ describe("SettingsMenu", () => {
       <SettingsMenu mobile open settings={DEFAULT_SETTINGS} onChange={vi.fn()} onClose={vi.fn()} onReportIssue={vi.fn()} onOpenDiagnostics={vi.fn()} />,
     );
     expect(screen.getByText("Push notifications")).toBeTruthy();
-    expect(screen.queryByText("Launcher animation")).toBeNull();
+    expect(screen.getByText("Appearance")).toBeTruthy();
+    expect(screen.getByText("Top bar and dock")).toBeTruthy();
     expect(screen.getByText("Open straight into the game")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Report a problem" })).toBeTruthy();
     expect(screen.getByText("Diagnostics")).toBeTruthy();
@@ -124,9 +125,12 @@ describe("SettingsMenu", () => {
     );
     expect(screen.getByText("Beim Anmelden starten")).toBeTruthy();
     expect(screen.getByText("Oberflächengröße")).toBeTruthy();
+    // The 2.15.0 appearance rows shipped in English for every language.
+    expect(screen.getByText("Darstellung")).toBeTruthy();
+    expect(screen.getByText("Saisoneffekte")).toBeTruthy();
   });
 
-  it("lets mobile players clear and retype the auto-hide delay without snapping to 1", () => {
+  it("lets mobile players adjust the auto-hide delay via slider and preset chips", () => {
     const onChange = vi.fn();
     render(
       <SettingsMenu
@@ -139,12 +143,9 @@ describe("SettingsMenu", () => {
         onOpenDiagnostics={vi.fn()}
       />,
     );
-    const input = screen.getByRole("textbox", { name: "Hide after (seconds)" }) as HTMLInputElement;
-    expect(input.value).toBe("4");
-    fireEvent.change(input, { target: { value: "" } });
-    expect(input.value).toBe("");
-    fireEvent.change(input, { target: { value: "12" } });
-    expect(input.value).toBe("12");
+    const slider = screen.getByRole("slider", { name: "Hide after (seconds)" }) as HTMLInputElement;
+    expect(slider.value).toBe("4");
+    fireEvent.change(slider, { target: { value: "12" } });
     expect(onChange).toHaveBeenLastCalledWith({
       ...DEFAULT_SETTINGS,
       autoHideBars: true,
@@ -155,12 +156,6 @@ describe("SettingsMenu", () => {
       ...DEFAULT_SETTINGS,
       autoHideBars: true,
       autoHideDelaySeconds: 8,
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Increase delay" }));
-    expect(onChange).toHaveBeenLastCalledWith({
-      ...DEFAULT_SETTINGS,
-      autoHideBars: true,
-      autoHideDelaySeconds: 5,
     });
   });
 });

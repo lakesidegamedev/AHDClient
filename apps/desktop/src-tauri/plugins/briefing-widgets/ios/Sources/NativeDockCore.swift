@@ -8,6 +8,15 @@ import Foundation
 /// The game sends ten opaque sRGB colors with a light/dark flag.
 struct DockPalette: Equatable {
   static let standard = DockPalette("theme-v1:D14141c1d1d2a2a2a3de8e8ee8f8f9d4f46e5ffffffa5b4fc22c55eef4c4d")!
+  static let standardLight = DockPalette("theme-v1:Lf8fafcffffffe2e8f00f172a4755695b4bdbffffff5b4bdb15803db91c1c")!
+
+  /// The colors the bars use over a page whose own theme is `page`, for the Theme setting.
+  static func bars(over page: DockPalette, themeMode: String) -> DockPalette {
+    if themeMode == "light" && !page.light { return .standardLight }
+    if themeMode == "dark" && page.light { return .standard }
+    return page
+  }
+
   let light: Bool
   let page, card, border, foreground, secondary, primary, onPrimary, selected, gain, loss: UInt32
 
@@ -30,7 +39,7 @@ struct DockPalette: Equatable {
 
 /// Somewhere the app itself can take the player.
 enum DockApp: String {
-  case game, briefing, inbox, ask, alerts, launcher, settings, support, share
+  case game, worldDivided, briefing, inbox, ask, alerts, launcher, settings, share
 }
 
 struct DockTab: Identifiable, Equatable {
@@ -87,13 +96,13 @@ enum DockAppIcons {
     "00000000000", "01111011110", "01111011110", "01111011110", "01111011110", "00000000000",
     "01111011110", "01111011110", "01111011110", "01111011110", "00000000000",
   ])
-  static let support = DockIcon(name: "support", grid: [
-    "00000000000", "00110001100", "01111011110", "01111111110", "01111111110", "00111111100",
-    "00011111000", "00001110000", "00000100000", "00000000000", "00000000000",
-  ])
   static let share = DockIcon(name: "share", grid: [
     "00000100000", "00001110000", "00010101000", "00000100000", "01100100110", "01000100010",
     "01000000010", "01000000010", "01111111110", "00000000000", "00000000000",
+  ])
+  static let worldDivided = DockIcon(name: "world-divided", grid: [
+    "00011011000", "00100000100", "01000000010", "01011011010", "11011011011", "11000000011",
+    "11011011011", "01011011010", "01000000010", "00100000100", "00011011000",
   ])
 }
 

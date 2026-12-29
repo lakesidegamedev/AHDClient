@@ -42,7 +42,12 @@ import kotlin.math.sin
  * (with urgency tint under 5 minutes), search, and notifications badge.
  * Seasonal effects animate gently only while visible and active.
  */
-class NativeTopBar(context: Context, private val listener: Listener, private val palette: DockPalette) : FrameLayout(context) {
+class NativeTopBar(
+  context: Context,
+  private val listener: Listener,
+  private val palette: DockPalette,
+  private val settings: NativeSettings = NativeSettings(),
+) : FrameLayout(context) {
   interface Listener {
     fun onSearch()
     fun onNotifications()
@@ -52,6 +57,7 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
 
   companion object {
     private const val HEIGHT_DP = 58
+    private const val COMPACT_HEIGHT_DP = 50
     private const val MAX_WIDTH_DP = 600
     private const val SIDE_GAP_DP = 10
     private const val CORNER_DP = 24
@@ -61,6 +67,7 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
   private val density = resources.displayMetrics.density
   private fun dp(value: Float) = (value * density + 0.5f).toInt()
   private fun dp(value: Int) = dp(value.toFloat())
+  private val barHeight = dp(if (settings.compact) COMPACT_HEIGHT_DP else HEIGHT_DP)
 
   private val handler = Handler(Looper.getMainLooper())
   private var running = false
@@ -101,7 +108,10 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
     elevation = dp(8).toFloat()
     background = GradientDrawable(
       GradientDrawable.Orientation.TOP_BOTTOM,
-      intArrayOf(DockM3.topBarTop(palette), DockM3.topBarBottom(palette)),
+      intArrayOf(
+        settings.surface(DockM3.topBarTop(palette), palette.light),
+        settings.surface(DockM3.topBarBottom(palette), palette.light),
+      ),
     ).apply {
       cornerRadius = dp(CORNER_DP).toFloat()
       setStroke(max(1, dp(1)), DockM3.topBarBorder(palette))
@@ -231,6 +241,7 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
       performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
       listener.onSearch()
     }
+    search.visibility = if (settings.showSearch) View.VISIBLE else View.GONE
     row.addView(search, LinearLayout.LayoutParams(dp(48), dp(48)))
 
     bell.setOnClickListener {
@@ -246,7 +257,7 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
 
   fun setProfiles(nextProfiles: DockProfiles?) {
     profiles = nextProfiles
-    if (nextProfiles == null || !nextProfiles.hasControls) {
+    if (nextProfiles == null || !nextProfiles.hasControls || !settings.showCharacter) {
       profileBtn.visibility = View.GONE
       return
     }
@@ -291,7 +302,7 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
     turn = nextTurn
     unreadCount = liveUnread.coerceAtLeast(0)
     title.text = clean
-    val line = TopBarFormat.dateLine(nextTurn, nextStatus)
+    val line = if (settings.showDate) TopBarFormat.dateLine(nextTurn, nextStatus) else null
     if (line != null) {
       date.text = line
       dateRow.visibility = View.VISIBLE
@@ -301,7 +312,7 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
       dateRow.visibility = View.GONE
       dateRow.contentDescription = ""
     }
-    val season = nextTurn?.seasonActive == true
+    val season = nextTurn?.seasonActive == true && settings.seasonalEffects
     seasonActive = season
     orb.visibility = if (season) View.VISIBLE else View.GONE
     winter.setActive(season && running && !isEffectivelyHidden())
@@ -331,7 +342,7 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
     if (runningClock != null) {
       idleChip.visibility = View.GONE
       ring.visibility = View.VISIBLE
-      ring.setRunning(runningClock)
+      ring.show(runningClock.fraction, runningClock.text, soon = false)
       val spoken = clockDescription()
       if (spoken != lastSpoken) {
         lastSpoken = spoken
@@ -339,11 +350,14 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
         ViewCompat.setStateDescription(clock, runningClock.spoken)
       }
     } else {
-      ring.visibility = View.GONE
-      idleChip.visibility = View.VISIBLE
       val text = TopBarFormat.idleClock(status, now)
       idleText.text = text
       val soon = TopBarFormat.isTurnSoon(status, now)
+      // Paused or no turn time yet: there is nothing to draw as a ring, so the chip says it in words.
+      val idleRing = if (settings.ringClock) TopBarFormat.idleRing(status, now) else null
+      ring.visibility = if (idleRing != null) View.VISIBLE else View.GONE
+      idleChip.visibility = if (idleRing != null) View.GONE else View.VISIBLE
+      if (idleRing != null) ring.show(idleRing.first, idleRing.second, soon)
       styleIdleChip(soon)
       val spoken = clockDescription()
       if (spoken != lastSpoken) {
@@ -383,7 +397,9 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
   /** Positions the bar under the status bar; mirrors the dock's width rules. */
   fun fit(left: Int, top: Int, right: Int, bottom: Int, keyboard: Boolean) {
     if (keyboard && isEffectivelyHidden()) return
-    val available = if (width > 0) width else resources.displayMetrics.widthPixels
+    // The window's width, never this view's own: fit() sets that, so measuring it would shrink the bar on every call.
+    val window = (parent as? View)?.width ?: 0
+    val available = if (window > 0) window else resources.displayMetrics.widthPixels
     val wide = DockShortcuts.isWide(resources.configuration.screenWidthDp)
     val sideGap = dp(SIDE_GAP_DP)
     val usable = max(0, available - left - right - sideGap * 2)
@@ -392,10 +408,10 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
     val params = layoutParams as? LayoutParams ?: return
     val newLeft = left + sideGap + centreOffset
     val newTop = top + dp(6)
-    if (params.width != targetWidth || params.height != dp(HEIGHT_DP) ||
+    if (params.width != targetWidth || params.height != barHeight ||
       params.leftMargin != newLeft || params.topMargin != newTop) {
       params.width = targetWidth
-      params.height = dp(HEIGHT_DP)
+      params.height = barHeight
       params.gravity = Gravity.TOP or Gravity.START
       params.leftMargin = newLeft
       params.topMargin = newTop
@@ -421,7 +437,7 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
     importantForAccessibility = if (hidden) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
       else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     winter.setActive(seasonActive && running && !hidden)
-    val targetY = if (hidden) -(height.coerceAtLeast(dp(HEIGHT_DP)) + dp(24)).toFloat() else 0f
+    val targetY = if (hidden) -(height.coerceAtLeast(barHeight) + dp(24)).toFloat() else 0f
     val targetAlpha = if (hidden) 0f else 1f
     if (animate && !reducedMotion()) {
       animate().translationY(targetY).alpha(targetAlpha).setDuration(220).setInterpolator(DecelerateInterpolator()).start()
@@ -626,9 +642,10 @@ class NativeTopBar(context: Context, private val listener: Listener, private val
       invalidate()
     }
 
-    fun setRunning(running: TopBarRunningClock) {
-      fraction = running.fraction
-      label = running.text
+    fun show(share: Float, text: String, soon: Boolean) {
+      fraction = share
+      label = text
+      arc.color = if (soon) 0xfff59e0b.toInt() else if (palette.light) palette.primary else palette.selected
       invalidate()
     }
 

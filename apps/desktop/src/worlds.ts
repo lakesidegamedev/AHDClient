@@ -462,7 +462,7 @@ export const game = {
     }),
 };
 
-export type OnlineTarget = "live" | "sandbox";
+export type OnlineTarget = "live" | "world" | "sandbox";
 
 export const ask = {
   /** Open the player Q&A surface. Mobile presents the native Ask sheet. */

@@ -23,9 +23,11 @@ it("paints the backdrop on mount and era or size changes without starting an idl
   vi.spyOn(HTMLCanvasElement.prototype, "clientWidth", "get").mockImplementation(() => width);
   const draw = vi.fn();
   const noop = () => {};
+  const names: { text: string; x: number; y: number }[] = [];
   const context = {
+    measureText: (text: string) => ({ width: text.length * 6 }),
     arc: noop, beginPath: noop, clearRect: draw, clip: noop, fill: noop,
-    fillRect: noop, fillText: noop, lineTo: noop, moveTo: noop, restore: noop,
+    fillRect: noop, fillText: (text: string, x: number, y: number) => names.push({ text, x, y }), lineTo: noop, moveTo: noop, restore: noop,
     save: noop, setTransform: noop, stroke: noop,
     createRadialGradient: () => ({ addColorStop: noop }),
   };
@@ -34,6 +36,14 @@ it("paints the backdrop on mount and era or size changes without starting an idl
   const { rerender, unmount } = render(createElement(CommandGlobe, { eraId: "1953" }));
   expect(draw).toHaveBeenCalledTimes(1);
   expect(schedule).not.toHaveBeenCalled();
+  // City names never land on top of each other, however crowded Europe is.
+  expect(names.length).toBeGreaterThan(1);
+  for (const [index, a] of names.entries()) {
+    for (const b of names.slice(index + 1)) {
+      const apart = Math.abs(a.y - b.y) >= 10 || a.x > b.x + b.text.length * 6 || b.x > a.x + a.text.length * 6;
+      expect(apart, `${a.text} overlaps ${b.text}`).toBe(true);
+    }
+  }
 
   window.dispatchEvent(new Event("resize"));
   window.dispatchEvent(new Event("resize"));

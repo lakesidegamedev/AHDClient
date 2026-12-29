@@ -12,11 +12,11 @@ type Props = {
   ask: ReactNode;
   error: string | null;
   onPlay: () => void;
-  onSupport?: (() => void) | undefined;
+  onWorld?: (() => void) | undefined;
   onSandbox?: (() => void) | undefined;
 };
 
-export function MobileHome({ signedIn, onSettings, account, briefing, ask, error, onPlay, onSupport, onSandbox }: Props): JSX.Element {
+export function MobileHome({ signedIn, onSettings, account, briefing, ask, error, onPlay, onWorld, onSandbox }: Props): JSX.Element {
   const t = useT();
   const nativeTabs = (window as { __ahdclientNativeTabs?: boolean }).__ahdclientNativeTabs;
   return (
@@ -53,11 +53,11 @@ export function MobileHome({ signedIn, onSettings, account, briefing, ask, error
             <a className="mobile-home-secondary" href="https://ahousedividedgame.com/login">{t("mobileHome.signIn")}</a>
           )}
           <a className="mobile-home-secondary" href="https://ahousedividedgame.com/world">{t("mobileHome.explore")}</a>
+          {onWorld && <button className="mobile-home-secondary mobile-home-world" type="button" onClick={onWorld}>
+            World Divided
+          </button>}
           {onSandbox && <button className="mobile-home-secondary" type="button" onClick={onSandbox}>
             {t("launcher.enterSandbox")}
-          </button>}
-          {onSupport && <button className="mobile-home-support" type="button" onClick={onSupport}>
-            {t("mobileHome.support")}
           </button>}
         </nav>
 

@@ -65,6 +65,8 @@
     "allow-linked-account",
     "allow-sign-out",
     "allow-sync-game-locale",
+    "allow-get-client-flags",
+    "allow-refresh-client-flags",
     "allow-link-account",
     "allow-set-statistics-consent",
     "allow-submit-statistics",

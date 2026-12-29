@@ -262,7 +262,6 @@
     <string name="dock_spoken_liquid">Efectivo disponible %1$s</string>
     <string name="dock_spoken_net_worth">Patrimonio neto %1$s</string>
     <string name="dock_strip_switch">Efectivo disponible y patrimonio neto</string>
-    <string name="dock_support">Apoyar el juego</string>
     <string name="dock_share">Compartir página</string>
     <string name="dock_check_update">Buscar actualizaciones</string>
     <string name="update_checking">Buscando actualizaciones…</string>

@@ -58,7 +58,7 @@ data class DockPalette(
 }
 
 /** Things only the app can do, so only app-built menu rows carry one. */
-enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE, SUPPORT, SHARE, CHECK_UPDATE }
+enum class AppAction { BRIEFING, INBOX, ALERTS, ASK, LAUNCHER, SETTINGS, UPDATE, CUSTOMIZE, SHARE, CHECK_UPDATE, WORLD_DIVIDED, GAME }
 
 data class DockLink(
   val id: String,
@@ -143,13 +143,13 @@ class DockModel(
    * Portfolio, Wallet, Settings) live in the web header, so More keeps only
    * app-exclusive actions plus the game navigation sections.
    */
-  fun withApp(signedIn: Boolean, update: String? = null): DockModel {
+  fun withApp(signedIn: Boolean, update: String? = null, otherWorld: AppAction? = null): DockModel {
     val existing = sheets["more"]
     val game = existing?.sections.orEmpty().mapNotNull { section ->
       val links = section.links.filter { !signedIn || it.id !in TOP_BAR_LINK_IDS }
       if (links.isEmpty()) null else if (links.size == section.links.size) section else DockSection(section.id, section.title, links)
     }
-    val sections = listOf(appSection(signedIn, update, fromGame)) + game
+    val sections = listOf(appSection(signedIn, update, fromGame, otherWorld)) + game
     val merged = sheets + ("more" to DockSheet(existing?.title ?: Texts.s(R.string.dock_more), sections))
     return DockModel(tabs, merged, fromGame, profiles)
   }
@@ -170,7 +170,7 @@ class DockModel(
 
     /** The only outside places a menu row may open: https on these hosts, and the support address. */
     private val EXTERNAL_HOSTS = setOf(
-      "wiki.ahousedividedgame.com", "discord.gg", "www.patreon.com", "lakesidegames.net", "docs.lakesidegames.net",
+      "wiki.ahousedividedgame.com", "discord.gg", "docs.lakesidegames.net",
     )
     const val SUPPORT_MAILTO = "mailto:admin@ahousedividedgame.com"
 
@@ -328,19 +328,21 @@ class DockModel(
     val UPDATE_ICON = grid("00000100000", "00001110000", "00011111000", "00111111100", "00001110000", "00001110000", "00001110000", "00000000000", "01111111110", "00000000000", "00000000000")
     val CHEVRON_ICON = grid("00000000000", "00000000000", "00000000000", "00000100000", "00001010000", "00010001000", "00100000100", "01000000010", "00000000000", "00000000000", "00000000000")
     val WORLD_ICON = grid("00011111000", "00100000100", "01001100110", "01001000010", "11111111111", "01001000010", "01001100110", "01000000010", "00100000100", "00011111000", "00000000000")
+    val WORLD_DIVIDED_ICON = grid("00011011000", "00100000100", "01000000010", "01011011010", "11011011011", "11000000011", "11011011011", "01011011010", "01000000010", "00100000100", "00011011000")
     val MARKET_ICON = grid("00000000000", "00000000110", "00000001110", "00000011010", "00000110010", "00001100010", "00011000010", "01110000010", "01100000000", "11111111110", "00000000000")
     val HELP_ICON = grid("00011111000", "00100000100", "01001110010", "01010001010", "01000001010", "01000010010", "01000110010", "01000000010", "00100000100", "00011111000", "00000000000")
-    val SUPPORT_ICON = grid("00000000000", "00110001100", "01111011110", "01111111110", "01111111110", "00111111100", "00011111000", "00001110000", "00000100000", "00000000000", "00000000000")
     val SHARE_ICON = grid("00000100000", "00001110000", "00010101000", "00000100000", "01100100110", "01000100010", "01000000010", "01000000010", "01111111110", "00000000000", "00000000000")
 
     private fun grid(vararg rows: String) = PixelIcon(rows.toList())
 
-    fun appSection(signedIn: Boolean, update: String? = null, fromGame: Boolean = false): DockSection {
+    /** [otherWorld] is the game the player can switch to from here, or null when only one is offered. */
+    fun appSection(signedIn: Boolean, update: String? = null, fromGame: Boolean = false, otherWorld: AppAction? = null): DockSection {
       val links = ArrayList<DockLink>()
+      if (otherWorld == AppAction.WORLD_DIVIDED) links.add(DockLink("app-world-divided", "World Divided", null, WORLD_DIVIDED_ICON, AppAction.WORLD_DIVIDED))
+      if (otherWorld == AppAction.GAME) links.add(DockLink("app-main-game", "A House Divided", null, GAME_ICON, AppAction.GAME))
       if (fromGame) links.add(DockLink("app-briefing", Texts.s(R.string.dock_briefing), null, BRIEFING_ICON, AppAction.BRIEFING))
       if (fromGame) links.add(DockLink("app-ask", Texts.s(R.string.dock_ask), null, ASK_ICON, AppAction.ASK))
       if (signedIn) links.add(DockLink("app-alerts", Texts.s(R.string.dock_phone_alerts), null, ALERTS_ICON, AppAction.ALERTS))
-      links.add(DockLink("app-support", Texts.s(R.string.dock_support), null, SUPPORT_ICON, AppAction.SUPPORT))
       if (fromGame) links.add(DockLink("app-share", Texts.s(R.string.dock_share), null, SHARE_ICON, AppAction.SHARE))
       val settingsLabel = if (fromGame) R.string.dock_app_settings else R.string.dock_settings
       links.add(DockLink("app-settings", Texts.s(settingsLabel), null, SETTINGS_ICON, AppAction.SETTINGS))
@@ -355,14 +357,14 @@ class DockModel(
      * Signed out, offline, or a game that predates the endpoint: Game, Briefing,
      * Ask and More, so the player is never stuck. More holds the app section only.
      */
-    fun fallback(signedIn: Boolean, update: String? = null): DockModel {
+    fun fallback(signedIn: Boolean, update: String? = null, otherWorld: AppAction? = null): DockModel {
       val tabs = listOf(
         DockTab("app-game", Texts.s(R.string.dock_game), GAME_ICON, href = "/", activePrefixes = listOf("/")),
         DockTab("app-briefing", Texts.s(R.string.dock_briefing), BRIEFING_ICON, app = AppAction.BRIEFING),
         DockTab("app-ask", Texts.s(R.string.dock_ask), ASK_ICON, app = AppAction.ASK),
         DockTab("app-more", Texts.s(R.string.dock_more), MORE_ICON, sheet = "more"),
       )
-      return DockModel(tabs, emptyMap(), fromGame = false).withApp(signedIn, update)
+      return DockModel(tabs, emptyMap(), fromGame = false).withApp(signedIn, update, otherWorld)
     }
 
     /**
@@ -426,8 +428,7 @@ class DockModel(
              {"id":"portfolio","label":"Portfolio","href":"/portfolio","icon":{"grid":$G_BANK}},
              {"id":"settings","label":"Settings","href":"/settings","icon":{"grid":$G_GEAR}}]},
            {"id":"help:community","title":"Community","links":[
-             {"id":"discord","label":"Discord","href":"https://discord.gg/DmF8zJJuqN","external":true,"icon":{"grid":$G_CHAT}},
-             {"id":"patreon","label":"Patreon","href":"https://www.patreon.com/cw/AHouseDivided","external":true,"icon":{"grid":$G_HEART}}]},
+             {"id":"discord","label":"Discord","href":"https://discord.gg/DmF8zJJuqN","external":true,"icon":{"grid":$G_CHAT}}]},
            {"id":"help:support","title":"Support","links":[
              {"id":"support","label":"Email support","href":"mailto:admin@ahousedividedgame.com","external":true,"icon":{"grid":$G_BOOK}},
              {"id":"privacy","label":"Privacy","href":"/privacy"}]}]}}}

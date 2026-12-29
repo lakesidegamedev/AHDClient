@@ -1,7 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { MobileHome } from "./launcher/MobileHome.js";
-import { SupportModal } from "./launcher/SupportModal.js";
 import { classicCapabilities, gameRuntime, legacyCapabilities } from "./capabilities.js";
 import { ClassicDownload, formatDownloadSize } from "./ClassicDownload.js";
 import type { Capabilities } from "./capabilities.js";
@@ -26,8 +25,9 @@ import {
 } from "./statisticsDelivery.js";
 import { LanguageProvider, useT, type ClientLanguage } from "./i18n.js";
 import { SettingsMenu } from "./SettingsMenu.js";
-import { applySettings, readSettings, syncGameLocale, syncOpenGameOnStart, writeSettings } from "./settings.js";
+import { applySettings, readSettings, syncGameLocale, syncNativeSettings, syncOpenGameOnStart, writeSettings } from "./settings.js";
 import type { ClientSettings } from "./settings.js";
+import { DEFAULT_CLIENT_FLAGS, getClientFlags, type ClientFlags } from "./clientFlags.js";
 import {
   cacheSingleplayerEntitlement,
   hasCachedSingleplayerEntitlement,
@@ -142,6 +142,24 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
   const [allWorlds, setAllWorlds] = useState<WorldMeta[]>([]);
   const [info, setInfo] = useState<GameInfo>(IDLE);
   const [capabilities, setCapabilities] = useState<Capabilities | undefined>(undefined);
+  const [clientFlags, setClientFlags] = useState<ClientFlags>(DEFAULT_CLIENT_FLAGS);
+  useEffect(() => {
+    let active = true;
+    void getClientFlags().then((next) => {
+      if (!active) return;
+      setClientFlags(next);
+      if (mobile) {
+        type DockBridge = { postMessage?: (body: string) => void };
+        const win = window as Window & {
+          ahdDock?: DockBridge;
+          webkit?: { messageHandlers?: { ahdDock?: DockBridge } };
+        };
+        const bridge = win.ahdDock ?? win.webkit?.messageHandlers?.ahdDock;
+        bridge?.postMessage?.(`client-flags:${JSON.stringify(next)}`);
+      }
+    });
+    return () => { active = false; };
+  }, [mobile]);
   useEffect(() => {
     if (mobile) return;
     let live = true;
@@ -204,12 +222,6 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
   const [settingsOpen, setSettingsOpen] = useState(() =>
     mobile && new URLSearchParams(location.search).get("screen") === "settings",
   );
-  const [supportOpen, setSupportOpen] = useState(false);
-  const openSupport = useCallback(() => {
-    const nativeOpen = (window as { __ahdOpenSupport?: () => boolean }).__ahdOpenSupport;
-    if (nativeOpen && nativeOpen()) return;
-    setSupportOpen(true);
-  }, []);
   // Check for updates on every screen for as long as the app stays open.
   useEffect(() => (mobile ? undefined : startUpdateSchedule()), []);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
@@ -270,6 +282,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
     // leave previously queued reports available for transmission.
     if (!next.shareStatistics) void setStatisticsConsent(false).catch(() => {});
     setSettings(next);
+    if (mobile) syncNativeSettings(next);
     try {
       writeSettings(next);
     } catch {
@@ -1091,12 +1104,6 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
       {content}
       <UpdateNotice enabled={!mobile} />
       {savesDialog}
-      {supportOpen && (
-        <SupportModal
-          allowExternalCheckout={platform === "android"}
-          onClose={() => setSupportOpen(false)}
-        />
-      )}
       {settingsMenu}
       {shortcutsOpen ? <ShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
       {diagnosticPanel}
@@ -1158,12 +1165,6 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
             />
           </main>
           {savesDialog}
-          {supportOpen && (
-        <SupportModal
-          allowExternalCheckout={platform === "android"}
-          onClose={() => setSupportOpen(false)}
-        />
-      )}
       {settingsMenu}
           {diagnosticPanel}
           {diagnosticPrompt}
@@ -1207,12 +1208,6 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
             </button>
           </nav>
         </main>
-        {supportOpen && (
-        <SupportModal
-          allowExternalCheckout={platform === "android"}
-          onClose={() => setSupportOpen(false)}
-        />
-      )}
       {settingsMenu}
         {diagnosticPanel}
         {diagnosticPrompt}
@@ -1393,8 +1388,8 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
         briefing={briefingControl}
         error={error}
         onPlay={() => handlePlayOnline("live")}
-        onSupport={openSupport}
-        onSandbox={platform === "android" && account?.supporter ? () => handlePlayOnline("sandbox") : undefined}
+        onWorld={clientFlags.features.world.enabled ? () => handlePlayOnline("world") : undefined}
+        onSandbox={clientFlags.features.sandbox.enabled && account?.supporter ? () => handlePlayOnline("sandbox") : undefined}
       /> : <Launcher
         language={settings.language}
         settingsControl={settingsControl}
@@ -1402,6 +1397,8 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
         askControl={askControl}
         briefingControl={briefingControl}
         capabilities={capabilities}
+        worldAvailable={clientFlags.features.world.enabled}
+        sandboxAvailable={clientFlags.features.sandbox.enabled}
         classicAvailable={!mobile && classic?.version != null}
         classicInstalled={classic?.installed === true}
         classicSizeLabel={formatDownloadSize(classic?.sizeBytes)}
@@ -1427,14 +1424,7 @@ function AppShell({ onLanguage }: { onLanguage: (language: ClientLanguage) => vo
         continueBusy={busy}
         sandboxGate={sandboxGate}
         onLinkAccount={linkAccount}
-        onUpgradeSupporter={() => void online.help("help.patreon").catch(fail)}
       />}
-      {supportOpen && (
-        <SupportModal
-          allowExternalCheckout={platform === "android"}
-          onClose={() => setSupportOpen(false)}
-        />
-      )}
       {settingsMenu}
       {diagnosticPanel}
       {diagnosticPrompt}

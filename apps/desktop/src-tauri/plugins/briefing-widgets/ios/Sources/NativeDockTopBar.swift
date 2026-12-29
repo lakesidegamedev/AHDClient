@@ -7,6 +7,7 @@ import UIKit
 extension DockTabs {
   /// Links a player may add to the bottom bar besides the server tabs.
   static let optionalTabs: [DockTab] = [
+    DockTab(id: "world-divided", label: "World Divided", icon: DockAppIcons.worldDivided, symbol: "globe.americas.fill", kind: .app(.worldDivided), activePrefixes: []),
     DockTab(id: "briefing", label: "Briefing", icon: DockAppIcons.briefing, symbol: "newspaper", kind: .app(.briefing), activePrefixes: []),
     DockTab(id: "ask", label: "Ask", icon: DockAppIcons.ask, symbol: "bubble.left.and.bubble.right", kind: .app(.ask), activePrefixes: []),
     DockTab(id: "inbox", label: "Inbox", icon: DockAppIcons.inbox, symbol: "tray", kind: .app(.inbox), activePrefixes: []),
@@ -23,8 +24,11 @@ extension DockModel {
   private var allCustomizableTabs: [DockTab] {
     let base = DockTabs.tabs(for: layout)
     var list = base
-    for extra in DockTabs.optionalTabs where !list.contains(where: { $0.id == extra.id }) {
-      list.append(extra)
+    for extra in DockTabs.optionalTabs {
+      if extra.id == "world-divided" && !worldEnabled { continue }
+      if !list.contains(where: { $0.id == extra.id }) {
+        list.append(extra)
+      }
     }
     return list
   }
@@ -199,7 +203,7 @@ struct DockTopBar: View {
   var body: some View {
     ZStack {
       DockWinterEffects(
-        active: model.seasonActive && !model.barsHidden && !model.modalOpen && !model.expanded,
+        active: model.seasonActive && model.seasonalEffects && model.sceneActive && !model.barsHidden && !model.modalOpen && !model.expanded,
         reduce: model.reduceMotion
       )
       HStack(spacing: 10) {
@@ -210,7 +214,7 @@ struct DockTopBar: View {
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .accessibilityAddTraits(.isHeader)
-          if let date = dateLine {
+          if model.topBarShowDate, let date = dateLine {
             Text(date)
               .font(.system(.caption2, design: .rounded).weight(.medium))
               .foregroundColor(palette.muted)
@@ -219,7 +223,7 @@ struct DockTopBar: View {
           }
         }
         Spacer(minLength: 4)
-        if let profiles = model.profiles, profiles.hasControls {
+        if model.topBarShowCharacter, let profiles = model.profiles, profiles.hasControls {
           Menu {
             ForEach(profiles.characters) { char in
               Button {
@@ -267,16 +271,20 @@ struct DockTopBar: View {
         }
         .buttonStyle(DockPressStyle(scale: 0.94))
         .accessibilityHint("Opens live turn details and quick actions")
-        Button { model.onSearch() } label: {
-          Image(systemName: "magnifyingglass")
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundColor(palette.text)
-            .frame(width: 36, height: 36)
-            .background(Circle().fill(palette.base.opacity(0.42)))
-            .contentShape(Circle())
+        if model.topBarShowSearch {
+          Button { model.onSearch() } label: {
+            Image(systemName: "magnifyingglass")
+              .font(.system(size: 15, weight: .semibold))
+              .foregroundColor(palette.text)
+              .frame(width: 34, height: 34)
+              .background(Circle().fill(palette.base.opacity(0.6)))
+              .overlay(Circle().stroke(palette.hairline, lineWidth: 0.7))
+              .frame(width: 44, height: 44)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(DockPressStyle(scale: 0.92))
+          .accessibilityLabel("Search")
         }
-        .buttonStyle(DockPressStyle(scale: 0.92))
-        .accessibilityLabel("Search")
         Button { model.openPath("/notifications") } label: {
           ZStack(alignment: .topTrailing) {
             Image(systemName: "bell")
@@ -304,8 +312,8 @@ struct DockTopBar: View {
       .padding(.horizontal, 12)
       .padding(.vertical, 7)
     }
-    .frame(height: 56)
-    .modifier(DockTopBarSurface(palette: palette))
+    .frame(height: model.density == .compact ? 50 : 56)
+    .modifier(DockTopBarSurface(palette: palette, style: model.surfaceStyle, reduceTransparency: model.reduceTransparency))
     .environment(\.colorScheme, palette.scheme)
   }
 
@@ -330,24 +338,18 @@ struct DockTopBar: View {
 
 private struct DockTopBarSurface: ViewModifier {
   let palette: DockPalette
+  let style: DockSurfaceStyle
+  let reduceTransparency: Bool
 
   func body(content: Content) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-    if #available(iOS 26.0, *) {
-      content
-        .clipShape(shape)
-        .glassEffect(.regular, in: shape)
-    } else {
-      content
-        .background(
-          shape
-            .fill(palette.base.opacity(0.6))
-            .background(.ultraThinMaterial, in: shape)
-        )
-        .clipShape(shape)
-        .overlay(shape.stroke(palette.hairline, lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.16), radius: 10, x: 0, y: 4)
-    }
+    content.modifier(
+      SleekSurfaceModifier(
+        palette: palette,
+        radius: DockDesign.topBarRadius,
+        style: style,
+        reduceTransparency: reduceTransparency
+      )
+    )
   }
 }
 
@@ -356,8 +358,9 @@ private struct DockTopBarClock: View {
   @ObservedObject var model: DockModel
 
   var body: some View {
+    let paused = !model.sceneActive || model.topBarHidden
     if model.turnProcessing {
-      TimelineView(.periodic(from: Date(), by: 1)) { context in
+      TimelineView(.periodic(from: Date(), by: paused ? 60 : 1)) { context in
         let total = max(1, (model.turnEstimateMs ?? 30_000) / 1000)
         let started = model.processingStartedAt ?? context.date
         let remaining = max(0, total - context.date.timeIntervalSince(started))
@@ -379,10 +382,34 @@ private struct DockTopBarClock: View {
         .accessibilityValue(remaining <= 0.05 ? "Finishing" : "\(Int(ceil(remaining))) seconds remaining")
       }
     } else {
-      TimelineView(.periodic(from: Date(), by: 1)) { context in
-        clockChip(now: context.date)
+      TimelineView(.periodic(from: Date(), by: paused ? 60 : 1)) { context in
+        if model.topBarClockStyle == .ring {
+          clockRing(now: context.date)
+        } else {
+          clockChip(now: context.date)
+        }
       }
     }
+  }
+
+  @ViewBuilder private func clockRing(now: Date) -> some View {
+    let soon = model.status?.nextTurn.map { $0.timeIntervalSince(now) > 0 && $0.timeIntervalSince(now) <= 300 } ?? false
+    let accent = soon ? Color.orange : palette.selection
+    ZStack {
+      Circle()
+        .stroke(palette.muted.opacity(0.24), lineWidth: 2.5)
+      Circle()
+        .trim(from: 0, to: soon ? 0.88 : 0.62)
+        .stroke(accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+        .rotationEffect(.degrees(-90))
+      Image(systemName: "clock")
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundColor(accent)
+    }
+    .frame(width: 34, height: 34)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Next turn")
+    .accessibilityValue(clockText(now: now))
   }
 
   @ViewBuilder private func clockChip(now: Date) -> some View {

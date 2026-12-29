@@ -11,18 +11,13 @@ import { ERA_PHOTOS } from "./eraPhotos.js";
 import "./launcher.css";
 import { translate, useLanguage, type ClientLanguage, type TranslationKey, type TranslationVars } from "../i18n.js";
 
-type Mode = "sp" | "mp" | "sandbox" | "worldsim";
+type Mode = "sp" | "mp" | "world" | "sandbox" | "worldsim";
 
-const DESKTOP_MODES: readonly Mode[] = ["sp", "mp", "sandbox", "worldsim"];
-/** Phones and tablets run no local game: the live site and the sandbox only. */
-const MOBILE_MODES: readonly Mode[] = ["mp", "sandbox"];
-/**
- * Store builds sell nothing in-app, so a mode unlocked by an outside purchase
- * is shown only to accounts that already have it (App Store 3.1.3(b)).
- */
-const MOBILE_MODES_WITHOUT_SANDBOX: readonly Mode[] = ["mp"];
+const DESKTOP_MODES: readonly Mode[] = ["sp", "mp", "world", "sandbox", "worldsim"];
+/** Phones and tablets run no local game: live, optional World Divided, and optional Sandbox. */
+const MOBILE_MODES: readonly Mode[] = ["mp", "world", "sandbox"];
 
-export type OnlineTarget = "live" | "sandbox";
+export type OnlineTarget = "live" | "world" | "sandbox";
 
 /** Era text and photos stay client-side, keyed by era id. */
 function eraForCapabilityPreset(preset: CapabilityPreset): Era {
@@ -92,10 +87,11 @@ interface Props {
   runningSlot: string | null;
   continueBusy: boolean;
   sandboxGate?: "unlinked" | "upgrade" | null;
-  /** Mobile only: false hides the sandbox mode entirely. */
+  /** Feature flag: false hides World Divided mode and globe switcher. */
+  worldAvailable?: boolean;
+  /** Feature flag: false hides Sandbox mode entirely. */
   sandboxAvailable?: boolean;
   onLinkAccount?: () => void;
-  onUpgradeSupporter?: (() => void) | undefined;
   /** Entry-gate refusal: the error box offers Link account next to Dismiss. */
   errorOffersLink?: boolean;
 }
@@ -148,9 +144,9 @@ export function Launcher({
   // arrives as undefined, which is not null, which disabled the Enter button
   // permanently; the prop's own optionality turned the sandbox off.
   sandboxGate = null,
-  sandboxAvailable = true,
+  worldAvailable = false,
+  sandboxAvailable = false,
   onLinkAccount,
-  onUpgradeSupporter,
   errorOffersLink = false,
 }: Props): JSX.Element {
   const contextLanguage = useLanguage();
@@ -169,9 +165,11 @@ export function Launcher({
   );
   const defaultEraId =
     eras.find((era) => era.preset === caps.defaultPreset)?.id ?? eras[eras.length - 1]?.id ?? eras[0]?.id ?? "";
-  const modes = mobile
-    ? sandboxAvailable ? MOBILE_MODES : MOBILE_MODES_WITHOUT_SANDBOX
-    : DESKTOP_MODES;
+  const modes = (mobile ? MOBILE_MODES : DESKTOP_MODES).filter((candidate) => {
+    if (candidate === "world" && !worldAvailable) return false;
+    if (candidate === "sandbox" && !sandboxAvailable) return false;
+    return true;
+  });
   const [mode, setMode] = useState<Mode>(() => {
     const saved = readPreference(MODE_STORAGE_KEY);
     const known = modes.find((candidate) => candidate === saved);
@@ -199,8 +197,13 @@ export function Launcher({
   useEffect(() => writePreference(MODE_STORAGE_KEY, mode), [mode]);
   useEffect(() => writePreference(ERA_STORAGE_KEY, eraId), [eraId]);
 
-  const multiplayer = mode === "mp" || mode === "sandbox";
-  const onlineTarget: OnlineTarget = mode === "sandbox" ? "sandbox" : "live";
+  const multiplayer = mode === "mp" || mode === "world" || mode === "sandbox";
+  const onlineTarget: OnlineTarget = mode === "sandbox" ? "sandbox" : mode === "world" ? "world" : "live";
+  const [globeWorld, setGlobeWorld] = useState<"ahd" | "awd">(mode === "world" ? "awd" : "ahd");
+  useEffect(() => {
+    if (mode === "world" && worldAvailable) setGlobeWorld("awd");
+    else if (mode === "mp") setGlobeWorld("ahd");
+  }, [mode, worldAvailable]);
   const selectedEra = eras.find((era) => era.id === eraId) ?? eras[0];
   const latestEra = latestWorld ? eraForPreset(latestWorld.preset) : undefined;
   const latestRunning =
@@ -237,10 +240,11 @@ export function Launcher({
       )}
 
       <section className="launcher-stage" aria-labelledby="launcher-title">
+        <div className="launcher-left">
         <header className="launcher-mast">
           <img className="launcher-logo" src={ahdLogo} alt="" />
           <div className="launcher-lockup">
-            <p className="launcher-edition">AHDClient</p>
+            <p className="launcher-edition">AHDClient · {desktopPackage.version}</p>
             <h1 id="launcher-title">A House Divided</h1>
             <p className="launcher-subtitle">
               {t("launcher.subtitle")}
@@ -256,7 +260,6 @@ export function Launcher({
             data-modes={modes.length}
             aria-label={t("launcher.playMode")}
           >
-            <div className="launcher-toggle-thumb" aria-hidden="true" />
             {!mobile && (
               <button
                 className={mode === "sp" ? "active" : ""}
@@ -273,6 +276,15 @@ export function Launcher({
             >
               {t("launcher.multiplayer")}
             </button>
+            {modes.includes("world") && (
+              <button
+                className={mode === "world" ? "active" : ""}
+                onClick={() => setMode("world")}
+                aria-pressed={mode === "world"}
+              >
+                World Divided
+              </button>
+            )}
             {modes.includes("sandbox") && (
               <button
                 className={mode === "sandbox" ? "active" : ""}
@@ -314,12 +326,16 @@ export function Launcher({
                 <strong>
                   {mode === "sandbox"
                     ? t("launcher.sandboxTitle")
-                    : t("launcher.onlineTitle")}
+                    : mode === "world"
+                      ? "World Divided"
+                      : t("launcher.onlineTitle")}
                 </strong>
                 <small>
                   {mode === "sandbox"
                     ? t("launcher.sandboxBody")
-                    : mobile
+                    : mode === "world"
+                      ? t("launcher.worldBody")
+                      : mobile
                       ? t("launcher.mobileBody")
                       : t("launcher.onlineBody")}
                 </small>
@@ -333,11 +349,6 @@ export function Launcher({
               {mode === "sandbox" && sandboxGate === "upgrade" && (
                 <span className="launcher-sandbox-gate">
                   <strong>{t("launcher.sandboxUpgrade")}</strong>
-                  {onUpgradeSupporter && (
-                    <button onClick={onUpgradeSupporter}>
-                      {t("launcher.viewSupporter")}
-                    </button>
-                  )}
                 </span>
               )}
             </div>
@@ -434,7 +445,11 @@ export function Launcher({
                     continueBusy || (mode === "sandbox" && sandboxGate !== null)
                   }
                 >
-                  {mode === "sandbox" ? t("launcher.enterSandbox") : t("launcher.enterMultiplayer")}{" "}
+                  {mode === "sandbox"
+                    ? t("launcher.enterSandbox")
+                    : mode === "world"
+                      ? t("launcher.enterWorld")
+                      : t("launcher.enterMultiplayer")}{" "}
                   <span aria-hidden="true">&#8599;</span>
                 </button>
                 {quickControls.length > 0 && (
@@ -507,7 +522,16 @@ export function Launcher({
             )}
           </div>
 
-          <CommandGlobe eraId={eraId} live={multiplayer} />
+        </div>
+        </div>
+        <div className="launcher-right">
+          <CommandGlobe
+            eraId={eraId}
+            live={multiplayer}
+            worldEnabled={worldAvailable}
+            activeWorld={worldAvailable ? globeWorld : "ahd"}
+            onSelectWorld={setGlobeWorld}
+          />
         </div>
       </section>
 

@@ -20,7 +20,7 @@ use tauri_plugin_shell::ShellExt;
 use fs2::FileExt;
 
 use crate::{game_versions, node_path};
-use crate::{help_destination, is_frame_resource, is_online_navigation_allowed, linked_account, HelpDestination, ONLINE_HOST, ONLINE_URL, SANDBOX_HOST, SANDBOX_URL};
+use crate::{help_destination, is_frame_resource, is_online_navigation_allowed, linked_account, HelpDestination, ONLINE_HOST, ONLINE_URL, SANDBOX_HOST, SANDBOX_URL, WORLD_URL};
 
 const SETTINGS_SHORTCUT_SCRIPT: &str = r#"
 document.addEventListener('keydown', function (event) {
@@ -59,7 +59,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(900);
 const LOG_TAIL: usize = 40;
 
 /// The local game window may only navigate within its own loopback origin.
-/// Anything else (wiki, Discord, a supporter link) goes to the system browser.
+/// Anything else (wiki, Discord, an outside link) goes to the system browser.
 fn is_local_game_url(url: &Url, port: u16) -> bool {
   url.scheme() == "http"
     && matches!(url.host_str(), Some("127.0.0.1") | Some("localhost"))
@@ -1423,16 +1423,25 @@ pub(crate) async fn open_game_window(app: AppHandle, game: State<'_, Game>, path
   Ok(())
 }
 
-/// `target` is "live" or "sandbox". Both use the same zero-capability window;
-/// the sandbox is a separate deployment with its own accounts and world.
+/// `target` is "live", "world", or "sandbox". Both "world" and "sandbox" are
+/// gated by server-driven feature flags.
 #[tauri::command]
 pub(crate) async fn open_online_window(app: AppHandle, target: Option<String>, separate_window: Option<bool>) -> Result<(), String> {
+  let flags = crate::client_flags::current_flags(&app);
   let base = match target.as_deref() {
     None | Some("live") => ONLINE_URL,
+    Some("world") => {
+      if !flags.features.world.enabled {
+        return Err("World Divided is currently unavailable.".into());
+      }
+      WORLD_URL
+    }
     Some("sandbox") => {
+      if !flags.features.sandbox.enabled {
+        return Err("Sandbox is currently unavailable.".into());
+      }
       let account = linked_account(app.clone()).await?;
       if !account.is_some_and(|account| account.linked && account.supporter) {
-        app.opener().open_url("https://www.patreon.com/cw/AHouseDividedGame/membership", None::<&str>).map_err(|e| e.to_string())?;
         return Err("Sandbox requires supporter access. Link your supporter game account in Settings.".into());
       }
       SANDBOX_URL
@@ -1647,6 +1656,7 @@ pub(crate) fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<t
     .manage(crate::desktop_alerts::AlertState::default())
     .manage(crate::tray::TrayState::default())
     .setup(|app| {
+      crate::client_flags::warm(app.handle().clone());
       crate::desktop_alerts::start(app.handle());
       crate::tray::setup(app.handle());
       setup_deep_links(app.handle());
@@ -1681,6 +1691,8 @@ pub(crate) fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<t
       crate::linked_account,
       crate::sign_out,
       sync_game_locale,
+      crate::client_flags::get_client_flags,
+      crate::client_flags::refresh_client_flags,
       link_account,
       close_embedded_game,
       set_embedded_visible,

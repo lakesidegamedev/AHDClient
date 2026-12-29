@@ -19,6 +19,7 @@ struct DockStripContent: View {
   let motion: DockMotion
   let active: Bool
   let reduce: Bool
+  var metrics: Set<String> = ["funds", "actions", "cash"]
   @Environment(\.sizeCategory) var sizeCategory
 
   var body: some View {
@@ -39,7 +40,7 @@ struct DockStripContent: View {
   }
 
   @ViewBuilder private var chips: some View {
-    if let funds = status.funds {
+    if metrics.contains("funds"), let funds = status.funds {
       DockChip(icon: "dollarsign.circle") {
         HStack(spacing: 4) {
           DockRollingText(text: DockFormat.compact(funds), reduce: reduce)
@@ -53,14 +54,14 @@ struct DockStripContent: View {
         }
       }
     }
-    if let actions = status.actions {
+    if metrics.contains("actions"), let actions = status.actions {
       DockChip(icon: "bolt.fill") {
         DockRollingText(text: String(Int(actions)) + (status.actionCap.map { "/" + String(Int($0)) } ?? ""), reduce: reduce)
           .font(.system(.footnote, design: .rounded).weight(.semibold).monospacedDigit())
           .foregroundColor(palette.text)
       }
     }
-    if status.personalLiquid != nil || status.netWorth != nil {
+    if metrics.contains("cash"), status.personalLiquid != nil || status.netWorth != nil {
       DockPersonalCycleChip(status: status, reduce: reduce)
     }
   }

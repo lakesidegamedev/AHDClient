@@ -69,10 +69,14 @@ workflows:
       - name: Generate the iOS project and widgets
         script: |
           set -eu
+          export TAURI_CONFIG="{\"bundle\":{\"iOS\":{\"bundleVersion\":\"${CM_BUILD_NUMBER:-1}\"}}}"
+          printf 'TAURI_CONFIG=%s\n' "$TAURI_CONFIG" >> "$CM_ENV"
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           if [ ! -d apps/desktop/src-tauri/gen/apple ]; then
             npm run tauri --workspace apps/desktop -- ios init --ci
           fi
           ruby scripts/configure-ios-widgets.rb
+          python3 scripts/check-ios-push-project.py
           npm run tauri --workspace apps/desktop -- icon src/assets/ahd-logo.png --ios-color '#ffffff'
           icon=apps/desktop/src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
           test -s "$icon"
@@ -86,10 +90,15 @@ workflows:
           export RUNNER_TEMP="$CM_BUILD_DIR/.private-apple"
           export APPLE_API_ISSUER="$APP_STORE_CONNECT_ISSUER_ID"
           export APPLE_API_KEY="$APP_STORE_CONNECT_KEY_IDENTIFIER"
+          python3 -m venv "$RUNNER_TEMP/asc"
+          "$RUNNER_TEMP/asc/bin/pip" install --quiet --disable-pip-version-check 'pyjwt[crypto]'
+          "$RUNNER_TEMP/asc/bin/python" scripts/ensure-ios-push-capability.py
           python3 scripts/private-apple-command.py npm run tauri --workspace apps/desktop -- ios build --export-method app-store-connect
           ipa=$(find apps/desktop/src-tauri/gen/apple/build/arm64 -type f -name '*.ipa' -print -quit)
           test -n "$ipa"
           python3 scripts/verify-ios-widget-bundle.py "$ipa"
+          python3 scripts/verify-ios-push-entitlement.py "$ipa"
+          python3 scripts/verify-ios-source-markers.py "$ipa"
           key_dir="$HOME/.appstoreconnect/private_keys"
           mkdir -p "$key_dir"
           cp "$APPLE_API_KEY_PATH" "$key_dir/AuthKey_${APPLE_API_KEY}.p8"

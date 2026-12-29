@@ -25,6 +25,8 @@ final class NativeNavController: NSObject {
   static let shared = NativeNavController()
 
   static let site = "https://ahousedividedgame.com"
+  static let worldSite = "https://world.ahousedividedgame.com"
+  static let worldHost = "world.ahousedividedgame.com"
   static let sandboxHost = "sandbox.ahousedividedgame.com"
   static let launcher = "tauri://localhost/"
   static let background = UIColor(red: 0x14 / 255, green: 0x14 / 255, blue: 0x1c / 255, alpha: 1)
@@ -33,7 +35,7 @@ final class NativeNavController: NSObject {
   /// that actually attached the dock sends it, so an older app, or a dock that
   /// never attached, keeps the web footer.
   static let statusMarker = "AHDClientNativeStatus/1"
-  static let gameHosts = ["ahousedividedgame.com", "www.ahousedividedgame.com", sandboxHost]
+  static let gameHosts = ["ahousedividedgame.com", "www.ahousedividedgame.com", worldHost, sandboxHost]
   /// Pages the web status footer is not drawn on; the strip follows suit.
   private static let bareGamePaths: Set<String> = ["", "/login", "/register", "/banned"]
 
@@ -233,10 +235,6 @@ final class NativeNavController: NSObject {
     model.onHistoryForward = { [weak self] in self?.goForward() }
     model.onReloadPage = { [weak self] in self?.reload() }
     model.onSharePage = { [weak self] in self?.shareCurrentPage() }
-    observers.append(NotificationCenter.default.addObserver(forName: .ahdSupporterStatusChanged, object: nil, queue: .main) { [weak self] _ in
-      self?.refreshStatus(maxAge: 0)
-      self?.refreshLayout(maxAge: 0)
-    })
     model.$panel.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] panel in
       guard let self, self.model.expanded else { return }
       UIAccessibility.post(notification: .screenChanged, argument: self.model.title(of: panel))
@@ -252,12 +250,10 @@ final class NativeNavController: NSObject {
     // Silences the floating AHD button mobile.rs keeps as a fallback for a
     // dock that never attached. The flag carries no data and no capability.
     let flag = "window.__ahdclientNativeTabs = true;"
-    let supportBridge = "window.__ahdOpenSupport = function(){ try { window.webkit.messageHandlers.\(DockMessageHandler.name).postMessage('open-support'); return true; } catch(e){ return false; } };"
     webView.configuration.userContentController.addUserScript(
-      WKUserScript(source: flag + "\n" + supportBridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    webView.evaluateJavaScript(flag + "\n" + supportBridge, completionHandler: nil)
+      WKUserScript(source: flag, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    webView.evaluateJavaScript(flag, completionHandler: nil)
 
-    NativeSupportController.shared.startListening()
     bridgeTurnComplete(on: webView)
     bridgeMobileOverlay(on: webView)
     announceNativeStatus(on: webView)
@@ -280,8 +276,16 @@ final class NativeNavController: NSObject {
       guard UIApplication.shared.applicationState == .active else { return }
       self?.refreshStatus()
     })
+    observers.append(NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.model.sceneActive = false
+    })
+    observers.append(NotificationCenter.default.addObserver(forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.model.reduceTransparency = UIAccessibility.isReduceTransparencyEnabled
+    })
     observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.model.sceneActive = true
       self?.refreshStatus()
+      self?.refreshClientFlags()
       self?.refreshTurnStatusFallback(maxAge: 60)
       if let url = self?.webView?.url, NativeLoadView.isGamePage(url) {
         NativeAlerts.shared.clearDelivered(viewing: DockTabs.path(url))
@@ -290,6 +294,7 @@ final class NativeNavController: NSObject {
       self?.refreshLayout(maxAge: 30)
     })
     refreshLocale()
+    refreshClientFlags(maxAge: 0)
     // Paint the last known figures and the cached tabs at once, then ask for fresh ones.
     apply(BriefingStore.read())
     refreshStatus()
@@ -755,13 +760,12 @@ final class NativeNavController: NSObject {
     case .alerts:
       NativeAlerts.shared.showManager(from: topController())
       return
+    case .worldDivided:
+      if model.worldEnabled, let url = URL(string: Self.worldSite) { webView.load(URLRequest(url: url)) }
     case .launcher:
       if let url = URL(string: Self.launcher) { webView.load(URLRequest(url: url)) }
     case .settings:
       if let url = URL(string: Self.launcher + "?screen=settings") { webView.load(URLRequest(url: url)) }
-    case .support:
-      openSupport()
-      return
     case .share:
       shareCurrentPage()
       return
@@ -894,11 +898,6 @@ final class NativeNavController: NSObject {
   func closePanel() { model.close() }
   var panelIsOpen: Bool { model.expanded }
 
-  fileprivate func openSupport() {
-    model.close()
-    NativeSupportController.shared.present(from: topController(), palette: model.palette)
-  }
-
   private func shareCurrentPage() {
     guard let url = webView?.url, Self.isGamePageURL(url), let presenter = topController() else { return }
     let items: [Any] = [model.pageTitle, url]
@@ -929,11 +928,21 @@ final class NativeNavController: NSObject {
     applyPalette(palette)
   }
 
+  /// The page's own theme; the bars may be pinned to another one in Settings.
+  private var pagePalette = DockPalette.standard
+
+  private func applyBarPalette() {
+    let bars = DockPalette.bars(over: pagePalette, themeMode: model.themeMode)
+    guard bars != model.palette else { return }
+    model.palette = bars
+    hosting?.overrideUserInterfaceStyle = bars.appearance
+    topHosting?.overrideUserInterfaceStyle = bars.appearance
+  }
+
   private func applyPalette(_ next: DockPalette) {
-    guard next != model.palette else { return }
-    model.palette = next
-    hosting?.overrideUserInterfaceStyle = next.appearance
-    topHosting?.overrideUserInterfaceStyle = next.appearance
+    guard next != pagePalette else { return }
+    pagePalette = next
+    applyBarPalette()
     host?.overrideUserInterfaceStyle = next.appearance
     if let webView {
       webView.overrideUserInterfaceStyle = next.appearance
@@ -945,11 +954,40 @@ final class NativeNavController: NSObject {
     loadView.applyPalette(next)
   }
 
+  private var flagsFetchedAt: Date?
+  private var flagsInFlight = false
+
+  private func refreshClientFlags(maxAge: TimeInterval = 300) {
+    if flagsInFlight { return }
+    if let last = flagsFetchedAt, Date().timeIntervalSince(last) < maxAge { return }
+    guard let url = URL(string: Self.site + "/api/client-flags") else { return }
+    flagsInFlight = true
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+    request.setValue("application/json", forHTTPHeaderField: "Accept")
+    URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
+      defer { DispatchQueue.main.async { self?.flagsInFlight = false } }
+      guard let self,
+            let http = response as? HTTPURLResponse, http.statusCode == 200,
+            let data, data.count <= 16_384,
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            (json["version"] as? Int) == 1,
+            let features = json["features"] as? [String: Any],
+            let world = features["world"] as? [String: Any],
+            let enabled = world["enabled"] as? Bool else { return }
+      DispatchQueue.main.async {
+        self.flagsFetchedAt = Date()
+        self.model.worldEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: "ahdWorldEnabled")
+      }
+    }.resume()
+  }
+
   private func follow(_ url: URL?) {
+    model.onWorldDivided = (url?.host?.lowercased() == Self.worldHost)
     guard Self.isOurPage(url), let url else { return }
     model.setModalOpen(false)
     let isGame = url.scheme == "https"
-    if !isGame { applyPalette(.standard) }
+    if !isGame { applyPalette(.bars(over: .standard, themeMode: model.themeMode)) }
     let path = DockTabs.path(url)
     setTopBarVisible(isGame && !Self.bareGamePaths.contains(path))
     let inbox = isGame && path == "/notifications"
@@ -1026,6 +1064,7 @@ final class NativeNavController: NSObject {
       }
     }
     refreshLocale()
+    refreshClientFlags(maxAge: 0)
   }
 
   /// Keep the live page for the next launch. Signed-in only, live host only,
@@ -1121,6 +1160,77 @@ final class NativeNavController: NSObject {
   fileprivate func autoHideChanged(enabled: Bool, seconds: Double) {
     DispatchQueue.main.async { [weak self] in
       self?.model.configureAutoHide(enabled: enabled, seconds: seconds)
+    }
+  }
+
+  fileprivate func applySettingsV2(_ json: String) {
+    guard json.utf8.count <= 4096,
+          let data = json.data(using: .utf8),
+          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+    let defaults = UserDefaults.standard
+    DispatchQueue.main.async { [weak self] in
+      guard let model = self?.model else { return }
+      if let raw = object["surfaceStyle"] as? String, let style = DockSurfaceStyle(rawValue: raw) {
+        model.surfaceStyle = style
+        defaults.set(style.rawValue, forKey: "ahdSurfaceStyle")
+      }
+      if let mode = object["themeMode"] as? String, ["game", "dark", "light"].contains(mode) {
+        model.themeMode = mode
+        defaults.set(mode, forKey: "ahdThemeMode")
+        self?.applyBarPalette()
+      }
+      if let list = object["pinnedMetrics"] as? [String] {
+        let picked = Set(list).intersection(["funds", "actions", "cash"])
+        if !picked.isEmpty {
+          model.pinnedMetrics = picked
+          defaults.set(picked.sorted(), forKey: "ahdPinnedMetrics")
+        }
+      }
+      if let raw = object["density"] as? String, let density = DockDensity(rawValue: raw) {
+        model.density = density
+        defaults.set(density.rawValue, forKey: "ahdDensity")
+      }
+      if let value = object["seasonalEffects"] as? Bool {
+        model.seasonalEffects = value
+        defaults.set(value, forKey: "ahdSeasonalEffects")
+      }
+      if let value = object["showTabLabels"] as? Bool {
+        model.showTabLabels = value
+        defaults.set(value, forKey: "ahdShowTabLabels")
+      }
+      if let value = object["showStatusStrip"] as? Bool {
+        model.showStatusStrip = value
+        defaults.set(value, forKey: "ahdShowStatusStrip")
+      }
+      if let raw = object["topBarClockStyle"] as? String, let style = DockClockStyle(rawValue: raw) {
+        model.topBarClockStyle = style
+        defaults.set(style.rawValue, forKey: "ahdTopBarClockStyle")
+      }
+      if let value = object["topBarShowDate"] as? Bool {
+        model.topBarShowDate = value
+        defaults.set(value, forKey: "ahdTopBarShowDate")
+      }
+      if let value = object["topBarShowCharacter"] as? Bool {
+        model.topBarShowCharacter = value
+        defaults.set(value, forKey: "ahdTopBarShowCharacter")
+      }
+      if let value = object["topBarShowSearch"] as? Bool {
+        model.topBarShowSearch = value
+        defaults.set(value, forKey: "ahdTopBarShowSearch")
+      }
+    }
+  }
+
+  fileprivate func applyClientFlags(_ json: String) {
+    guard json.utf8.count <= 8192,
+          let data = json.data(using: .utf8),
+          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let features = object["features"] as? [String: Any] else { return }
+    let world = (features["world"] as? [String: Any])?["enabled"] as? Bool
+    DispatchQueue.main.async { [weak self] in
+      guard let model = self?.model, let world else { return }
+      model.worldEnabled = world
+      UserDefaults.standard.set(world, forKey: "ahdWorldEnabled")
     }
   }
 
@@ -1458,6 +1568,17 @@ private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
       if allowed, parts.count >= 3 {
         controller?.autoHideChanged(enabled: parts[1] == "1", seconds: Double(parts[2]) ?? 4)
       }
+    } else if body.hasPrefix("settings-v2:") {
+      let allowed = (url.scheme == "tauri" && url.host == "localhost") ||
+        (url.scheme == "https" && (url.port == nil || url.port == 443) && url.host.map { NativeNavController.gameHosts.contains($0) } == true)
+      if allowed {
+        controller?.applySettingsV2(String(body.dropFirst("settings-v2:".count)))
+      }
+    } else if body.hasPrefix("client-flags:") {
+      let allowed = (url.scheme == "tauri" && url.host == "localhost")
+      if allowed {
+        controller?.applyClientFlags(String(body.dropFirst("client-flags:".count)))
+      }
     } else if body == "scroll-activity", let host = url.host, NativeNavController.gameHosts.contains(host) {
       controller?.scrollActivity()
     } else if url.scheme == "https", url.port == nil || url.port == 443,
@@ -1470,10 +1591,6 @@ private final class DockMessageHandler: NSObject, WKScriptMessageHandler {
       let allowed = (url.scheme == "tauri" && url.host == "localhost") ||
         (url.scheme == "https" && (url.port == nil || url.port == 443) && url.host.map { NativeNavController.gameHosts.contains($0) } == true)
       if allowed { controller?.setModalOpen(body == "modal-open") }
-    } else if body == "open-support" {
-      let allowed = (url.scheme == "tauri" && url.host == "localhost") ||
-        (url.scheme == "https" && (url.port == nil || url.port == 443) && url.host.map { NativeNavController.gameHosts.contains($0) } == true)
-      if allowed { controller?.openSupport() }
     } else if body == "turn-complete", let host = url.host, NativeNavController.gameHosts.contains(host) {
       controller?.turnCompleted()
     } else if body.hasPrefix("page-title:"), let host = url.host, NativeNavController.gameHosts.contains(host) {

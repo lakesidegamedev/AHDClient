@@ -1,15 +1,24 @@
 /*
- * One token block for the whole client: launcher, game strip, dialogs, Ask
- * and the briefing all read these. Change a color or the font here, not in
- * the individual stylesheets. One sans-serif stack, no serif, no web font.
+ * Single design-token contract for AHDClient 2.15.0 (launcher, mobile home,
+ * game toolbar, Settings, Ask, briefing, and dialogs).
+ *
+ * Keeps the canonical Obsidian / Indigo palette schematic while replacing
+ * heavy blur haze with layered tonal surfaces, crisp 1px borders + top-edge
+ * specular hairlines, and tight restrained elevation.
  */
 :root {
   color-scheme: dark;
   --bg: #14141c;
+  --bg-deep: #0e0e15;
   --panel: #1d1d2a;
-  --panel-elevated: #26263a;
+  --panel-elevated: #242436;
   --panel-muted: #11111a;
+  --surface-fill: rgb(29 29 42 / 0.97);
+  --surface-chrome: rgb(20 20 28 / 0.96);
   --border: #2a2a3d;
+  --hairline: rgb(232 232 238 / 0.08);
+  --hairline-strong: rgb(232 232 238 / 0.16);
+  --highlight-top: rgb(255 255 255 / 0.075);
   --text: #e8e8ee;
   --text-soft: #c9ccd8;
   --muted: #858594;
@@ -17,19 +26,90 @@
   --accent-dark: #991b1b;
   --secondary-accent: #1d4ed8;
   --game-primary: #4f46e5;
+  --game-primary-soft: rgb(79 70 229 / 0.18);
   --game-primary-ink: #a5b4fc;
   --success: #22c55e;
   --warning: #eab308;
   --error: #ef4444;
   --gold: #f3cd79;
   --gold-soft: #e5c17a;
-  --control: #272735;
-  --control-hover: #33333c;
-  --control-border: #50505b;
-  --focus: #f87171;
-  --shadow-panel: 0 4px 12px -1px rgb(0 0 0 / 0.6), 0 2px 4px -2px rgb(0 0 0 / 0.5);
-  /* The same face on every screen of the client. */
+  --control: #242434;
+  --control-hover: #2e2e42;
+  --control-border: rgb(232 232 238 / 0.16);
+  --focus: #a5b4fc;
+
+  /* Geometry & density tokens */
+  --radius-xl: 20px;
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-sm: 7px;
+  --radius-pill: 999px;
+  --space-row: 12px 16px;
+  --control-min-h: 40px;
+
+  /* Tight architectural elevation (no stacked hazy glows) */
+  --shadow-panel: 0 8px 24px -8px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.35);
+  --shadow-control: 0 1px 0 inset var(--highlight-top), 0 4px 12px -4px rgb(0 0 0 / 0.45);
+  --backdrop-surface: none;
+
+  /* One clean sans-serif stack across the client */
   --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
   --font-display: var(--font-ui);
+}
+
+html[data-surface="translucent"] {
+  --surface-fill: rgb(29 29 42 / 0.84);
+  --surface-chrome: rgb(20 20 28 / 0.82);
+  --backdrop-surface: blur(10px) saturate(118%);
+}
+
+html[data-theme-mode="light"] {
+  color-scheme: light;
+  --bg: #f3f4f8;
+  --bg-deep: #e8eaf1;
+  --panel: #ffffff;
+  --panel-elevated: #f7f8fc;
+  --panel-muted: #eceef4;
+  --surface-fill: rgb(255 255 255 / 0.98);
+  --surface-chrome: rgb(247 248 252 / 0.96);
+  --border: #d5d9e4;
+  --hairline: rgb(15 23 42 / 0.08);
+  --hairline-strong: rgb(15 23 42 / 0.16);
+  --highlight-top: rgb(255 255 255 / 0.8);
+  --text: #141724;
+  --text-soft: #31374d;
+  --muted: #5d647a;
+  --game-primary: #4338ca;
+  --game-primary-soft: rgb(67 56 202 / 0.12);
+  --game-primary-ink: #3730a3;
+  --control: #eef0f6;
+  --control-hover: #e2e5ef;
+  --control-border: rgb(15 23 42 / 0.14);
+  --focus: #4338ca;
+  --shadow-panel: 0 8px 20px -10px rgb(15 23 42 / 0.22), 0 2px 6px -2px rgb(15 23 42 / 0.12);
+  --shadow-control: 0 1px 0 inset var(--highlight-top), 0 2px 8px -4px rgb(15 23 42 / 0.16);
+}
+
+html[data-theme-mode="light"][data-surface="translucent"] {
+  --surface-fill: rgb(255 255 255 / 0.86);
+  --surface-chrome: rgb(247 248 252 / 0.84);
+}
+
+html[data-density="compact"] {
+  --space-row: 8px 12px;
+  --control-min-h: 34px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-surface="translucent"] {
+    --surface-fill: rgb(29 29 42 / 0.98);
+    --surface-chrome: rgb(20 20 28 / 0.98);
+    --backdrop-surface: none;
+  }
+  html[data-theme-mode="light"][data-surface="translucent"] {
+    --surface-fill: #ffffff;
+    --surface-chrome: #f7f8fc;
+    --backdrop-surface: none;
+  }
 }

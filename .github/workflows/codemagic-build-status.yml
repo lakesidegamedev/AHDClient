@@ -44,6 +44,11 @@ jobs:
               finishedAt: (.finishedAt // .data.finishedAt // .build.finishedAt // .result.finishedAt),
               artifacts: ([.artifacts[]? // .data.artifacts[]? // .build.artifacts[]? // .result.artifacts[]? | {name, type, url, size}] // []),
               artefacts: (if (.build.artefacts | type) == "array" then [.build.artefacts[] | {name, type, url, size, status}] else {type: (.build.artefacts | type), keys: (.build.artefacts | object_keys)} end),
-              buildActions: (if (.build.buildActions | type) == "array" then [.build.buildActions[] | {name, status, message, startedAt, finishedAt}] else {type: (.build.buildActions | type), keys: (.build.buildActions | object_keys)} end),
+              buildActions: (if (.build.buildActions | type) == "array" then [.build.buildActions[] | {name, status, message, logUrl, startedAt, finishedAt}] else {type: (.build.buildActions | type), keys: (.build.buildActions | object_keys)} end),
               appStoreConnectTasks: (if (.build.appStoreConnectTasks | type) == "array" then [.build.appStoreConnectTasks[] | {status, type, message, startedAt, finishedAt}] else {type: (.build.appStoreConnectTasks | type), keys: (.build.appStoreConnectTasks | object_keys)} end)
             }'
+          failed_log=$(printf '%s\n' "$response" | jq -r '.build.buildActions[]? | select(.status=="failed") | .logUrl // empty' | head -n 1)
+          if [ -n "$failed_log" ]; then
+            echo "=== FAILED ACTION LOG ==="
+            curl --silent --show-error -H "x-auth-token: $CODEMAGIC_API_TOKEN" "$failed_log" | tail -n 80
+          fi

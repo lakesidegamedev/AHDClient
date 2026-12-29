@@ -142,11 +142,21 @@ describe("Launcher", () => {
     expect(props.onPlayOnline).toHaveBeenCalledWith("live");
   });
 
-  it("offers the sandbox server as a third mode", async () => {
-    const props = renderLauncher();
+  it("offers the sandbox server when enabled by server flag", async () => {
+    const props = renderLauncher({ sandboxAvailable: true });
     await userEvent.click(screen.getByRole("button", { name: "Sandbox" }));
     await userEvent.click(screen.getByRole("button", { name: /Enter sandbox/ }));
     expect(props.onPlayOnline).toHaveBeenCalledWith("sandbox");
+  });
+
+  it("offers World Divided when enabled by server flag and hides it when off", async () => {
+    const props = renderLauncher({ worldAvailable: true });
+    await userEvent.click(screen.getByRole("button", { name: "World Divided" }));
+    await userEvent.click(screen.getByRole("button", { name: /Enter World Divided/ }));
+    expect(props.onPlayOnline).toHaveBeenCalledWith("world");
+    cleanup();
+    renderLauncher({ worldAvailable: false });
+    expect(screen.queryByRole("button", { name: "World Divided" })).toBeNull();
   });
   it("keeps every client control in the top bar on desktop", () => {
     renderLauncher({
@@ -213,7 +223,7 @@ describe("Launcher", () => {
 
   it("offers only the online modes on mobile and defaults to multiplayer", async () => {
     localStorage.setItem("ahdclient.launcher.mode", "sp");
-    const props = renderLauncher({ mobile: true });
+    const props = renderLauncher({ mobile: true, sandboxAvailable: true });
     expect(screen.queryByRole("button", { name: /Singleplayer/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Worldsim/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "New Game" })).toBeNull();
