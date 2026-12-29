@@ -10,7 +10,7 @@
 - Overhauled Settings & Customization (v2) with surface finish (sleek solid vs subtle translucent), theme source (follow game / dark / light), density, seasonal effects toggle, top-bar clock style & widgets, pinned status metrics, range-slider auto-hide delay, and scoped appearance reset.
 - Completed removal of all in-app purchase surfaces and leftovers across every platform.
 - Dedicated iOS performance pass: eliminated duplicate hidden view-tree measuring, replaced heavy GPU blur/glass passes, paused idle `TimelineView` loops when hidden or backgrounded, cached date/number formatters, and wired dynamic server flag & Settings v2 updates.
-- Fixed on desktop before release: the globe can be dragged, the mode tabs and globe labels no longer overlap, all eight eras fit on screen, and small windows are centered.
+- Fixed on desktop before release: the globe can be dragged, the mode tabs, globe labels and city names no longer overlap, all eight eras fit on screen, and small windows are centered.
 - On Android, More now has the World Divided row, and the bars follow every new Settings choice: style, theme, spacing, labels, status strip, clock, date, character and search.
 - Android keeps your auto-hide choice after the update instead of going back to the old one.
 - On Android, the character switcher stays in the top bar after you customize the bottom bar.

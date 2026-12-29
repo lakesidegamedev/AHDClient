@@ -181,6 +181,7 @@ const CAPITALS: readonly { name: string; lat: number; lon: number; major?: boole
   { name: "TOKYO", lat: 35.7, lon: 139.7, major: true },
   { name: "BRASILIA", lat: -15.8, lon: -47.9 },
 ];
+const CAPITALS_BY_RANK = [...CAPITALS].sort((a, b) => Number(b.major ?? false) - Number(a.major ?? false));
 
 const DIPLOMATIC_ARCS: readonly (readonly [[number, number], [number, number]])[] = [
   [[38.9, -77.0], [51.5, -0.1]],
@@ -579,7 +580,9 @@ export function CommandGlobe({
 
       // Pulsing-look capital pins & crisp labels
       ctx!.font = "600 9px ui-sans-serif, system-ui, sans-serif";
-      for (const c of CAPITALS) {
+      const taken: { left: number; right: number; y: number }[] = [];
+      // Major capitals first, so they keep their names where Europe gets crowded.
+      for (const c of CAPITALS_BY_RANK) {
         const p = project(c.lon, c.lat, cx, cy);
         if (p.z < 0.22) continue;
         const alpha = Math.min(1, p.z + 0.18);
@@ -594,7 +597,13 @@ export function CommandGlobe({
         ctx!.arc(p.x, p.y, c.major ? 5.2 : 3.8, 0, Math.PI * 2);
         ctx!.stroke();
         ctx!.fillStyle = "rgba(240, 244, 255, 0.9)";
-        ctx!.fillText(c.name, p.x + 7, p.y + 3);
+        const width = ctx!.measureText(c.name).width;
+        const free = [p.x + 7, p.x - 7 - width].find((left) =>
+          taken.every((box) => Math.abs(box.y - p.y) >= 10 || left > box.right + 4 || left + width < box.left - 4),
+        );
+        if (free === undefined) continue;
+        taken.push({ left: free, right: free + width, y: p.y });
+        ctx!.fillText(c.name, free, p.y + 3);
       }
       ctx!.globalAlpha = 1;
 
