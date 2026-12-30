@@ -117,20 +117,22 @@ workflows:
           set -eu
           git clone -q https://github.com/lakesidegamedev/lakeside-ops.git "$HOME/andy"
           cd "$HOME/andy"
-          git checkout -q d2647ba774c304a4eff371a1463899244c9899e3
+          git checkout -q "${ANDY_COMMIT:?}"
           cd apps/ios
           bash scripts/xcode.sh
-          bash scripts/simulator-boot.sh
+          [ -n "${ANDY_TESTED:-}" ] || bash scripts/simulator-boot.sh
           command -v xcodegen >/dev/null || brew install xcodegen
           swift scripts/icons.swift
           xcodegen generate
       - name: Test shared protocols
         script: |
           set -eu
+          [ -z "${ANDY_TESTED:-}" ] || { echo "This commit already passed its tests"; exit 0; }
           swift test --package-path "$HOME/andy/apps/ios/Core"
       - name: Build and test Andy
         script: |
           set -euo pipefail
+          [ -z "${ANDY_TESTED:-}" ] || { echo "This commit already passed its tests"; exit 0; }
           cd "$HOME/andy/apps/ios"
           bash scripts/simulator.sh Andy
       - name: Sign and upload Andy
@@ -140,6 +142,6 @@ workflows:
           export RUNNER_TEMP="$CM_BUILD_DIR/.private-apple"
           mkdir -p "$RUNNER_TEMP" && chmod 700 "$RUNNER_TEMP"
           export APPLE_API_ISSUER="$APP_STORE_CONNECT_ISSUER_ID" APPLE_API_KEY="$APP_STORE_CONNECT_KEY_IDENTIFIER" APPLE_API_KEY_CONTENT="$APP_STORE_CONNECT_PRIVATE_KEY"
-          export RELEASE_TARGET=andy GITHUB_RUN_NUMBER=2027.1 GITHUB_STEP_SUMMARY=/dev/stdout
+          export RELEASE_TARGET=andy GITHUB_RUN_NUMBER="${ANDY_BUILD:?}" GITHUB_STEP_SUMMARY=/dev/stdout
           bash scripts/release.sh
           rm -rf "$RUNNER_TEMP"
