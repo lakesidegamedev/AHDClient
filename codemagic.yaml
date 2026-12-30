@@ -115,6 +115,9 @@ workflows:
       - name: Get the app
         script: |
           set -eu
+          # andy build
+          export ANDY_COMMIT=4851a1c48cab22c4f8323a31148cf548a58b19d8 ANDY_BUILD=2039.1 ANDY_TESTED=
+          # andy build end
           git clone -q https://github.com/lakesidegamedev/lakeside-ops.git "$HOME/andy"
           cd "$HOME/andy"
           git checkout -q "${ANDY_COMMIT:?}"
@@ -127,17 +130,26 @@ workflows:
       - name: Test shared protocols
         script: |
           set -eu
+          # andy build
+          export ANDY_COMMIT=4851a1c48cab22c4f8323a31148cf548a58b19d8 ANDY_BUILD=2039.1 ANDY_TESTED=
+          # andy build end
           [ -z "${ANDY_TESTED:-}" ] || { echo "This commit already passed its tests"; exit 0; }
           swift test --package-path "$HOME/andy/apps/ios/Core"
       - name: Build and test Andy
         script: |
           set -euo pipefail
+          # andy build
+          export ANDY_COMMIT=4851a1c48cab22c4f8323a31148cf548a58b19d8 ANDY_BUILD=2039.1 ANDY_TESTED=
+          # andy build end
           [ -z "${ANDY_TESTED:-}" ] || { echo "This commit already passed its tests"; exit 0; }
           cd "$HOME/andy/apps/ios"
           bash scripts/simulator.sh Andy
       - name: Sign and upload Andy
         script: |
           set -eu
+          # andy build
+          export ANDY_COMMIT=4851a1c48cab22c4f8323a31148cf548a58b19d8 ANDY_BUILD=2039.1 ANDY_TESTED=
+          # andy build end
           cd "$HOME/andy/apps/ios"
           export RUNNER_TEMP="$CM_BUILD_DIR/.private-apple"
           mkdir -p "$RUNNER_TEMP" && chmod 700 "$RUNNER_TEMP"
