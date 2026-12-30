@@ -33,7 +33,7 @@ jobs:
             --arg team "$APPLE_DEVELOPMENT_TEAM" \
             '{
               appId: "6aa23d5d5ae217812383b467",
-              workflowId: "ahdclient-testflight",
+              workflowId: "andy-testflight",
               branch: $branch,
               environment: {
                 variables: {

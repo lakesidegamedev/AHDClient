@@ -52,3 +52,8 @@ jobs:
             echo "=== FAILED ACTION LOG ==="
             curl --silent --show-error -H "x-auth-token: $CODEMAGIC_API_TOKEN" "$failed_log" | tail -n 80
           fi
+          # Compiler and test errors only. Signing steps are never printed.
+          printf '%s\n' "$response" | jq -r '.build.buildActions[]? | select(.status == "failed" and (.name | test("Get the app|Test shared|Build and test"))) | .logUrl // empty' |
+            while read -r url; do
+              curl --silent --show-error -L -H "x-auth-token: $CODEMAGIC_API_TOKEN" "$url" | grep -F -e "error:" -e "FAILED" -e "failed (" | sort -u | head -60 || true
+            done

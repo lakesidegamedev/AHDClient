@@ -104,3 +104,42 @@ workflows:
           cp "$APPLE_API_KEY_PATH" "$key_dir/AuthKey_${APPLE_API_KEY}.p8"
           python3 scripts/private-apple-command.py xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
           rm -rf apps/desktop/src-tauri/gen/apple/build "$key_dir" "$CM_BUILD_DIR/.private-apple" "$CM_BUILD_DIR/.private-icon.jpg"
+  # The Andy iPhone app lives in lakeside-ops. It is tested, signed and uploaded here when GitHub has no Macs free.
+  andy-testflight:
+    name: Andy private TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment: *apple_signing
+    scripts:
+      - *validate_credentials
+      - name: Get the app
+        script: |
+          set -eu
+          git clone -q https://github.com/lakesidegamedev/lakeside-ops.git "$HOME/andy"
+          cd "$HOME/andy"
+          git checkout -q d2647ba774c304a4eff371a1463899244c9899e3
+          cd apps/ios
+          bash scripts/xcode.sh
+          bash scripts/simulator-boot.sh
+          command -v xcodegen >/dev/null || brew install xcodegen
+          swift scripts/icons.swift
+          xcodegen generate
+      - name: Test shared protocols
+        script: |
+          set -eu
+          swift test --package-path "$HOME/andy/apps/ios/Core"
+      - name: Build and test Andy
+        script: |
+          set -euo pipefail
+          cd "$HOME/andy/apps/ios"
+          bash scripts/simulator.sh Andy
+      - name: Sign and upload Andy
+        script: |
+          set -eu
+          cd "$HOME/andy/apps/ios"
+          export RUNNER_TEMP="$CM_BUILD_DIR/.private-apple"
+          mkdir -p "$RUNNER_TEMP" && chmod 700 "$RUNNER_TEMP"
+          export APPLE_API_ISSUER="$APP_STORE_CONNECT_ISSUER_ID" APPLE_API_KEY="$APP_STORE_CONNECT_KEY_IDENTIFIER" APPLE_API_KEY_CONTENT="$APP_STORE_CONNECT_PRIVATE_KEY"
+          export RELEASE_TARGET=andy GITHUB_RUN_NUMBER=2027.1 GITHUB_STEP_SUMMARY=/dev/stdout
+          bash scripts/release.sh
+          rm -rf "$RUNNER_TEMP"
