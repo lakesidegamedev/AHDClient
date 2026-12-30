@@ -107,7 +107,7 @@ Rust changes additionally need `cargo test` in `apps/desktop/src-tauri`; `node s
 
 ## Relationship to mainline
 
-Mainline A House Divided is a live multiplayer service. AHDClient consumes it in online mode and runs it unchanged in singleplayer mode. Singleplayer behaviour that differs from multiplayer (on-demand turns, no anti-abuse scans, no telemetry) is implemented in the game repository behind its own singleplayer guard, not here. Both codebases are proprietary Lakeside Games products.
+Mainline A House Divided is a live multiplayer service. AHDClient consumes it in online mode and runs it unchanged in singleplayer mode. Singleplayer behaviour that differs from multiplayer (on-demand turns, no anti-abuse scans, no telemetry) is implemented in the game repository behind its own singleplayer guard, not here. The two have different licenses: the game is under PolyForm Noncommercial, and this client is proprietary.
 
 ## License
 
