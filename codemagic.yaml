@@ -143,7 +143,7 @@ workflows:
         script: |
           set -eu
           # andy build
-          export ANDY_COMMIT=95d5454ad03d14c8e0ccb4aaad2e9fc8ac522e6b ANDY_BUILD=2054.1 ANDY_TESTED=
+          export ANDY_COMMIT=1788011fa10a3b43b7f5d47248219d43d75ed596 ANDY_BUILD=2055.1 ANDY_TESTED=yes
           # andy build end
           git clone -q https://github.com/lakesidegamedev/lakeside-ops.git "$HOME/andy"
           cd "$HOME/andy"
@@ -158,7 +158,7 @@ workflows:
         script: |
           set -eu
           # andy build
-          export ANDY_COMMIT=95d5454ad03d14c8e0ccb4aaad2e9fc8ac522e6b ANDY_BUILD=2054.1 ANDY_TESTED=
+          export ANDY_COMMIT=1788011fa10a3b43b7f5d47248219d43d75ed596 ANDY_BUILD=2055.1 ANDY_TESTED=yes
           # andy build end
           [ -z "${ANDY_TESTED:-}" ] || { echo "This commit already passed its tests"; exit 0; }
           swift test --package-path "$HOME/andy/apps/ios/Core"
@@ -166,7 +166,7 @@ workflows:
         script: |
           set -euo pipefail
           # andy build
-          export ANDY_COMMIT=95d5454ad03d14c8e0ccb4aaad2e9fc8ac522e6b ANDY_BUILD=2054.1 ANDY_TESTED=
+          export ANDY_COMMIT=1788011fa10a3b43b7f5d47248219d43d75ed596 ANDY_BUILD=2055.1 ANDY_TESTED=yes
           # andy build end
           [ -z "${ANDY_TESTED:-}" ] || { echo "This commit already passed its tests"; exit 0; }
           cd "$HOME/andy/apps/ios"
@@ -175,7 +175,7 @@ workflows:
         script: |
           set -eu
           # andy build
-          export ANDY_COMMIT=95d5454ad03d14c8e0ccb4aaad2e9fc8ac522e6b ANDY_BUILD=2054.1 ANDY_TESTED=
+          export ANDY_COMMIT=1788011fa10a3b43b7f5d47248219d43d75ed596 ANDY_BUILD=2055.1 ANDY_TESTED=yes
           # andy build end
           cd "$HOME/andy/apps/ios"
           export RUNNER_TEMP="$CM_BUILD_DIR/.private-apple"
