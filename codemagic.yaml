@@ -104,6 +104,33 @@ workflows:
           cp "$APPLE_API_KEY_PATH" "$key_dir/AuthKey_${APPLE_API_KEY}.p8"
           python3 scripts/private-apple-command.py xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
           rm -rf apps/desktop/src-tauri/gen/apple/build "$key_dir" "$CM_BUILD_DIR/.private-apple" "$CM_BUILD_DIR/.private-icon.jpg"
+  # ops tests
+  ops-simulator:
+    name: Lakeside Ops simulator tests
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      xcode: 26.6
+    scripts:
+      - name: Get the app
+        script: |
+          set -eu
+          git clone -q https://github.com/lakesidegamedev/lakeside-ops.git "$HOME/ops"
+          cd "$HOME/ops"
+          git checkout -q 95d5454ad03d14c8e0ccb4aaad2e9fc8ac522e6b
+          cd apps/ios
+          bash scripts/xcode.sh
+          command -v xcodegen >/dev/null || brew install xcodegen
+          swift scripts/icons.swift
+          xcodegen generate
+      - name: Test shared protocols
+        script: swift test --package-path "$HOME/ops/apps/ios/Core"
+      - name: Build and test Lakeside Ops
+        script: |
+          set -euo pipefail
+          cd "$HOME/ops/apps/ios"
+          OPS_TEST_SCOPE=full bash scripts/simulator.sh LakesideOps
+  # ops tests end
   # The Andy iPhone app lives in lakeside-ops. It is tested, signed and uploaded here when GitHub has no Macs free.
   andy-testflight:
     name: Andy private TestFlight
